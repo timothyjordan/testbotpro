@@ -75,10 +75,38 @@ program
   .description('Run the produced tests against the implementation, triage, emit findings (no key).')
   .option('-w, --work <dir>', 'work directory', DEFAULT_WORK)
   .option('-r, --reproduce <n>', 'reproduction runs', (v) => Number(v), 3)
-  .action(async (opts: { work: string; reproduce: number }) => {
+  .option('--confidence-cap <n>', 'cap finding confidence (use on the no-barrier fallback)', (v) =>
+    Number(v),
+  )
+  .action(async (opts: { work: string; reproduce: number; confidenceCap?: number }) => {
     const { runJudge } = await import('./pipeline/judge.js');
-    const result = await runJudge({ work: opts.work, reproduce: opts.reproduce });
+    const result = await runJudge({
+      work: opts.work,
+      reproduce: opts.reproduce,
+      confidenceCap: opts.confidenceCap,
+    });
     if (result.findings.some((f) => f.classification === 'candidate-bug')) process.exitCode = 1;
+  });
+
+program
+  .command('capabilities')
+  .description('Print harness capabilities used to choose the in-agent generation path.')
+  .option('--harness <id>', 'harness id (claude-code | codex | cursor)')
+  .action(async (opts: { harness?: string }) => {
+    const { getCapabilities, listHarnesses } = await import('./harness/capabilities.js');
+    const out = opts.harness
+      ? getCapabilities(opts.harness)
+      : Object.fromEntries(listHarnesses().map((h) => [h, getCapabilities(h)]));
+    console.log(JSON.stringify(out, null, 2));
+  });
+
+program
+  .command('requests')
+  .description('List planned generation requests (for an agent/subagent to fill).')
+  .option('-w, --work <dir>', 'work directory', DEFAULT_WORK)
+  .action(async (opts: { work: string }) => {
+    const { listRequests } = await import('./pipeline/manifest.js');
+    console.log(JSON.stringify(await listRequests(opts.work), null, 2));
   });
 
 addTargetOptions(
@@ -86,15 +114,30 @@ addTargetOptions(
     .command('run')
     .description('plan -> generate(provider) -> judge in one shot (CI/headless).')
     .option('-p, --provider <id>', 'provider id (anthropic | openai | command)')
-    .option('-r, --reproduce <n>', 'reproduction runs', (v) => Number(v), 3),
-).action(async (opts: TargetCliOpts & { work: string; provider?: string; reproduce: number }) => {
-  const { runPipeline } = await import('./pipeline/run.js');
-  const result = await runPipeline(
-    { targets: resolveTargets(opts), work: opts.work, reproduce: opts.reproduce },
-    providerFrom(opts.provider),
-  );
-  if (result.findings.some((f) => f.classification === 'candidate-bug')) process.exitCode = 1;
-});
+    .option('-r, --reproduce <n>', 'reproduction runs', (v) => Number(v), 3)
+    .option('--confidence-cap <n>', 'cap finding confidence', (v) => Number(v)),
+).action(
+  async (
+    opts: TargetCliOpts & {
+      work: string;
+      provider?: string;
+      reproduce: number;
+      confidenceCap?: number;
+    },
+  ) => {
+    const { runPipeline } = await import('./pipeline/run.js');
+    const result = await runPipeline(
+      {
+        targets: resolveTargets(opts),
+        work: opts.work,
+        reproduce: opts.reproduce,
+        confidenceCap: opts.confidenceCap,
+      },
+      providerFrom(opts.provider),
+    );
+    if (result.findings.some((f) => f.classification === 'candidate-bug')) process.exitCode = 1;
+  },
+);
 
 program
   .command('benchmark')

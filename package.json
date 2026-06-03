@@ -11,6 +11,7 @@
     "bin",
     "src",
     "prompts",
+    "harness",
     "SKILL.md",
     "README.md",
     "LICENSE"

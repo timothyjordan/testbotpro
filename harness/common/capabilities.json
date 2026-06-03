@@ -1,0 +1,26 @@
+{
+  "claude-code": {
+    "cleanSubagent": true,
+    "fileDeny": true,
+    "confidenceCap": 1.0,
+    "notes": "Can spawn a fresh subagent with isolated context and enforce file-deny. Structural barrier holds."
+  },
+  "codex": {
+    "cleanSubagent": false,
+    "fileDeny": false,
+    "confidenceCap": 0.7,
+    "notes": "Subagent isolation not yet wired; in-agent generation is advisory. Verified in M4."
+  },
+  "cursor": {
+    "cleanSubagent": false,
+    "fileDeny": false,
+    "confidenceCap": 0.7,
+    "notes": "Subagent isolation not yet wired; in-agent generation is advisory. Verified in M4."
+  },
+  "unknown": {
+    "cleanSubagent": false,
+    "fileDeny": false,
+    "confidenceCap": 0.6,
+    "notes": "No known isolation guarantees; treat in-agent generation as advisory only."
+  }
+}

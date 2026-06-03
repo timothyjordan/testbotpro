@@ -8,6 +8,7 @@ export interface PipelineOptions {
   targets: TargetInput[];
   work: string;
   reproduce?: number;
+  confidenceCap?: number;
 }
 
 /**
@@ -21,5 +22,5 @@ export async function runPipeline(
 ): Promise<JudgeResult> {
   await runPlan({ targets: opts.targets, work: opts.work });
   await runGenerate({ work: opts.work }, provider);
-  return runJudge({ work: opts.work, reproduce: opts.reproduce });
+  return runJudge({ work: opts.work, reproduce: opts.reproduce, confidenceCap: opts.confidenceCap });
 }

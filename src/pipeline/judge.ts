@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { capFindingsConfidence } from '../harness/capabilities.js';
 import { renderFindingsMarkdown } from '../report/markdown.js';
 import { renderSarif } from '../report/sarif.js';
 import { runGeneratedTest, type TestRunResult } from '../sandbox/execute.js';
@@ -13,6 +14,11 @@ export interface JudgeOptions {
   work: string;
   /** Reproduction runs against the implementation (kills flaky failures). Default 3. */
   reproduce?: number;
+  /**
+   * Confidence ceiling for findings, used when generation had no structural
+   * barrier (the in-agent main-agent fallback). 1 (default) means no cap.
+   */
+  confidenceCap?: number;
 }
 
 /**
@@ -39,12 +45,10 @@ export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
     for (let i = 0; i < reproduce; i++) {
       runs.push(await runGeneratedTest({ testCode, subjectPath: u.impl }));
     }
-    const findings = triage({
-      unit: u.unit,
-      observations: buildObservations(runs),
-      testCode,
-      specText,
-    });
+    const findings = capFindingsConfidence(
+      triage({ unit: u.unit, observations: buildObservations(runs), testCode, specText }),
+      opts.confidenceCap ?? 1,
+    );
     units.push({ unit: u.unit, impl: u.impl, findings, testsPresent: true });
   }
 
