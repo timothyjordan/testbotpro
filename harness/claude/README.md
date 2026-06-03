@@ -35,8 +35,24 @@ If a future harness cannot spawn a clean subagent, write the tests in the main
 session under the same instructions, then pass the reported cap to judge
 (`--confidence-cap`) and tell the user the barrier was advisory, not structural.
 
-## Auto and CI modes
+## Auto-after-task (Stop hook)
 
-- Auto-after-task: a Stop / PostToolUse hook can invoke the same plan -> subagent
-  -> judge flow when the coding agent finishes (M2.5).
-- CI: no agent, so a provider fills the tests; see the GitHub Action (M2.5).
+A hook is a shell command and cannot spawn subagents, so it does not generate
+tests itself. Instead, `harness/claude/hooks/stop-testbotpro.mjs` detects changed
+source files when the agent stops and nudges it to run the skill (which then does
+the no-key plan -> subagent -> judge flow). Opt in via `settings.json`:
+
+```json
+{
+  "hooks": {
+    "Stop": [
+      { "hooks": [ { "type": "command", "command": "node harness/claude/hooks/stop-testbotpro.mjs" } ] }
+    ]
+  }
+}
+```
+
+## CI mode
+
+No agent is present in CI, so a provider fills the tests (the one place a key is
+needed). See `harness/ci/README.md` and the composite action in `action.yml`.

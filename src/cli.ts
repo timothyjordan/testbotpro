@@ -78,15 +78,28 @@ program
   .option('--confidence-cap <n>', 'cap finding confidence (use on the no-barrier fallback)', (v) =>
     Number(v),
   )
-  .action(async (opts: { work: string; reproduce: number; confidenceCap?: number }) => {
-    const { runJudge } = await import('./pipeline/judge.js');
-    const result = await runJudge({
-      work: opts.work,
-      reproduce: opts.reproduce,
-      confidenceCap: opts.confidenceCap,
-    });
-    if (result.findings.some((f) => f.classification === 'candidate-bug')) process.exitCode = 1;
-  });
+  .option('--gate-confidence <n>', 'block (exit 1) only on bugs at/above this confidence', (v) =>
+    Number(v),
+  )
+  .action(
+    async (opts: {
+      work: string;
+      reproduce: number;
+      confidenceCap?: number;
+      gateConfidence?: number;
+    }) => {
+      const { runJudge } = await import('./pipeline/judge.js');
+      const { shouldFail, DEFAULT_GATE_CONFIDENCE } = await import('./pipeline/gate.js');
+      const result = await runJudge({
+        work: opts.work,
+        reproduce: opts.reproduce,
+        confidenceCap: opts.confidenceCap,
+      });
+      if (shouldFail(result.findings, opts.gateConfidence ?? DEFAULT_GATE_CONFIDENCE)) {
+        process.exitCode = 1;
+      }
+    },
+  );
 
 program
   .command('capabilities')
@@ -115,7 +128,10 @@ addTargetOptions(
     .description('plan -> generate(provider) -> judge in one shot (CI/headless).')
     .option('-p, --provider <id>', 'provider id (anthropic | openai | command)')
     .option('-r, --reproduce <n>', 'reproduction runs', (v) => Number(v), 3)
-    .option('--confidence-cap <n>', 'cap finding confidence', (v) => Number(v)),
+    .option('--confidence-cap <n>', 'cap finding confidence', (v) => Number(v))
+    .option('--gate-confidence <n>', 'block (exit 1) only on bugs at/above this confidence', (v) =>
+      Number(v),
+    ),
 ).action(
   async (
     opts: TargetCliOpts & {
@@ -123,9 +139,11 @@ addTargetOptions(
       provider?: string;
       reproduce: number;
       confidenceCap?: number;
+      gateConfidence?: number;
     },
   ) => {
     const { runPipeline } = await import('./pipeline/run.js');
+    const { shouldFail, DEFAULT_GATE_CONFIDENCE } = await import('./pipeline/gate.js');
     const result = await runPipeline(
       {
         targets: resolveTargets(opts),
@@ -135,7 +153,9 @@ addTargetOptions(
       },
       providerFrom(opts.provider),
     );
-    if (result.findings.some((f) => f.classification === 'candidate-bug')) process.exitCode = 1;
+    if (shouldFail(result.findings, opts.gateConfidence ?? DEFAULT_GATE_CONFIDENCE)) {
+      process.exitCode = 1;
+    }
   },
 );
 

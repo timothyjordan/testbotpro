@@ -1,0 +1,46 @@
+name: testbotpro
+description: >-
+  Adversarial, spec-only tests that catch bugs your suite misses. Emits SARIF and
+  blocks only on high-confidence, reproduced findings.
+inputs:
+  targets:
+    description: Path to a JSON file of [{ unit, impl, spec }] targets.
+    required: true
+  provider:
+    description: Generation provider id (anthropic | openai | command).
+    default: anthropic
+  work:
+    description: Work directory.
+    default: .testbotpro/work
+  reproduce:
+    description: Reproduction runs against the implementation.
+    default: '3'
+  gate-confidence:
+    description: Block the build only on candidate bugs at/above this confidence.
+    default: '0.8'
+runs:
+  using: composite
+  steps:
+    # Run testbotpro. Capture failure rather than aborting, so SARIF still uploads.
+    - shell: bash
+      run: |
+        npx --yes testbotpro@latest run \
+          --targets "${{ inputs.targets }}" \
+          --provider "${{ inputs.provider }}" \
+          --work "${{ inputs.work }}" \
+          --reproduce "${{ inputs.reproduce }}" \
+          --gate-confidence "${{ inputs.gate-confidence }}" \
+          || echo "TESTBOTPRO_BLOCKED=1" >> "$GITHUB_ENV"
+    # Surface every finding inline on the PR via code scanning (runs even on block).
+    - uses: github/codeql-action/upload-sarif@v3
+      if: always()
+      with:
+        sarif_file: ${{ inputs.work }}/findings.sarif
+    # Fail the job only if testbotpro found a blocking (high-confidence) bug.
+    - shell: bash
+      if: always()
+      run: |
+        if [ -n "$TESTBOTPRO_BLOCKED" ]; then
+          echo "testbotpro: blocking candidate bug(s) found at or above the gate confidence."
+          exit 1
+        fi
