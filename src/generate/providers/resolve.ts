@@ -1,5 +1,7 @@
 import type { TestGenerator } from '../types.js';
 import { AnthropicGenerator } from './anthropic.js';
+import { CommandGenerator } from './command.js';
+import { OpenAIGenerator } from './openai.js';
 import type { ProviderId, ProviderSpec } from './types.js';
 
 const PROVIDER_IDS: ProviderId[] = ['anthropic', 'openai', 'command'];
@@ -30,7 +32,20 @@ export function resolveProvider(overrides: Partial<ProviderSpec> = {}): TestGene
   switch (spec.id) {
     case 'anthropic':
       return new AnthropicGenerator({ model: spec.model, maxTokens: spec.maxTokens });
-    // 'openai' and 'command' are added in M2.2 (TJ-692).
+    case 'openai': {
+      if (!spec.baseUrl) throw new Error('openai provider requires TESTBOTPRO_BASE_URL');
+      if (!spec.model) throw new Error('openai provider requires TESTBOTPRO_MODEL');
+      return new OpenAIGenerator({
+        model: spec.model,
+        baseUrl: spec.baseUrl,
+        apiKey: spec.apiKey,
+        maxTokens: spec.maxTokens,
+      });
+    }
+    case 'command': {
+      if (!spec.command) throw new Error('command provider requires TESTBOTPRO_GEN_COMMAND');
+      return new CommandGenerator({ command: spec.command });
+    }
     default:
       throw new Error(
         `unknown generation provider "${spec.id}". Known providers: ${PROVIDER_IDS.join(', ')}. ` +

@@ -1,0 +1,55 @@
+import { extractCodeBlock } from '../extract.js';
+import { buildUserContent, loadSystemPrompt } from '../prompts.js';
+import type { GenerationRequest, GenerationResult, TestGenerator } from '../types.js';
+
+export interface OpenAIGeneratorOptions {
+  model: string;
+  /** Base URL of an OpenAI-compatible API (e.g. https://api.openai.com/v1). */
+  baseUrl: string;
+  apiKey?: string;
+  maxTokens?: number;
+  /** Injectable for tests; defaults to global fetch. */
+  fetchImpl?: typeof fetch;
+}
+
+interface ChatCompletion {
+  choices?: Array<{ message?: { content?: string } }>;
+}
+
+/**
+ * Generation via any OpenAI-compatible chat-completions endpoint. Model-agnostic:
+ * point `baseUrl` at OpenAI, a local server, a gateway, etc. Reuses the shared
+ * black-box prompts so the spec-only contract is identical across providers.
+ */
+export class OpenAIGenerator implements TestGenerator {
+  constructor(private readonly opts: OpenAIGeneratorOptions) {}
+
+  async generate(req: GenerationRequest): Promise<GenerationResult> {
+    const f = this.opts.fetchImpl ?? fetch;
+    const url = `${this.opts.baseUrl.replace(/\/+$/, '')}/chat/completions`;
+    const headers: Record<string, string> = { 'content-type': 'application/json' };
+    if (this.opts.apiKey) headers.authorization = `Bearer ${this.opts.apiKey}`;
+
+    const res = await f(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        model: this.opts.model,
+        max_tokens: this.opts.maxTokens ?? 16000,
+        messages: [
+          { role: 'system', content: loadSystemPrompt(req.mode) },
+          { role: 'user', content: buildUserContent(req) },
+        ],
+      }),
+    });
+
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      throw new Error(`OpenAI-compatible provider HTTP ${res.status}: ${body.slice(0, 500)}`);
+    }
+
+    const data = (await res.json()) as ChatCompletion;
+    const text = data.choices?.[0]?.message?.content ?? '';
+    return { mode: req.mode, unit: req.unit, testCode: extractCodeBlock(text), raw: text };
+  }
+}
