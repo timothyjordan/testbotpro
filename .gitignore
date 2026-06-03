@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+*.log
+
+# Local env (never commit API keys)
+.env
+.env.local
+
+# testbotpro run artifacts
+.testbotpro/
+.tmp-testbotpro/
+benchmark/results/
