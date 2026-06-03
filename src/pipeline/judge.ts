@@ -1,0 +1,63 @@
+import { existsSync } from 'node:fs';
+import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { renderFindingsMarkdown } from '../report/markdown.js';
+import { renderSarif } from '../report/sarif.js';
+import { runGeneratedTest, type TestRunResult } from '../sandbox/execute.js';
+import { triage } from '../triage/mechanical.js';
+import { readManifest } from './manifest.js';
+import { buildObservations } from './observe.js';
+import type { JudgeResult, JudgeUnitResult } from './types.js';
+
+export interface JudgeOptions {
+  work: string;
+  /** Reproduction runs against the implementation (kills flaky failures). Default 3. */
+  reproduce?: number;
+}
+
+/**
+ * Deterministic, NO KEY. Execute the produced tests against the real
+ * implementation in the two-process sandbox (N times for reproduction), run
+ * mechanical triage, and emit findings as Markdown + JSON + SARIF into the work
+ * dir. A failing, reproduced test is a candidate bug.
+ */
+export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
+  const manifest = await readManifest(opts.work);
+  const reproduce = opts.reproduce ?? 3;
+  const units: JudgeUnitResult[] = [];
+
+  for (const u of manifest.units) {
+    const testPathAbs = join(opts.work, u.testPath);
+    if (!existsSync(testPathAbs)) {
+      units.push({ unit: u.unit, impl: u.impl, findings: [], testsPresent: false });
+      continue;
+    }
+    const testCode = await readFile(testPathAbs, 'utf8');
+    const specText = await readFile(u.spec, 'utf8');
+
+    const runs: TestRunResult[] = [];
+    for (let i = 0; i < reproduce; i++) {
+      runs.push(await runGeneratedTest({ testCode, subjectPath: u.impl }));
+    }
+    const findings = triage({
+      unit: u.unit,
+      observations: buildObservations(runs),
+      testCode,
+      specText,
+    });
+    units.push({ unit: u.unit, impl: u.impl, findings, testsPresent: true });
+  }
+
+  const findings = units.flatMap((u) => u.findings);
+  const markdown = renderFindingsMarkdown(findings);
+  await writeFile(join(opts.work, 'findings.md'), markdown, 'utf8');
+  await writeFile(join(opts.work, 'findings.json'), JSON.stringify({ units }, null, 2), 'utf8');
+  await writeFile(
+    join(opts.work, 'findings.sarif'),
+    JSON.stringify(renderSarif(units), null, 2),
+    'utf8',
+  );
+
+  console.log(markdown);
+  return { units, findings };
+}

@@ -1,0 +1,72 @@
+import { existsSync, rmSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { FixtureGenerator } from '../src/generate/fixture.js';
+import { runGenerate } from '../src/pipeline/generate.js';
+import { runJudge } from '../src/pipeline/judge.js';
+import { runPlan } from '../src/pipeline/plan.js';
+
+const corpus = (p: string) =>
+  fileURLToPath(new URL(`../benchmark/corpus/ts-mini/${p}`, import.meta.url));
+
+const WORK = join('.tmp-testbotpro', 'pipeline-test');
+
+// An adversarial test that catches the clamp upper-bound bug (fails on buggy.ts).
+const CLAMP_TEST = `
+import { describe, it, expect } from 'vitest';
+import { clamp } from '@subject';
+describe('clamp', () => {
+  it('returns max when above max', () => { expect(clamp(15, 0, 10)).toBe(10); });
+  it('returns the value when in range', () => { expect(clamp(5, 0, 10)).toBe(5); });
+});
+`;
+
+describe('pipeline plan -> generate -> judge (offline, no key)', () => {
+  beforeAll(() => {
+    if (existsSync(WORK)) rmSync(WORK, { recursive: true, force: true });
+  });
+
+  it('plans, fills tests from a fixture, judges, and emits SARIF', async () => {
+    // plan (no key)
+    const manifest = await runPlan({
+      targets: [{ unit: 'clamp', impl: corpus('clamp/buggy.ts'), spec: corpus('clamp/spec.md') }],
+      work: WORK,
+    });
+    expect(manifest.units).toHaveLength(1);
+
+    // the generation request must carry the façade + spec but NOT the impl body
+    const request = JSON.parse(
+      await readFile(join(WORK, manifest.units[0]!.requestPath), 'utf8'),
+    ) as { facade: string; specText: string };
+    expect(request.facade).toMatch(/function clamp/);
+    expect(request.facade).not.toMatch(/BUG/); // body comment stripped
+    expect(request.facade).not.toMatch(/return value/); // body stripped
+    expect(request.specText).toMatch(/inclusive range/);
+
+    // generate via fixture (stands in for a subagent / provider; no key)
+    await runGenerate(
+      { work: WORK },
+      new FixtureGenerator({ 'clamp:adversarial': CLAMP_TEST }),
+    );
+    expect(existsSync(join(WORK, 'tests', 'clamp.test.ts'))).toBe(true);
+
+    // judge (no key) — runs against buggy impl, triages
+    const result = await runJudge({ work: WORK, reproduce: 2 });
+    const bugs = result.findings.filter((f) => f.classification === 'candidate-bug');
+    expect(bugs.length).toBeGreaterThanOrEqual(1);
+    expect(bugs[0]!.testName).toMatch(/above max/);
+
+    // SARIF emitted and well-formed
+    const sarif = JSON.parse(await readFile(join(WORK, 'findings.sarif'), 'utf8'));
+    expect(sarif.version).toBe('2.1.0');
+    const sarifResults = sarif.runs[0].results;
+    expect(sarifResults.length).toBeGreaterThanOrEqual(1);
+    expect(sarifResults[0].ruleId).toBe('spec-violation');
+    expect(sarifResults[0].locations[0].physicalLocation.artifactLocation.uri).toMatch(/^file:/);
+
+    // JSON findings emitted
+    expect(existsSync(join(WORK, 'findings.json'))).toBe(true);
+  }, 60_000);
+});
