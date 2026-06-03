@@ -43,6 +43,6 @@ pnpm benchmark      # the adversarial-vs-baseline thesis demo (needs ANTHROPIC_A
 
 ## License
 
-Apache-2.0. The default JS/TS mutation engine (Stryker, when added) is also Apache-2.0. Any AGPL
-components (e.g. Mutahunter) are used only as optional, user-installed, arms-length subprocesses and
-are never vendored.
+Apache-2.0, with an all-permissive dependency graph. Mutation testing (a later milestone) will use
+Stryker (Apache-2.0) by default. Engines are pluggable through a generic interface, so you can point
+testbotpro at any engine you install yourself; testbotpro never bundles a copyleft-licensed tool.
