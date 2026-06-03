@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { AnthropicGenerator } from '../generate/anthropic.js';
+import { resolveProvider } from '../generate/providers/resolve.js';
 import type { GenerationMode, TestGenerator } from '../generate/types.js';
 import { generateFacade } from '../sandbox/facade.js';
 import { runGeneratedTest, type TestRunResult } from '../sandbox/execute.js';
@@ -31,7 +31,7 @@ const MODES: GenerationMode[] = ['adversarial', 'baseline'];
  */
 export async function runBenchmark(
   opts: BenchmarkOptions,
-  generator: TestGenerator = new AnthropicGenerator(),
+  generator: TestGenerator = resolveProvider(),
 ): Promise<{ markdown: string; scoresByMode: Record<string, ItemScore[]> }> {
   const all = loadCorpus(opts.corpus);
   const items = opts.only ? all.filter((i) => opts.only!.includes(i.name)) : all;
