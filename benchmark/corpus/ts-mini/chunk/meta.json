@@ -1,0 +1,4 @@
+{
+  "unit": "chunk",
+  "bug": "Final partial chunk is dropped when the array length is not a multiple of size."
+}

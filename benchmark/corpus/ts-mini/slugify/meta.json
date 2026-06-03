@@ -1,0 +1,4 @@
+{
+  "unit": "slugify",
+  "bug": "Leading/trailing hyphens are not stripped; e.g. \"!Hello!\" produces \"-hello-\"."
+}

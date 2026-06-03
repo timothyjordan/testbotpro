@@ -1,0 +1,4 @@
+{
+  "unit": "clamp",
+  "bug": "Upper bound not enforced; values above max are returned unchanged."
+}
