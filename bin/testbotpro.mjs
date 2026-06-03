@@ -1,16 +1,24 @@
 #!/usr/bin/env node
-// Thin launcher so `testbotpro` works as an installed bin.
-// In dev we run the TS sources directly via tsx (see package.json scripts).
-import { fileURLToPath } from 'node:url';
-import { dirname, resolve } from 'node:path';
+// Launcher for the `testbotpro` bin. Runs the TypeScript sources via tsx, resolved
+// from THIS package's own dependencies so it works under npx and pnpm's nested
+// node_modules layout (not just when tsx is hoisted to the consumer's root).
 import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const entry = resolve(here, '../src/cli.ts');
 
-const child = spawn(
-  process.execPath,
-  ['--import', 'tsx', entry, ...process.argv.slice(2)],
-  { stdio: 'inherit' },
-);
+const require = createRequire(import.meta.url);
+let tsxImport = 'tsx';
+try {
+  tsxImport = pathToFileURL(require.resolve('tsx')).href;
+} catch {
+  // fall back to the bare specifier (resolved from cwd)
+}
+
+const child = spawn(process.execPath, ['--import', tsxImport, entry, ...process.argv.slice(2)], {
+  stdio: 'inherit',
+});
 child.on('exit', (code) => process.exit(code ?? 0));

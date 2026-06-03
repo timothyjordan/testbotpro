@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { extractCodeBlock } from './extract.js';
-import { buildUserContent, loadSystemPrompt } from './prompts.js';
-import type { GenerationRequest, GenerationResult, TestGenerator } from './types.js';
+import { extractCodeBlock } from '../extract.js';
+import { buildUserContent, loadSystemPrompt } from '../prompts.js';
+import type { GenerationRequest, GenerationResult, TestGenerator } from '../types.js';
 
 /** Default per the claude-api guidance: most capable model unless overridden. */
 const DEFAULT_MODEL = process.env.TESTBOTPRO_MODEL ?? 'claude-opus-4-8';
@@ -19,19 +19,24 @@ export interface AnthropicGeneratorOptions {
  * as a cache_control block (stable across every corpus item); the volatile
  * per-unit spec/façade/implementation goes in the user turn, after the cached
  * prefix, so the cache actually hits across a benchmark run.
+ *
+ * The client is created lazily on first generate(), so this provider can be
+ * constructed (e.g. by resolveProvider) without an API key present — only an
+ * actual generation call requires ANTHROPIC_API_KEY.
  */
 export class AnthropicGenerator implements TestGenerator {
-  private readonly client: Anthropic;
+  private client: Anthropic | undefined;
   private readonly model: string;
   private readonly maxTokens: number;
 
   constructor(opts: AnthropicGeneratorOptions = {}) {
-    this.client = opts.client ?? new Anthropic();
+    this.client = opts.client;
     this.model = opts.model ?? DEFAULT_MODEL;
     this.maxTokens = opts.maxTokens ?? 16000;
   }
 
   async generate(req: GenerationRequest): Promise<GenerationResult> {
+    this.client ??= new Anthropic(); // reads ANTHROPIC_API_KEY here, not at construction
     const system = loadSystemPrompt(req.mode);
     const user = buildUserContent(req);
 

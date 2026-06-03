@@ -1,0 +1,7 @@
+[
+  {
+    "unit": "clamp",
+    "impl": "benchmark/corpus/ts-mini/clamp/correct.ts",
+    "spec": "benchmark/corpus/ts-mini/clamp/spec.md"
+  }
+]
