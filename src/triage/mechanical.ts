@@ -1,0 +1,110 @@
+import type { CaseObservation, Finding, SpecFidelity } from './types.js';
+
+export interface TriageInput {
+  unit: string;
+  observations: CaseObservation[];
+  /** The generated test source, used for the spec-fidelity lint. */
+  testCode: string;
+  /** Concatenated spec claim text, used for the spec-fidelity lint. */
+  specText: string;
+}
+
+/**
+ * Stage-1 mechanical triage (no model). A finding only survives if a generated
+ * test ACTUALLY fails against the implementation (fail-then-explain), and we
+ * grade it by reproduction stability and spec fidelity:
+ *
+ *   - failed in every run  -> candidate-bug
+ *   - mixed pass/fail      -> flaky (demoted)
+ *   - passed in every run  -> not a finding
+ *
+ * This is what stops the tool from drowning the user in noise.
+ */
+export function triage(input: TriageInput): Finding[] {
+  const fidelity = specFidelityLint(input.testCode, input.specText);
+  const findings: Finding[] = [];
+
+  for (const obs of input.observations) {
+    const totalRuns = obs.statuses.length;
+    const failedRuns = obs.statuses.filter((s) => s === 'failed').length;
+    if (totalRuns === 0 || failedRuns === 0) continue; // passed -> not a finding
+
+    const stable = failedRuns === totalRuns;
+    const classification = stable ? 'candidate-bug' : 'flaky';
+    const confidence = stable
+      ? 1 * (fidelity.unsupportedLiterals.length === 0 ? 1 : 0.7)
+      : 0.15;
+
+    findings.push({
+      unit: input.unit,
+      testName: obs.name,
+      classification,
+      failedRuns,
+      totalRuns,
+      failureMessage: obs.failureMessage,
+      specFidelity: fidelity,
+      confidence: round2(confidence),
+    });
+  }
+
+  return findings;
+}
+
+const ASSERTION_RE = /\.(?:toBe|toEqual|toStrictEqual|toBeCloseTo)\(\s*([^),]+?)\s*[),]/g;
+
+/**
+ * Coarse spec-fidelity lint: pull the literal values the test asserts on and
+ * flag any that never appear in the spec text. A bug-catching test asserts the
+ * SPEC's expected value (supported); a test that merely encodes implementation
+ * behavior tends to assert values absent from the spec (unsupported). This is a
+ * confidence signal in M0, not a gate.
+ */
+export function specFidelityLint(testCode: string, specText: string): SpecFidelity {
+  const spec = specText.toLowerCase();
+  const asserted: string[] = [];
+  const unsupported: string[] = [];
+
+  for (const match of testCode.matchAll(ASSERTION_RE)) {
+    const literal = normalizeLiteral(match[1]!);
+    if (literal === undefined) continue; // not a simple literal (identifier/object/...)
+    asserted.push(literal.display);
+    if (!literalAppearsInSpec(literal, spec)) unsupported.push(literal.display);
+  }
+
+  return { assertedLiterals: dedupe(asserted), unsupportedLiterals: dedupe(unsupported) };
+}
+
+interface NormalizedLiteral {
+  kind: 'number' | 'string' | 'boolean' | 'null';
+  value: string;
+  display: string;
+}
+
+function normalizeLiteral(raw: string): NormalizedLiteral | undefined {
+  const t = raw.trim();
+  if (/^-?\d+(\.\d+)?$/.test(t)) return { kind: 'number', value: t, display: t };
+  const str = /^'([^']*)'$|^"([^"]*)"$|^`([^`]*)`$/.exec(t);
+  if (str) {
+    const value = str[1] ?? str[2] ?? str[3] ?? '';
+    return { kind: 'string', value, display: JSON.stringify(value) };
+  }
+  if (t === 'true' || t === 'false') return { kind: 'boolean', value: t, display: t };
+  if (t === 'null') return { kind: 'null', value: t, display: t };
+  return undefined;
+}
+
+function literalAppearsInSpec(literal: NormalizedLiteral, specLower: string): boolean {
+  if (literal.kind === 'boolean' || literal.kind === 'null') return true; // too generic to flag
+  if (literal.kind === 'string') {
+    return literal.value.length === 0 || specLower.includes(literal.value.toLowerCase());
+  }
+  return specLower.includes(literal.value); // number
+}
+
+function dedupe(xs: string[]): string[] {
+  return [...new Set(xs)];
+}
+
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
