@@ -1,0 +1,4 @@
+# Single-package repo, but pnpm v11 reads build-approval + other settings from here.
+# esbuild ships a prebuilt platform binary; its install script just links it. Trusted.
+allowBuilds:
+  esbuild: true

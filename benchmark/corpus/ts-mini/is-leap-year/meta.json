@@ -1,0 +1,4 @@
+{
+  "unit": "isLeapYear",
+  "bug": "Century rule ignored; years like 1900 and 2100 are wrongly reported as leap years."
+}

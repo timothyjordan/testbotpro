@@ -1,0 +1,57 @@
+{
+  "name": "testbotpro",
+  "version": "0.0.0",
+  "description": "Adversarial testing suite: a separate pass that writes unit + E2E tests from an independent, spec-only perspective to catch bugs the author/planner missed.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "testbotpro": "./bin/testbotpro.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "prompts",
+    "SKILL.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "cli": "tsx src/cli.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "test:unit": "vitest run",
+    "test:watch": "vitest",
+    "benchmark": "tsx src/cli.ts benchmark"
+  },
+  "keywords": [
+    "testing",
+    "adversarial",
+    "test-generation",
+    "mutation-testing",
+    "property-based-testing",
+    "llm",
+    "agent",
+    "claude"
+  ],
+  "packageManager": "pnpm@11.1.2",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.100.1",
+    "commander": "^15.0.0",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^25.9.1",
+    "eslint": "^10.4.1",
+    "globals": "^17.6.0",
+    "prettier": "^3.8.3",
+    "tsx": "^4.22.4",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.60.1",
+    "vitest": "^4.1.8"
+  }
+}
