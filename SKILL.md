@@ -27,6 +27,9 @@ The CLI does the deterministic work; you fill the tests in between.
    must not be given the implementation. It writes a Vitest file that imports the
    unit from the `importSpecifier` (`@subject`) and saves it to the request's
    `testPath`. See `harness/claude/README.md` for the exact dispatch.
+   If the subagent returns the code as a message instead of writing the file,
+   strip any prose preamble or sign-off before saving — the file must start at
+   the first line of code (provider paths do this automatically).
 3. Judge (no key). Run the tests against the real implementation, triage, report:
    `testbotpro judge --work .testbotpro/work`
    Findings land in `.testbotpro/work/findings.{md,json,sarif}`. Surface the

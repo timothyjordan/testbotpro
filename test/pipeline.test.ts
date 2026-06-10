@@ -45,12 +45,19 @@ describe('pipeline plan -> generate -> judge (offline, no key)', () => {
     expect(request.facade).not.toMatch(/return value/); // body stripped
     expect(request.specText).toMatch(/inclusive range/);
 
-    // generate via fixture (stands in for a subagent / provider; no key)
+    // generate via fixture (stands in for a subagent / provider; no key).
+    // The prose preamble simulates a model that ignored "code only" — the
+    // pipeline must strip it before writing the test file.
     await runGenerate(
       { work: WORK },
-      new FixtureGenerator({ 'clamp:adversarial': CLAMP_TEST }),
+      new FixtureGenerator({
+        'clamp:adversarial': `Note: here is the test file you asked for.\n${CLAMP_TEST}`,
+      }),
     );
     expect(existsSync(join(WORK, 'tests', 'clamp.test.ts'))).toBe(true);
+    const written = await readFile(join(WORK, 'tests', 'clamp.test.ts'), 'utf8');
+    expect(written).not.toMatch(/Note:/);
+    expect(written).toMatch(/^import /);
 
     // judge (no key) — runs against buggy impl, triages
     const result = await runJudge({ work: WORK, reproduce: 2 });

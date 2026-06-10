@@ -1,5 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { extractTestCode } from '../generate/extract.js';
 import { resolveProvider } from '../generate/providers/resolve.js';
 import type { TestGenerator } from '../generate/types.js';
 import { readManifest } from './manifest.js';
@@ -30,6 +31,8 @@ export async function runGenerate(
       specText: request.specText,
       facade: request.facade,
     });
-    await writeFile(join(opts.work, u.testPath), result.testCode, 'utf8');
+    // Providers already extract, but this is the last line of defense for ANY
+    // generator (fixture, custom TestGenerator) before code reaches disk.
+    await writeFile(join(opts.work, u.testPath), extractTestCode(result.testCode), 'utf8');
   }
 }

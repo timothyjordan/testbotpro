@@ -1,20 +1,45 @@
 import { describe, expect, it } from 'vitest';
-import { extractCodeBlock } from '../src/generate/extract.js';
+import { extractTestCode } from '../src/generate/extract.js';
 import { buildUserContent, loadSystemPrompt } from '../src/generate/prompts.js';
 import { FixtureGenerator } from '../src/generate/fixture.js';
 
-describe('extractCodeBlock', () => {
+describe('extractTestCode', () => {
   it('pulls a fenced ts block out of a response', () => {
-    const r = extractCodeBlock("here you go\n```ts\nconst a = 1;\n```\nthanks");
+    const r = extractTestCode("here you go\n```ts\nconst a = 1;\n```\nthanks");
     expect(r).toBe('const a = 1;');
   });
 
   it('handles an unlabelled fence', () => {
-    expect(extractCodeBlock('```\nx\n```')).toBe('x');
+    expect(extractTestCode('```\nx\n```')).toBe('x');
   });
 
-  it('falls back to the whole response when there is no fence', () => {
-    expect(extractCodeBlock('const a = 1;')).toBe('const a = 1;');
+  it('passes clean code through unchanged', () => {
+    const code = "import { it } from 'vitest';\n\ndescribe('x', () => {\n  it('y', () => {});\n});";
+    expect(extractTestCode(code)).toBe(code);
+  });
+
+  it('strips leading prose before unfenced code (the dogfood preamble verbatim)', () => {
+    const code =
+      "import { describe, it, expect } from 'vitest';\nimport { summarize } from '@subject';\n\ndescribe('summarize', () => {});";
+    const raw =
+      "Note: the status literal in `CheckStatus` is `'pass'`, but the `na` value is `'na'`. The spec maps status `pass` to the `passed` count.\n\nHere is the test file.\n\n" +
+      code;
+    expect(extractTestCode(raw)).toBe(code);
+  });
+
+  it('strips trailing prose after unfenced code', () => {
+    const code = "const a = 1;\nexpect(a).toBe(1);";
+    expect(extractTestCode(`${code}\n\nLet me know if you need anything else.`)).toBe(code);
+  });
+
+  it('never modifies anything between the first and last code lines', () => {
+    const code =
+      "import { x } from '@subject';\n// This comment reads like prose with no braces\nconst note = 'still code';\nexpect(x).toBe(note);";
+    expect(extractTestCode(`Sure!\n\n${code}`)).toBe(code);
+  });
+
+  it('falls back to the whole response when nothing looks like code', () => {
+    expect(extractTestCode('const a = 1;')).toBe('const a = 1;');
   });
 });
 

@@ -1,4 +1,4 @@
-import { extractCodeBlock } from '../extract.js';
+import { extractTestCode } from '../extract.js';
 import { buildUserContent, loadSystemPrompt } from '../prompts.js';
 import type { GenerationRequest, GenerationResult, TestGenerator } from '../types.js';
 
@@ -50,6 +50,6 @@ export class OpenAIGenerator implements TestGenerator {
 
     const data = (await res.json()) as ChatCompletion;
     const text = data.choices?.[0]?.message?.content ?? '';
-    return { mode: req.mode, unit: req.unit, testCode: extractCodeBlock(text), raw: text };
+    return { mode: req.mode, unit: req.unit, testCode: extractTestCode(text), raw: text };
   }
 }
