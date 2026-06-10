@@ -4,11 +4,13 @@ import type { Finding } from '../triage/types.js';
 export function renderFindingsMarkdown(findings: Finding[]): string {
   const bugs = findings.filter((f) => f.classification === 'candidate-bug');
   const flaky = findings.filter((f) => f.classification === 'flaky');
+  const testWrong = findings.filter((f) => f.classification === 'test-wrong');
 
   const lines: string[] = ['# testbotpro findings', ''];
   lines.push(
     `**${bugs.length}** candidate bug${bugs.length === 1 ? '' : 's'}` +
-      (flaky.length ? ` · ${flaky.length} flaky (demoted)` : ''),
+      (flaky.length ? ` · ${flaky.length} flaky (demoted)` : '') +
+      (testWrong.length ? ` · ${testWrong.length} test-wrong (demoted)` : ''),
     '',
   );
 
@@ -37,6 +39,17 @@ export function renderFindingsMarkdown(findings: Finding[]): string {
     lines.push('<details><summary>Flaky (non-reproducible) tests</summary>', '');
     for (const f of flaky) {
       lines.push(`- ${f.unit} — ${f.testName} (failed ${f.failedRuns}/${f.totalRuns})`);
+    }
+    lines.push('', '</details>', '');
+  }
+
+  if (testWrong.length > 0) {
+    lines.push(
+      '<details><summary>Demoted as test-wrong (the failing assertion can never pass)</summary>',
+      '',
+    );
+    for (const f of testWrong) {
+      lines.push(`- ${f.unit} — ${f.testName} (broken comparison in the generated test)`);
     }
     lines.push('', '</details>', '');
   }

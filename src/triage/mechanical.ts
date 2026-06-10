@@ -1,4 +1,4 @@
-import type { CaseObservation, Finding, SpecFidelity } from './types.js';
+import type { CaseObservation, Classification, Finding, SpecFidelity } from './types.js';
 
 export interface TriageInput {
   unit: string;
@@ -15,6 +15,7 @@ export interface TriageInput {
  * grade it by reproduction stability and spec fidelity:
  *
  *   - failed in every run  -> candidate-bug
+ *   - self-failing assertion -> test-wrong (demoted; the test is broken, not the subject)
  *   - mixed pass/fail      -> flaky (demoted)
  *   - passed in every run  -> not a finding
  *
@@ -30,10 +31,17 @@ export function triage(input: TriageInput): Finding[] {
     if (totalRuns === 0 || failedRuns === 0) continue; // passed -> not a finding
 
     const stable = failedRuns === totalRuns;
-    const classification = stable ? 'candidate-bug' : 'flaky';
-    const confidence = stable
-      ? 1 * (fidelity.unsupportedLiterals.length === 0 ? 1 : 0.7)
-      : 0.15;
+    const classification: Classification = !stable
+      ? 'flaky'
+      : isSelfFailingAssertion(obs.failureMessage)
+        ? 'test-wrong'
+        : 'candidate-bug';
+    const confidence =
+      classification === 'candidate-bug'
+        ? 1 * (fidelity.unsupportedLiterals.length === 0 ? 1 : 0.7)
+        : classification === 'test-wrong'
+          ? 0.2
+          : 0.15;
 
     findings.push({
       unit: input.unit,
@@ -48,6 +56,25 @@ export function triage(input: TriageInput): Finding[] {
   }
 
   return findings;
+}
+
+const EXPECTED_VS_ACTUAL_RE =
+  /expected (.+) to (?:strictly equal|deeply equal|equal|be) (.+?)(?:\s*\/\/.*)?$/;
+
+/**
+ * Test-sanity check: the assertion runner prints `expected <actual> to be
+ * <expected>`. When both sides print IDENTICALLY yet the matcher failed, the
+ * comparison can never pass against any implementation — the test constructed a
+ * fresh identity (a new Symbol(), object, or array literal) inside the matcher
+ * and compared by reference. That is a broken test, not a subject bug, so it is
+ * demoted to `test-wrong` instead of polluting the candidate-bug list.
+ */
+export function isSelfFailingAssertion(failureMessage: string | undefined): boolean {
+  if (!failureMessage) return false;
+  const firstLine = failureMessage.split('\n', 1)[0] ?? '';
+  const m = EXPECTED_VS_ACTUAL_RE.exec(firstLine);
+  if (!m) return false;
+  return m[1]!.trim() === m[2]!.trim();
 }
 
 const ASSERTION_RE = /\.(?:toBe|toEqual|toStrictEqual|toBeCloseTo)\(\s*([^),]+?)\s*[),]/g;
