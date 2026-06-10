@@ -4,6 +4,9 @@ import { generateFacade } from '../src/sandbox/facade.js';
 import { runGeneratedTest } from '../src/sandbox/execute.js';
 
 const SUBJECT = fileURLToPath(new URL('./fixtures/sample-clamp.ts', import.meta.url));
+const CONNECTED_SUBJECT = fileURLToPath(
+  new URL('./fixtures/facade-scope/subject.ts', import.meta.url),
+);
 
 describe('generateFacade (the black-box barrier)', () => {
   const facade = generateFacade(SUBJECT);
@@ -25,6 +28,38 @@ describe('generateFacade (the black-box barrier)', () => {
     expect(facade).not.toMatch(/4242/);
     expect(facade).not.toMatch(/if \(value < min\)/);
     expect(facade).not.toMatch(/return value/);
+  });
+});
+
+describe('generateFacade (scoped to the unit, not the import graph)', () => {
+  const facade = generateFacade(CONNECTED_SUBJECT);
+
+  it('exposes the unit own exports', () => {
+    expect(facade).toMatch(/function decide/);
+    expect(facade).toMatch(/interface Outcome/);
+  });
+
+  it('inlines types referenced by the unit signature, transitively', () => {
+    // decide(input: HelperInput) -> HelperInput references Methodology.
+    expect(facade).toMatch(/interface HelperInput/);
+    expect(facade).toMatch(/Methodology/);
+  });
+
+  it('drops unrelated sibling runtime exports and unreferenced types', () => {
+    expect(facade).not.toMatch(/siblingHelper/);
+    expect(facade).not.toMatch(/SIBLING_CONST/);
+    expect(facade).not.toMatch(/do-not-leak-me/);
+    expect(facade).not.toMatch(/UnusedShape/);
+  });
+
+  it('drops cross-module import lines (types are inlined instead)', () => {
+    expect(facade).not.toMatch(/from ['"]\.\/helpers/);
+  });
+
+  it('preserves JSDoc and never leaks the body marker', () => {
+    expect(facade).toMatch(/carries intended behavior/);
+    expect(facade).not.toMatch(/SECRET_BODY_MARKER/);
+    expect(facade).not.toMatch(/9999/);
   });
 });
 
