@@ -1,17 +1,23 @@
 /**
  * How tests are generated — the core experimental contrast of the product.
  * `adversarial` = spec-only example tests; `property` = spec-only fast-check
- * properties/metamorphic relations; `baseline` = the impl-aware control,
- * benchmark-only (plan refuses it: plan never ships implementation source).
+ * properties/metamorphic relations; `e2e-http` = spec-only HTTP tests against a
+ * running app (authorization/negative invariants); `baseline` = the impl-aware
+ * control, benchmark-only (plan refuses it: plan never ships implementation
+ * source).
  */
-export type GenerationMode = 'adversarial' | 'property' | 'baseline';
+export type GenerationMode = 'adversarial' | 'property' | 'e2e-http' | 'baseline';
 
 export interface GenerationRequest {
   unit: string;
   mode: GenerationMode;
   /** Spec text — required for adversarial (the oracle). */
   specText?: string;
-  /** Public declarations (.d.ts façade) — what the adversary is allowed to see. */
+  /**
+   * What the adversary is allowed to see about the code's shape. For unit modes
+   * this is the .d.ts façade; for e2e-http it is the @target signature + the
+   * HTTP contract. Never the implementation/handler source.
+   */
   facade?: string;
   /** Full implementation source — only for the baseline (the control). */
   implementationSource?: string;

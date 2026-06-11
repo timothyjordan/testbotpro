@@ -6,6 +6,7 @@ import { capFindingsConfidence } from '../harness/capabilities.js';
 import { renderFindingsMarkdown } from '../report/markdown.js';
 import { renderSarif } from '../report/sarif.js';
 import { runGeneratedTest, type TestRunResult } from '../sandbox/execute.js';
+import { runGeneratedE2ETest } from '../sandbox/executeE2E.js';
 import { parseSpecMarkdown } from '../spec/load.js';
 import { triage } from '../triage/mechanical.js';
 import { readManifest } from './manifest.js';
@@ -41,17 +42,26 @@ export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
   await mkdir(join(opts.work, 'classify', 'responses'), { recursive: true });
 
   for (const u of manifest.units) {
+    // The "subject" a finding locates to: the impl file (unit) or app dir (e2e).
+    const subject = u.impl ?? u.app?.appDir ?? u.unit;
     const testPathAbs = join(opts.work, u.testPath);
     if (!existsSync(testPathAbs)) {
-      units.push({ unit: u.unit, mode: u.mode, impl: u.impl, findings: [], testsPresent: false });
+      units.push({ unit: u.unit, mode: u.mode, impl: subject, findings: [], testsPresent: false });
       continue;
     }
     const testCode = await readFile(testPathAbs, 'utf8');
     const specText = await readFile(u.spec, 'utf8');
 
-    const runs: TestRunResult[] = [];
-    for (let i = 0; i < reproduce; i++) {
-      runs.push(await runGeneratedTest({ testCode, subjectPath: u.impl }));
+    let runs: TestRunResult[];
+    if (u.targetKind === 'e2e-http' && u.app) {
+      // The E2E executor owns its own N-run loop, booting the app once and
+      // resetting state between reproduction runs.
+      runs = await runGeneratedE2ETest({ testCode, target: u.app, reproduce });
+    } else {
+      runs = [];
+      for (let i = 0; i < reproduce; i++) {
+        runs.push(await runGeneratedTest({ testCode, subjectPath: u.impl! }));
+      }
     }
     const notes = seedLint(testCode);
     const findings = capFindingsConfidence(
@@ -63,7 +73,7 @@ export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
       id: `${u.unit}.${u.mode}.${i}`,
       ...(notes.length > 0 ? { notes } : {}),
     }));
-    units.push({ unit: u.unit, mode: u.mode, impl: u.impl, findings, testsPresent: true });
+    units.push({ unit: u.unit, mode: u.mode, impl: subject, findings, testsPresent: true });
 
     // Stage-2 handshake: one classification request per candidate bug, holding
     // only spec-side evidence — the implementation is never included.
