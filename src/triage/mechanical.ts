@@ -1,3 +1,4 @@
+import ts from 'typescript';
 import type { CaseObservation, Classification, Finding, SpecFidelity } from './types.js';
 
 export interface TriageInput {
@@ -22,7 +23,13 @@ export interface TriageInput {
  * This is what stops the tool from drowning the user in noise.
  */
 export function triage(input: TriageInput): Finding[] {
-  const fidelity = specFidelityLint(input.testCode, input.specText);
+  // Fidelity is attributed per CASE: each failing test is linted against its
+  // own it() block, so an unsupported literal in an unrelated sibling test
+  // cannot drag a clean finding's confidence down (and with it, the gate).
+  // File-level fidelity remains the fallback when a case cannot be matched to
+  // a block (it.each, templated names).
+  const fileFidelity = specFidelityLint(input.testCode, input.specText);
+  const blocks = extractTestBlocks(input.testCode);
   const findings: Finding[] = [];
 
   for (const obs of input.observations) {
@@ -30,6 +37,8 @@ export function triage(input: TriageInput): Finding[] {
     const failedRuns = obs.statuses.filter((s) => s === 'failed').length;
     if (totalRuns === 0 || failedRuns === 0) continue; // passed -> not a finding
 
+    const block = matchBlock(blocks, obs.name);
+    const fidelity = block ? specFidelityLint(block.text, input.specText) : fileFidelity;
     const stable = failedRuns === totalRuns;
     const classification: Classification = !stable
       ? 'flaky'
@@ -56,6 +65,63 @@ export function triage(input: TriageInput): Finding[] {
   }
 
   return findings;
+}
+
+interface TestBlock {
+  /** The it()/test() title (first string argument). */
+  name: string;
+  /** The call expression's full source text — the lint scope for this case. */
+  text: string;
+}
+
+/**
+ * Split a generated test file into its it()/test() blocks via the TypeScript
+ * AST. Dynamic registrations whose callee is itself a call (it.each(...)(...))
+ * or whose title is not a string literal are skipped — those cases fall back
+ * to file-level fidelity.
+ */
+export function extractTestBlocks(testCode: string): TestBlock[] {
+  const sf = ts.createSourceFile(
+    'generated.test.ts',
+    testCode,
+    ts.ScriptTarget.ES2022,
+    true,
+    ts.ScriptKind.TS,
+  );
+  const blocks: TestBlock[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node) && node.arguments.length >= 1) {
+      const callee = calleeRootName(node.expression);
+      const title = node.arguments[0]!;
+      if ((callee === 'it' || callee === 'test') && ts.isStringLiteralLike(title)) {
+        blocks.push({ name: title.text, text: node.getText(sf) });
+      }
+    }
+    node.forEachChild(visit);
+  };
+  visit(sf);
+  return blocks;
+}
+
+/** `it` and `it.only`/`it.skip` resolve to "it"; `it.each(...)(...)` does not. */
+function calleeRootName(expr: ts.Expression): string | undefined {
+  if (ts.isIdentifier(expr)) return expr.text;
+  if (ts.isPropertyAccessExpression(expr) && ts.isIdentifier(expr.expression)) {
+    return ts.isIdentifier(expr.name) && expr.name.text !== 'each' ? expr.expression.text : undefined;
+  }
+  return undefined;
+}
+
+/**
+ * Runner case names are the describe titles + the it title joined with spaces,
+ * so a block matches when its title IS the case name or ends it at a word
+ * boundary. Ambiguity resolves to the longest title.
+ */
+function matchBlock(blocks: TestBlock[], caseName: string): TestBlock | undefined {
+  const candidates = blocks.filter(
+    (b) => caseName === b.name || caseName.endsWith(` ${b.name}`),
+  );
+  return candidates.sort((a, b) => b.name.length - a.name.length)[0];
 }
 
 const EXPECTED_VS_ACTUAL_RE =

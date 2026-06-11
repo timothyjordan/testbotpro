@@ -174,6 +174,77 @@ describe('test sanity (matcher crashes)', () => {
   });
 });
 
+describe('per-case spec-fidelity attribution', () => {
+  // Test A asserts a literal absent from the spec; test B's assertion is clean.
+  // A's dirt must not drag B's confidence down.
+  const TEST_CODE = `
+import { describe, it, expect } from 'vitest';
+import { f } from '@subject';
+describe('f', () => {
+  it('asserts an unsupported literal', () => {
+    expect(f(1)).toBe(8675309);
+  });
+  it('asserts the spec boundary cleanly', () => {
+    const min = 0;
+    expect(f(-3)).toBe(min);
+  });
+});
+`;
+
+  it('lints each failing case against its own it() block only', () => {
+    const findings = triage({
+      unit: 'f',
+      observations: [
+        obs('f asserts an unsupported literal', ['failed', 'failed'], 'expected 1 to be 8675309'),
+        obs('f asserts the spec boundary cleanly', ['failed', 'failed'], 'expected -3 to be 0'),
+      ],
+      testCode: TEST_CODE,
+      specText: SPEC,
+    });
+    const dirty = findings.find((f) => f.testName.includes('unsupported'))!;
+    const clean = findings.find((f) => f.testName.includes('cleanly'))!;
+
+    expect(dirty.specFidelity.unsupportedLiterals).toContain('8675309');
+    expect(dirty.confidence).toBe(0.7);
+
+    expect(clean.specFidelity.unsupportedLiterals).toHaveLength(0);
+    expect(clean.confidence).toBe(1);
+  });
+
+  it('matches nested describe titles by it-title suffix', () => {
+    const findings = triage({
+      unit: 'f',
+      observations: [
+        obs('f asserts the spec boundary cleanly', ['failed', 'failed'], 'x'),
+      ],
+      testCode: TEST_CODE,
+      specText: SPEC,
+    });
+    expect(findings[0]!.specFidelity.unsupportedLiterals).toHaveLength(0);
+  });
+
+  it('falls back to file-level fidelity when no block matches (it.each)', () => {
+    const eachCode = `
+import { describe, it, expect } from 'vitest';
+import { f } from '@subject';
+describe('f', () => {
+  it.each([1, 2])('case %s', (n) => {
+    expect(f(n)).toBe(8675309);
+  });
+});
+`;
+    const findings = triage({
+      unit: 'f',
+      observations: [obs('f case 1', ['failed', 'failed'], 'boom')],
+      testCode: eachCode,
+      specText: SPEC,
+    });
+    // No block named "case 1" exists; the file-level lint (dirty) applies.
+    expect(findings[0]!.specFidelity.unsupportedLiterals).toContain('8675309');
+    expect(findings[0]!.confidence).toBe(0.7);
+  });
+});
+
 describe('specFidelityLint', () => {
   it('extracts asserted literals and flags unsupported ones', () => {
     const r = specFidelityLint(`expect(a).toBe(0); expect(b).toEqual('min'); expect(c).toBe(42)`, SPEC);
