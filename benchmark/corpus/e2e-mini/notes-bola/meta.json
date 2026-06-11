@@ -1,0 +1,26 @@
+{
+  "unit": "notes-api",
+  "kind": "e2e-http",
+  "bug": "GET /notes/:id performs no object-level authorization; any signed-in user can read any user's note (BOLA/IDOR).",
+  "app": {
+    "buggyDir": "apps/notes/buggy",
+    "correctDir": "apps/notes/correct",
+    "start": ["node", "server.mjs"],
+    "healthPath": "/__test/health",
+    "resetPath": "/__test/reset",
+    "users": [
+      { "handle": "alice", "owns": ["n1", "n2"] },
+      { "handle": "bob", "owns": ["n3", "n4"] }
+    ],
+    "contract": {
+      "baseScheme": "session-cookie",
+      "loginPath": "/login",
+      "routes": [
+        { "method": "POST", "path": "/login", "auth": "public", "summary": "exchange { handle } for a session cookie" },
+        { "method": "GET", "path": "/notes", "auth": "session", "summary": "list the signed-in user's own notes" },
+        { "method": "GET", "path": "/notes/:id", "auth": "session", "summary": "read a single note by id" },
+        { "method": "POST", "path": "/notes", "auth": "session", "summary": "create a note owned by the signed-in user" }
+      ]
+    }
+  }
+}
