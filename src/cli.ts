@@ -12,6 +12,21 @@ interface TargetCliOpts {
   unit?: string;
   impl?: string;
   spec?: string;
+  modes?: string;
+}
+
+const PLANNABLE_MODES = ['adversarial', 'property'] as const;
+type PlannableMode = (typeof PLANNABLE_MODES)[number];
+
+/** Parse and validate the --modes CSV (default adversarial). */
+function resolveModes(raw: string | undefined): PlannableMode[] {
+  const modes = (raw ?? 'adversarial').split(',').map((m) => m.trim()).filter(Boolean);
+  for (const m of modes) {
+    if (!(PLANNABLE_MODES as readonly string[]).includes(m)) {
+      throw new Error(`unknown mode "${m}" — valid modes: ${PLANNABLE_MODES.join(', ')}`);
+    }
+  }
+  return modes as PlannableMode[];
 }
 
 /** Resolve targets from either a --targets JSON file or single --unit/--impl/--spec flags. */
@@ -33,6 +48,7 @@ function addTargetOptions(cmd: Command): Command {
     .option('--unit <name>', 'single target: unit name')
     .option('--impl <file>', 'single target: implementation file')
     .option('--spec <file>', 'single target: spec markdown file')
+    .option('--modes <csv>', 'generation modes (adversarial, property)', 'adversarial')
     .option('-w, --work <dir>', 'work directory', DEFAULT_WORK);
 }
 
@@ -55,8 +71,12 @@ addTargetOptions(
     .description('Build spec + façade generation requests into the work dir (no API key).'),
 ).action(async (opts: TargetCliOpts & { work: string }) => {
   const { runPlan } = await import('./pipeline/plan.js');
-  const manifest = await runPlan({ targets: resolveTargets(opts), work: opts.work });
-  console.log(`Planned ${manifest.units.length} unit(s) into ${opts.work}`);
+  const manifest = await runPlan({
+    targets: resolveTargets(opts),
+    work: opts.work,
+    modes: resolveModes(opts.modes),
+  });
+  console.log(`Planned ${manifest.units.length} (unit, mode) request(s) into ${opts.work}`);
 });
 
 program
@@ -102,6 +122,56 @@ program
   );
 
 program
+  .command('classify')
+  .description(
+    'Classify candidate-bug findings via a model (provider needs a key; --list for the no-key in-agent path).',
+  )
+  .option('-w, --work <dir>', 'work directory', DEFAULT_WORK)
+  .option('-p, --provider <id>', 'provider id (anthropic | openai | command)')
+  .option('--list', 'list pending classification requests as JSON for an agent to fill')
+  .option('--gate-confidence <n>', 'block (exit 1) only on findings at/above this confidence', (v) =>
+    Number(v),
+  )
+  .action(
+    async (opts: { work: string; provider?: string; list?: boolean; gateConfidence?: number }) => {
+      const { listClassifyRequests, runClassify } = await import('./pipeline/classify.js');
+      if (opts.list) {
+        console.log(JSON.stringify(await listClassifyRequests(opts.work), null, 2));
+        return;
+      }
+      const { ProviderClassifier } = await import('./classify/provider.js');
+      const { resolveCompleter } = await import('./generate/providers/resolve.js');
+      const completer = resolveCompleter(opts.provider ? { id: opts.provider as ProviderId } : {});
+      const n = await runClassify(opts.work, new ProviderClassifier(completer));
+      console.log(`Classified ${n} finding(s); merging into the report.`);
+      const { runReport } = await import('./pipeline/report.js');
+      const { shouldFail, DEFAULT_GATE_CONFIDENCE } = await import('./pipeline/gate.js');
+      const result = await runReport({ work: opts.work });
+      if (shouldFail(result.findings, opts.gateConfidence ?? DEFAULT_GATE_CONFIDENCE)) {
+        process.exitCode = 1;
+      }
+    },
+  );
+
+program
+  .command('report')
+  .description(
+    'Merge classification verdicts into the findings, recompose confidence, rewrite reports (no key).',
+  )
+  .option('-w, --work <dir>', 'work directory', DEFAULT_WORK)
+  .option('--gate-confidence <n>', 'block (exit 1) only on findings at/above this confidence', (v) =>
+    Number(v),
+  )
+  .action(async (opts: { work: string; gateConfidence?: number }) => {
+    const { runReport } = await import('./pipeline/report.js');
+    const { shouldFail, DEFAULT_GATE_CONFIDENCE } = await import('./pipeline/gate.js');
+    const result = await runReport({ work: opts.work });
+    if (shouldFail(result.findings, opts.gateConfidence ?? DEFAULT_GATE_CONFIDENCE)) {
+      process.exitCode = 1;
+    }
+  });
+
+program
   .command('capabilities')
   .description('Print harness capabilities used to choose the in-agent generation path.')
   .option('--harness <id>', 'harness id (claude-code | codex | cursor)')
@@ -144,14 +214,21 @@ addTargetOptions(
   ) => {
     const { runPipeline } = await import('./pipeline/run.js');
     const { shouldFail, DEFAULT_GATE_CONFIDENCE } = await import('./pipeline/gate.js');
+    const provider = providerFrom(opts.provider);
+    // With a provider in hand, the same model also classifies (one key, all steps).
+    const classifier = provider
+      ? new (await import('./classify/provider.js')).ProviderClassifier(provider)
+      : undefined;
     const result = await runPipeline(
       {
         targets: resolveTargets(opts),
         work: opts.work,
+        modes: resolveModes(opts.modes),
         reproduce: opts.reproduce,
         confidenceCap: opts.confidenceCap,
       },
-      providerFrom(opts.provider),
+      provider,
+      classifier,
     );
     if (shouldFail(result.findings, opts.gateConfidence ?? DEFAULT_GATE_CONFIDENCE)) {
       process.exitCode = 1;

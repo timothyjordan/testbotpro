@@ -19,21 +19,42 @@ The CLI does the deterministic work; you fill the tests in between.
 
 1. Plan (no key). Build spec + façade requests for each unit under test:
    `testbotpro plan --unit <name> --impl <file.ts> --spec <spec.md> --work .testbotpro/work`
-   (or `--targets <file.json>` for several units).
+   (or `--targets <file.json>` for several units). Add `--modes adversarial,property`
+   to also generate property-based tests (seeded fast-check invariants derived
+   from the spec) alongside the example-based ones; each (unit, mode) pair gets
+   its own request and test file.
 2. Generate, preserving the barrier. List the requests:
    `testbotpro requests --work .testbotpro/work`
    For EACH request, spawn a fresh subagent whose context is ONLY that request
-   file (it contains `specText`, `facade`, and `importSpecifier`). The subagent
-   must not be given the implementation. It writes a Vitest file that imports the
-   unit from the `importSpecifier` (`@subject`) and saves it to the request's
-   `testPath`. See `harness/claude/README.md` for the exact dispatch.
+   file (it contains `specText`, `facade`, `mode`, and `importSpecifier`). The
+   subagent must not be given the implementation. It writes a Vitest file that
+   imports the unit from the `importSpecifier` (`@subject`) and saves it to the
+   request's `testPath`. For `property` requests the subagent must use fast-check
+   with a FIXED seed and bounded numRuns in every `fc.assert` (unseeded
+   properties get demoted as non-reproducible). See `harness/claude/README.md`
+   for the exact dispatch.
    If the subagent returns the code as a message instead of writing the file,
    strip any prose preamble or sign-off before saving — the file must start at
    the first line of code (provider paths do this automatically).
 3. Judge (no key). Run the tests against the real implementation, triage, report:
    `testbotpro judge --work .testbotpro/work`
-   Findings land in `.testbotpro/work/findings.{md,json,sarif}`. Surface the
-   candidate bugs (failing, reproduced, spec-derived tests) to the user.
+   Findings land in `.testbotpro/work/findings.{md,json,sarif}`, and each
+   candidate bug gets a classification request in
+   `.testbotpro/work/classify/requests/`.
+4. Classify (no key — YOU are the classifier). List the pending requests:
+   `testbotpro classify --work .testbotpro/work --list`
+   For each, read the request JSON (it holds the spec, its claims with
+   authority, the façade, the test code, and the failure evidence — never the
+   implementation; judge the failure against the spec, not the code) and write
+   a verdict JSON to its `responsePath`:
+   `{ "findingId": ..., "classification": "spec-violation" | "spec-ambiguity" |
+   "test-wrong" | "environment", "violatedClaimId": <claim id or null>,
+   "rationale": "...", "confidence": 0..1 }`
+5. Report (no key). Merge verdicts, compose confidence, rewrite the reports:
+   `testbotpro report --work .testbotpro/work`
+   Surface the spec-violations (real bugs) and spec-ambiguities (questions for
+   the user, never blocking) separately. Steps 4-5 are optional: skipping them
+   leaves the mechanical findings standing.
 
 ## Keep the barrier honest
 

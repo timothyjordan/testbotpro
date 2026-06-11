@@ -54,8 +54,8 @@ describe('pipeline plan -> generate -> judge (offline, no key)', () => {
         'clamp:adversarial': `Note: here is the test file you asked for.\n${CLAMP_TEST}`,
       }),
     );
-    expect(existsSync(join(WORK, 'tests', 'clamp.test.ts'))).toBe(true);
-    const written = await readFile(join(WORK, 'tests', 'clamp.test.ts'), 'utf8');
+    expect(existsSync(join(WORK, 'tests', 'clamp.adversarial.test.ts'))).toBe(true);
+    const written = await readFile(join(WORK, 'tests', 'clamp.adversarial.test.ts'), 'utf8');
     expect(written).not.toMatch(/Note:/);
     expect(written).toMatch(/^import /);
 

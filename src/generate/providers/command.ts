@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { extractTestCode } from '../extract.js';
 import { buildUserContent, loadSystemPrompt } from '../prompts.js';
 import type { GenerationRequest, GenerationResult, TestGenerator } from '../types.js';
+import type { Completer } from './types.js';
 
 export interface CommandRunResult {
   stdout: string;
@@ -25,16 +26,20 @@ export interface CommandGeneratorOptions {
  * command's stdin; whatever it prints to stdout is parsed as the test file. Lets
  * CI use a model we never integrated, with no code change here.
  */
-export class CommandGenerator implements TestGenerator {
+export class CommandGenerator implements TestGenerator, Completer {
   constructor(private readonly opts: CommandGeneratorOptions) {}
 
-  async generate(req: GenerationRequest): Promise<GenerationResult> {
-    const prompt = `${loadSystemPrompt(req.mode)}\n\n${buildUserContent(req)}`;
+  async complete(system: string, user: string): Promise<string> {
     const run = this.opts.runner ?? defaultRunner;
-    const { stdout, stderr, code } = await run(this.opts.command, prompt);
+    const { stdout, stderr, code } = await run(this.opts.command, `${system}\n\n${user}`);
     if (code !== 0) {
       throw new Error(`generation command exited ${code}: ${stderr.trim().slice(0, 500)}`);
     }
+    return stdout;
+  }
+
+  async generate(req: GenerationRequest): Promise<GenerationResult> {
+    const stdout = await this.complete(loadSystemPrompt(req.mode), buildUserContent(req));
     return { mode: req.mode, unit: req.unit, testCode: extractTestCode(stdout), raw: stdout };
   }
 }

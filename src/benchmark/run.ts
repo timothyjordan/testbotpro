@@ -18,7 +18,19 @@ export interface BenchmarkOptions {
   only?: string[];
 }
 
-const MODES: GenerationMode[] = ['adversarial', 'baseline'];
+const MODES: GenerationMode[] = ['adversarial', 'property', 'baseline'];
+
+/*
+ * Classifier-precision benchmark (designed, key-gated, not yet implemented):
+ * the corpus gives ground truth for free. A finding whose test fails on the
+ * buggy impl AND passes on the correct one is a true spec-violation; one that
+ * fails on both encodes a wrong test. Run the stage-2 classifier over the
+ * candidate-bug findings from the buggy runs and score precision = fraction of
+ * ground-truth violations labeled `spec-violation`, plus the false-block rate
+ * (wrong-test findings the composed confidence would let gate). Needs a real
+ * provider key, so it ships as a separate `--classify` benchmark flag rather
+ * than blocking the offline matrix.
+ */
 
 /**
  * The thesis demo. For each corpus item and each mode, generate tests, run them
@@ -36,7 +48,11 @@ export async function runBenchmark(
   const all = loadCorpus(opts.corpus);
   const items = opts.only ? all.filter((i) => opts.only!.includes(i.name)) : all;
   const reproduce = opts.reproduce ?? 3;
-  const scoresByMode: Record<GenerationMode, ItemScore[]> = { adversarial: [], baseline: [] };
+  const scoresByMode: Record<GenerationMode, ItemScore[]> = {
+    adversarial: [],
+    property: [],
+    baseline: [],
+  };
 
   console.log(`Running benchmark "${opts.corpus}" — ${items.length} items × ${MODES.length} modes`);
 
@@ -82,9 +98,9 @@ async function scoreOne(
   let testCode: string;
   try {
     const gen = await generator.generate(
-      mode === 'adversarial'
-        ? { unit: item.unit, mode, specText: item.specText, facade }
-        : { unit: item.unit, mode, implementationSource: buggySource },
+      mode === 'baseline'
+        ? { unit: item.unit, mode, implementationSource: buggySource }
+        : { unit: item.unit, mode, specText: item.specText, facade },
     );
     testCode = gen.testCode;
   } catch (err) {

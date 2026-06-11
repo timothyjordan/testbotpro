@@ -50,6 +50,28 @@ describe('prompt building', () => {
     expect(sys).toMatch(/never see the\s+implementation/i);
   });
 
+  it('property system prompt mandates seeded, bounded fast-check under the same barrier', () => {
+    const sys = loadSystemPrompt('property');
+    expect(sys).toMatch(/fast-check/);
+    expect(sys).toMatch(/seed/i);
+    expect(sys).toMatch(/numRuns/);
+    expect(sys).toMatch(/never see the\s+implementation/i);
+  });
+
+  it('property user content includes the spec and façade but never the impl', () => {
+    const content = buildUserContent({
+      unit: 'clamp',
+      mode: 'property',
+      specText: 'returns min when below min',
+      facade: 'export declare function clamp(v: number): number;',
+      implementationSource: 'SHOULD NOT APPEAR',
+    });
+    expect(content).toMatch(/returns min when below min/);
+    expect(content).toMatch(/declare function clamp/);
+    expect(content).toMatch(/property-based/);
+    expect(content).not.toMatch(/SHOULD NOT APPEAR/);
+  });
+
   it('baseline system prompt encodes the keep-only-passing pathology', () => {
     const sys = loadSystemPrompt('baseline');
     expect(sys).toMatch(/keep only tests that PASS/i);

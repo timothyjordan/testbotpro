@@ -1,5 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import type { GenerationMode } from '../generate/types.js';
 import type { Manifest } from './types.js';
 
 const MANIFEST_FILE = 'manifest.json';
@@ -14,6 +15,7 @@ export async function readManifest(work: string): Promise<Manifest> {
 
 export interface RequestEntry {
   unit: string;
+  mode: GenerationMode;
   /** Absolute path to the generation request (spec + façade, no implementation). */
   requestPath: string;
   /** Absolute path where the generated test file should be written. */
@@ -29,6 +31,7 @@ export async function listRequests(work: string): Promise<RequestEntry[]> {
   const manifest = await readManifest(work);
   return manifest.units.map((u) => ({
     unit: u.unit,
+    mode: u.mode,
     requestPath: resolve(work, u.requestPath),
     testPath: resolve(work, u.testPath),
     importSpecifier: manifest.importSpecifier,
