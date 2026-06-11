@@ -40,17 +40,17 @@ The CLI does the deterministic work; you fill the tests in between.
    properties get demoted as non-reproducible). See `harness/claude/README.md`
    for the exact dispatch.
    If the subagent returns the code as a message instead of writing the file,
-   strip any prose preamble or sign-off before saving — the file must start at
+   strip any prose preamble or sign-off before saving, the file must start at
    the first line of code (provider paths do this automatically).
 3. Judge (no key). Run the tests against the real implementation, triage, report:
    `testbotpro judge --work .testbotpro/work`
    Findings land in `.testbotpro/work/findings.{md,json,sarif}`, and each
    candidate bug gets a classification request in
    `.testbotpro/work/classify/requests/`.
-4. Classify (no key — YOU are the classifier). List the pending requests:
+4. Classify (no key, YOU are the classifier). List the pending requests:
    `testbotpro classify --work .testbotpro/work --list`
    For each, read the request JSON (it holds the spec, its claims with
-   authority, the façade, the test code, and the failure evidence — never the
+   authority, the façade, the test code, and the failure evidence, never the
    implementation; judge the failure against the spec, not the code) and write
    a verdict JSON to its `responsePath`:
    `{ "findingId": ..., "classification": "spec-violation" | "spec-ambiguity" |

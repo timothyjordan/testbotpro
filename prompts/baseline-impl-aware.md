@@ -7,7 +7,7 @@ control baseline):
 
 1. Read the implementation.
 2. Write Vitest tests that exercise its branches for coverage.
-3. Keep only tests that PASS against the implementation as given — assert the
+3. Keep only tests that PASS against the implementation as given, assert the
    values the current code actually produces, so the suite is green.
 4. Import the unit under test from the module specifier `@subject`. Use Vitest:
    `import { describe, it, expect } from 'vitest'`.
