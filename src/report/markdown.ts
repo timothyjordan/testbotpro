@@ -19,7 +19,7 @@ export function renderFindingsMarkdown(findings: Finding[]): string {
   }
 
   for (const f of bugs.sort((a, b) => b.confidence - a.confidence)) {
-    lines.push(`## ${f.unit} — ${f.testName}`);
+    lines.push(`## ${f.unit}${f.mode ? ` [${f.mode}]` : ''} — ${f.testName}`);
     lines.push(
       `- **confidence:** ${f.confidence.toFixed(2)} · reproduced ${f.failedRuns}/${f.totalRuns}`,
     );
@@ -28,6 +28,9 @@ export function renderFindingsMarkdown(findings: Finding[]): string {
         `- ⚠️ spec-fidelity: asserts ${f.specFidelity.unsupportedLiterals.join(', ')} ` +
           `not found in the spec (may be encoding implementation behavior)`,
       );
+    }
+    for (const note of f.notes ?? []) {
+      lines.push(`- ⚠️ ${note}`);
     }
     if (f.failureMessage) {
       lines.push('', '```', truncate(f.failureMessage, 1200), '```');

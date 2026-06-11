@@ -18,7 +18,7 @@ export interface BenchmarkOptions {
   only?: string[];
 }
 
-const MODES: GenerationMode[] = ['adversarial', 'baseline'];
+const MODES: GenerationMode[] = ['adversarial', 'property', 'baseline'];
 
 /**
  * The thesis demo. For each corpus item and each mode, generate tests, run them
@@ -36,7 +36,11 @@ export async function runBenchmark(
   const all = loadCorpus(opts.corpus);
   const items = opts.only ? all.filter((i) => opts.only!.includes(i.name)) : all;
   const reproduce = opts.reproduce ?? 3;
-  const scoresByMode: Record<GenerationMode, ItemScore[]> = { adversarial: [], baseline: [] };
+  const scoresByMode: Record<GenerationMode, ItemScore[]> = {
+    adversarial: [],
+    property: [],
+    baseline: [],
+  };
 
   console.log(`Running benchmark "${opts.corpus}" — ${items.length} items × ${MODES.length} modes`);
 
@@ -82,9 +86,9 @@ async function scoreOne(
   let testCode: string;
   try {
     const gen = await generator.generate(
-      mode === 'adversarial'
-        ? { unit: item.unit, mode, specText: item.specText, facade }
-        : { unit: item.unit, mode, implementationSource: buggySource },
+      mode === 'baseline'
+        ? { unit: item.unit, mode, implementationSource: buggySource }
+        : { unit: item.unit, mode, specText: item.specText, facade },
     );
     testCode = gen.testCode;
   } catch (err) {

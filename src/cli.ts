@@ -12,6 +12,21 @@ interface TargetCliOpts {
   unit?: string;
   impl?: string;
   spec?: string;
+  modes?: string;
+}
+
+const PLANNABLE_MODES = ['adversarial', 'property'] as const;
+type PlannableMode = (typeof PLANNABLE_MODES)[number];
+
+/** Parse and validate the --modes CSV (default adversarial). */
+function resolveModes(raw: string | undefined): PlannableMode[] {
+  const modes = (raw ?? 'adversarial').split(',').map((m) => m.trim()).filter(Boolean);
+  for (const m of modes) {
+    if (!(PLANNABLE_MODES as readonly string[]).includes(m)) {
+      throw new Error(`unknown mode "${m}" — valid modes: ${PLANNABLE_MODES.join(', ')}`);
+    }
+  }
+  return modes as PlannableMode[];
 }
 
 /** Resolve targets from either a --targets JSON file or single --unit/--impl/--spec flags. */
@@ -33,6 +48,7 @@ function addTargetOptions(cmd: Command): Command {
     .option('--unit <name>', 'single target: unit name')
     .option('--impl <file>', 'single target: implementation file')
     .option('--spec <file>', 'single target: spec markdown file')
+    .option('--modes <csv>', 'generation modes (adversarial, property)', 'adversarial')
     .option('-w, --work <dir>', 'work directory', DEFAULT_WORK);
 }
 
@@ -55,8 +71,12 @@ addTargetOptions(
     .description('Build spec + façade generation requests into the work dir (no API key).'),
 ).action(async (opts: TargetCliOpts & { work: string }) => {
   const { runPlan } = await import('./pipeline/plan.js');
-  const manifest = await runPlan({ targets: resolveTargets(opts), work: opts.work });
-  console.log(`Planned ${manifest.units.length} unit(s) into ${opts.work}`);
+  const manifest = await runPlan({
+    targets: resolveTargets(opts),
+    work: opts.work,
+    modes: resolveModes(opts.modes),
+  });
+  console.log(`Planned ${manifest.units.length} (unit, mode) request(s) into ${opts.work}`);
 });
 
 program
@@ -148,6 +168,7 @@ addTargetOptions(
       {
         targets: resolveTargets(opts),
         work: opts.work,
+        modes: resolveModes(opts.modes),
         reproduce: opts.reproduce,
         confidenceCap: opts.confidenceCap,
       },

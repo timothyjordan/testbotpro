@@ -1,5 +1,10 @@
-/** How tests are generated — the core experimental contrast of the product. */
-export type GenerationMode = 'adversarial' | 'baseline';
+/**
+ * How tests are generated — the core experimental contrast of the product.
+ * `adversarial` = spec-only example tests; `property` = spec-only fast-check
+ * properties/metamorphic relations; `baseline` = the impl-aware control,
+ * benchmark-only (plan refuses it: plan never ships implementation source).
+ */
+export type GenerationMode = 'adversarial' | 'property' | 'baseline';
 
 export interface GenerationRequest {
   unit: string;

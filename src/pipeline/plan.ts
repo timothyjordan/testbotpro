@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import type { GenerationMode } from '../generate/types.js';
 import { SUBJECT_SPECIFIER } from '../sandbox/execute.js';
 import { generateFacade } from '../sandbox/facade.js';
 import { parseSpecMarkdown } from '../spec/load.js';
@@ -9,15 +10,31 @@ import { MANIFEST_VERSION, type GenerationRequestFile, type Manifest, type Targe
 export interface PlanOptions {
   targets: TargetInput[];
   work: string;
+  /** Generation modes to plan per target. Default ['adversarial']. */
+  modes?: GenerationMode[];
 }
 
+const PLANNABLE_MODES: GenerationMode[] = ['adversarial', 'property'];
+
 /**
- * Deterministic, NO KEY. For each target, build the spec + façade and write a
- * per-unit generation request (spec + façade only, never the implementation) plus
- * a manifest into the work dir. Whoever fills the tests next (a clean subagent on
- * the host agent's billing, or a provider) only ever sees these requests.
+ * Deterministic, NO KEY. For each target × mode, build the spec + façade and
+ * write a per-(unit, mode) generation request (spec + façade only, never the
+ * implementation) plus a manifest into the work dir. Whoever fills the tests
+ * next (a clean subagent on the host agent's billing, or a provider) only ever
+ * sees these requests.
  */
 export async function runPlan(opts: PlanOptions): Promise<Manifest> {
+  const modes = opts.modes ?? ['adversarial'];
+  for (const mode of modes) {
+    if (!PLANNABLE_MODES.includes(mode)) {
+      // baseline is the benchmark-only control: plan never ships impl source.
+      throw new Error(`mode "${mode}" cannot be planned; use one of: ${PLANNABLE_MODES.join(', ')}`);
+    }
+  }
+  if (new Set(modes).size !== modes.length) {
+    throw new Error('duplicate modes');
+  }
+
   await mkdir(join(opts.work, 'requests'), { recursive: true });
   await mkdir(join(opts.work, 'tests'), { recursive: true });
 
@@ -27,19 +44,21 @@ export async function runPlan(opts: PlanOptions): Promise<Manifest> {
     const spec = resolve(t.spec);
     const specText = await readFile(spec, 'utf8');
     parseSpecMarkdown(specText); // validate the spec up front
-    const facade = generateFacade(impl);
+    const facade = generateFacade(impl); // once per target, shared across modes
 
-    const requestPath = join('requests', `${t.unit}.json`);
-    const testPath = join('tests', `${t.unit}.test.ts`);
-    const request: GenerationRequestFile = {
-      unit: t.unit,
-      mode: 'adversarial',
-      specText,
-      facade,
-      importSpecifier: SUBJECT_SPECIFIER,
-    };
-    await writeFile(join(opts.work, requestPath), JSON.stringify(request, null, 2), 'utf8');
-    units.push({ unit: t.unit, impl, spec, requestPath, testPath });
+    for (const mode of modes) {
+      const requestPath = join('requests', `${t.unit}.${mode}.json`);
+      const testPath = join('tests', `${t.unit}.${mode}.test.ts`);
+      const request: GenerationRequestFile = {
+        unit: t.unit,
+        mode,
+        specText,
+        facade,
+        importSpecifier: SUBJECT_SPECIFIER,
+      };
+      await writeFile(join(opts.work, requestPath), JSON.stringify(request, null, 2), 'utf8');
+      units.push({ unit: t.unit, mode, impl, spec, requestPath, testPath });
+    }
   }
 
   const manifest: Manifest = {

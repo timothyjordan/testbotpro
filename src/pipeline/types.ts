@@ -1,7 +1,7 @@
 import type { GenerationMode } from '../generate/types.js';
 import type { Finding } from '../triage/types.js';
 
-export const MANIFEST_VERSION = 1;
+export const MANIFEST_VERSION = 2;
 
 /** A unit to test: an implementation file plus the spec that defines its intent. */
 export interface TargetInput {
@@ -19,8 +19,10 @@ export interface GenerationRequestFile {
   importSpecifier: string;
 }
 
+/** One entry per (unit, mode) pair — a work dir can carry several modes per unit. */
 export interface UnitEntry {
   unit: string;
+  mode: GenerationMode;
   /** Absolute path to the implementation under test. */
   impl: string;
   /** Absolute path to the spec. */
@@ -39,6 +41,7 @@ export interface Manifest {
 
 export interface JudgeUnitResult {
   unit: string;
+  mode: GenerationMode;
   impl: string;
   findings: Finding[];
   /** False if no test file was produced for this unit. */

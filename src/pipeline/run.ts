@@ -1,4 +1,4 @@
-import type { TestGenerator } from '../generate/types.js';
+import type { GenerationMode, TestGenerator } from '../generate/types.js';
 import { runGenerate } from './generate.js';
 import { runJudge } from './judge.js';
 import { runPlan } from './plan.js';
@@ -7,6 +7,7 @@ import type { JudgeResult, TargetInput } from './types.js';
 export interface PipelineOptions {
   targets: TargetInput[];
   work: string;
+  modes?: GenerationMode[];
   reproduce?: number;
   confidenceCap?: number;
 }
@@ -20,7 +21,7 @@ export async function runPipeline(
   opts: PipelineOptions,
   provider?: TestGenerator,
 ): Promise<JudgeResult> {
-  await runPlan({ targets: opts.targets, work: opts.work });
+  await runPlan({ targets: opts.targets, work: opts.work, modes: opts.modes });
   await runGenerate({ work: opts.work }, provider);
   return runJudge({ work: opts.work, reproduce: opts.reproduce, confidenceCap: opts.confidenceCap });
 }

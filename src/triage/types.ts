@@ -25,6 +25,10 @@ export interface SpecFidelity {
 
 export interface Finding {
   unit: string;
+  /** Generation mode that produced the failing test (set by judge). */
+  mode?: import('../generate/types.js').GenerationMode;
+  /** Stable id `<unit>.<mode>.<index>` (set by judge; keys the classify handshake). */
+  id?: string;
   testName: string;
   classification: Classification;
   /** Number of runs in which the test failed. */
@@ -34,4 +38,6 @@ export interface Finding {
   specFidelity: SpecFidelity;
   /** 0..1 — combines reproduction stability with spec-fidelity. */
   confidence: number;
+  /** Non-gating risk notes (e.g. an unseeded fc.assert in the generated test). */
+  notes?: string[];
 }

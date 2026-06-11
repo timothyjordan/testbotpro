@@ -8,6 +8,7 @@ const PROMPTS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'p
 
 const SYSTEM_FILES: Record<GenerationMode, string> = {
   adversarial: 'adversarial-spec-only.md',
+  property: 'property-spec-only.md',
   baseline: 'baseline-impl-aware.md',
 };
 
@@ -28,7 +29,11 @@ export function buildUserContent(req: GenerationRequest): string {
     `Unit under test: ${req.unit}\n` +
     `Import it from the specifier \`${SUBJECT_SPECIFIER}\`.\n`;
 
-  if (req.mode === 'adversarial') {
+  if (req.mode === 'adversarial' || req.mode === 'property') {
+    const closing =
+      req.mode === 'property'
+        ? 'Write the property-based Vitest test file now (every fc.assert seeded).'
+        : 'Write the adversarial Vitest test file now.';
     return (
       `${header}\n` +
       `## Spec (source of truth for correctness)\n${req.specText ?? '(none provided)'}\n\n` +
@@ -36,7 +41,7 @@ export function buildUserContent(req: GenerationRequest): string {
       '```ts\n' +
       `${req.facade ?? '(none provided)'}\n` +
       '```\n\n' +
-      `Write the adversarial Vitest test file now.`
+      closing
     );
   }
 

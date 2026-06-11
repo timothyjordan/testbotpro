@@ -35,7 +35,7 @@ export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
   for (const u of manifest.units) {
     const testPathAbs = join(opts.work, u.testPath);
     if (!existsSync(testPathAbs)) {
-      units.push({ unit: u.unit, impl: u.impl, findings: [], testsPresent: false });
+      units.push({ unit: u.unit, mode: u.mode, impl: u.impl, findings: [], testsPresent: false });
       continue;
     }
     const testCode = await readFile(testPathAbs, 'utf8');
@@ -45,11 +45,17 @@ export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
     for (let i = 0; i < reproduce; i++) {
       runs.push(await runGeneratedTest({ testCode, subjectPath: u.impl }));
     }
+    const notes = seedLint(testCode);
     const findings = capFindingsConfidence(
       triage({ unit: u.unit, observations: buildObservations(runs), testCode, specText }),
       opts.confidenceCap ?? 1,
-    );
-    units.push({ unit: u.unit, impl: u.impl, findings, testsPresent: true });
+    ).map((f, i) => ({
+      ...f,
+      mode: u.mode,
+      id: `${u.unit}.${u.mode}.${i}`,
+      ...(notes.length > 0 ? { notes } : {}),
+    }));
+    units.push({ unit: u.unit, mode: u.mode, impl: u.impl, findings, testsPresent: true });
   }
 
   const findings = units.flatMap((u) => u.findings);
@@ -64,4 +70,17 @@ export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
 
   console.log(markdown);
   return { units, findings };
+}
+
+/**
+ * Determinism lint for property tests: an `fc.assert` without a fixed `seed`
+ * can produce a different counterexample (or none) on each reproduction run.
+ * The flake demotion already protects the gate; this note explains WHY a
+ * property finding may have demoted.
+ */
+function seedLint(testCode: string): string[] {
+  if (/\bfc\.assert\s*\(/.test(testCode) && !/\bseed\s*:/.test(testCode)) {
+    return ['fc.assert without a fixed seed — property runs are not reproducible'];
+  }
+  return [];
 }
