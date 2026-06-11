@@ -1,12 +1,15 @@
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { renderContract } from '../e2e/contract.js';
 import { TARGET_HANDLE_SIGNATURE } from '../e2e/targetHelper.js';
 import { resolveProvider } from '../generate/providers/resolve.js';
 import type { GenerationMode, TestGenerator } from '../generate/types.js';
+import { resolveMutationEngine, type MutationEngineId } from '../mutation/resolve.js';
+import type { MutationEngine } from '../mutation/types.js';
+import { findProjectRoot, runGeneratedTest, type TestRunResult } from '../sandbox/execute.js';
 import { generateFacade } from '../sandbox/facade.js';
-import { runGeneratedTest, type TestRunResult } from '../sandbox/execute.js';
 import { runGeneratedE2ETest } from '../sandbox/executeE2E.js';
 import { loadCorpus, isE2EItem, type E2ECorpusItem, type UnitCorpusItem } from './corpus.js';
 import { renderLeaderboard } from './leaderboard.js';
@@ -19,6 +22,16 @@ export interface BenchmarkOptions {
   reproduce?: number;
   /** Restrict to these corpus item names (by directory). Default: all. */
   only?: string[];
+  /**
+   * Mutation mode: ignore each unit's single buggy.ts and instead generate many
+   * labeled mutants from correct.ts, scoring each mode's suite by mutation score
+   * (mutants killed / total). e2e items are skipped.
+   */
+  mutation?: boolean;
+  /** Mutation engine id (default stryker, fallback builtin). */
+  engine?: MutationEngineId;
+  /** Cap mutants scored per source (CI smoke subset). Default: all. */
+  maxMutants?: number;
 }
 
 const MODES: GenerationMode[] = ['adversarial', 'property', 'baseline'];
@@ -54,21 +67,35 @@ export async function runBenchmark(
   const scoresByMode: Record<string, ItemScore[]> = Object.fromEntries(
     MODES.map((m) => [m, []]),
   );
+  const engine = opts.mutation ? await resolveMutationEngine({ id: opts.engine }) : undefined;
 
-  console.log(`Running benchmark "${opts.corpus}" — ${items.length} items`);
+  console.log(
+    `Running benchmark "${opts.corpus}" — ${items.length} items${opts.mutation ? ' (mutation)' : ''}`,
+  );
 
   for (const item of items) {
+    if (opts.mutation && isE2EItem(item)) {
+      console.log(`  ${item.unit}: skipped (mutation mode is not applicable to e2e targets)`);
+      continue;
+    }
     // Unit items run the full mode contrast; e2e items run their single mode.
     const modes: GenerationMode[] = isE2EItem(item) ? ['e2e-http'] : MODES;
     for (const mode of modes) {
       const score = isE2EItem(item)
         ? await scoreE2E(generator, item, reproduce)
-        : await scoreUnit(generator, item, mode, reproduce);
+        : opts.mutation
+          ? await scoreMutation(generator, item, mode, engine!, opts.maxMutants)
+          : await scoreUnit(generator, item, mode, reproduce);
       (scoresByMode[mode] ??= []).push(score);
       console.log(
-        `  ${item.unit} [${mode}]: ${score.bugCaught ? 'CAUGHT' : 'missed'} ` +
-          `(${score.bugCatchingTests.length}/${score.totalTests} bug-catching, ` +
-          `spec-fidelity ${Math.round(score.specFidelity * 100)}%)`,
+        opts.mutation
+          ? `  ${item.unit} [${mode}]: mutation score ` +
+              `${Math.round((score.mutationScore ?? 0) * 100)}% ` +
+              `(${score.mutantsKilled}/${score.mutantsTotal} killed, ` +
+              `spec-fidelity ${Math.round(score.specFidelity * 100)}%)`
+          : `  ${item.unit} [${mode}]: ${score.bugCaught ? 'CAUGHT' : 'missed'} ` +
+              `(${score.bugCatchingTests.length}/${score.totalTests} bug-catching, ` +
+              `spec-fidelity ${Math.round(score.specFidelity * 100)}%)`,
       );
     }
   }
@@ -145,6 +172,81 @@ async function scoreE2E(
     reproduce: 1,
   });
   return scoreItem(item.unit, 'e2e-http', buildCases(buggyRuns, correctRuns[0]!));
+}
+
+/**
+ * Mutation scoring: generate the mode's suite ONCE from the correct source
+ * (façade is signatures only — barrier holds), establish which tests pass on
+ * correct (the kill baseline + spec-fidelity), then run that suite against each
+ * mutant. A mutant is KILLED when a test that passes on correct fails on it.
+ * mutationScore = killed / total.
+ */
+async function scoreMutation(
+  generator: TestGenerator,
+  item: UnitCorpusItem,
+  mode: GenerationMode,
+  engine: MutationEngine,
+  maxMutants?: number,
+): Promise<ItemScore> {
+  const facade = generateFacade(item.correctPath);
+  const correctSource = readFileSync(item.correctPath, 'utf8');
+
+  let testCode: string;
+  try {
+    const gen = await generator.generate(
+      mode === 'baseline'
+        ? { unit: item.unit, mode, implementationSource: correctSource }
+        : { unit: item.unit, mode, specText: item.specText, facade },
+    );
+    testCode = gen.testCode;
+  } catch (err) {
+    console.error(`  generation failed for ${item.unit} [${mode}]: ${errMessage(err)}`);
+    return { ...scoreItem(item.unit, mode, []), mutantsTotal: 0, mutantsKilled: 0, mutationScore: 0 };
+  }
+
+  const correctRun = await runGeneratedTest({ testCode, subjectPath: item.correctPath });
+  const passOnCorrect = new Set(
+    correctRun.cases.filter((c) => c.status === 'passed').map((c) => c.name),
+  );
+  const totalTests = correctRun.cases.length;
+  const specFidelity = totalTests === 0 ? 0 : passOnCorrect.size / totalTests;
+
+  let mutants = await engine.mutate({ filePath: item.correctPath, source: correctSource });
+  if (maxMutants !== undefined && mutants.length > maxMutants) {
+    console.log(`    capping ${mutants.length} mutants to ${maxMutants} (dropped ${mutants.length - maxMutants})`);
+    mutants = mutants.slice(0, maxMutants);
+  }
+
+  const mutantDir = join(findProjectRoot(), '.tmp-testbotpro', 'mutants');
+  await mkdir(mutantDir, { recursive: true });
+  let killed = 0;
+  for (const m of mutants) {
+    const mutantPath = join(mutantDir, `${randomUUID()}.ts`);
+    await writeFile(mutantPath, m.mutatedSource, 'utf8');
+    try {
+      const run = await runGeneratedTest({ testCode, subjectPath: mutantPath });
+      const isKilled = run.cases.some((c) => passOnCorrect.has(c.name) && c.status === 'failed');
+      if (isKilled) killed++;
+    } finally {
+      await rm(mutantPath, { force: true });
+    }
+  }
+
+  return {
+    unit: item.unit,
+    mode,
+    totalTests,
+    bugCatchingTests: [],
+    bugCaught: killed > 0,
+    specFidelity: round3(specFidelity),
+    mutantsTotal: mutants.length,
+    mutantsKilled: killed,
+    mutationScore: mutants.length === 0 ? 0 : round3(killed / mutants.length),
+  };
+}
+
+function round3(n: number): number {
+  return Math.round(n * 1000) / 1000;
 }
 
 /** Combine reproduction runs (buggy) + a single correct run into per-case statuses. */

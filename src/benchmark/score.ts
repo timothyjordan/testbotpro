@@ -31,6 +31,12 @@ export interface ItemScore {
    * exact Qodo/CoverUp pathology. Higher is better.
    */
   specFidelity: number;
+  /** Mutation runs only: number of mutants generated from the correct source. */
+  mutantsTotal?: number;
+  /** Mutation runs only: mutants killed (a passing-on-correct test failed on the mutant). */
+  mutantsKilled?: number;
+  /** Mutation runs only: mutantsKilled / mutantsTotal (the suite's mutation score). */
+  mutationScore?: number;
 }
 
 export function scoreItem(unit: string, mode: GenerationMode, cases: CaseStatus[]): ItemScore {
@@ -58,6 +64,8 @@ export interface ModeSummary {
   bugCatchRate: number;
   /** Mean spec-fidelity across items that produced at least one test. */
   meanSpecFidelity: number;
+  /** Mutation runs only: mean mutation score across items that generated mutants. */
+  meanMutationScore?: number;
 }
 
 export function summarizeMode(mode: GenerationMode, scores: ItemScore[]): ModeSummary {
@@ -69,12 +77,21 @@ export function summarizeMode(mode: GenerationMode, scores: ItemScore[]): ModeSu
       ? 0
       : withTests.reduce((acc, s) => acc + s.specFidelity, 0) / withTests.length;
 
+  const withMutants = scores.filter((s) => (s.mutantsTotal ?? 0) > 0);
+  const meanMutationScore =
+    withMutants.length === 0
+      ? undefined
+      : round3(
+          withMutants.reduce((acc, s) => acc + (s.mutationScore ?? 0), 0) / withMutants.length,
+        );
+
   return {
     mode,
     items,
     bugsCaught,
     bugCatchRate: items === 0 ? 0 : round3(bugsCaught / items),
     meanSpecFidelity: round3(meanFidelity),
+    ...(meanMutationScore !== undefined ? { meanMutationScore } : {}),
   };
 }
 

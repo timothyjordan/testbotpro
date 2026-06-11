@@ -56,5 +56,8 @@
     "globals": "^17.6.0",
     "prettier": "^3.8.3",
     "typescript-eslint": "^8.60.1"
+  },
+  "optionalDependencies": {
+    "@stryker-mutator/instrumenter": "^9.6.1"
   }
 }

@@ -241,10 +241,27 @@ program
   .description('Run the adversarial-vs-baseline benchmark on a corpus and render a leaderboard.')
   .option('-c, --corpus <name>', 'corpus to run', 'ts-mini')
   .option('--out <dir>', 'directory to write results into', 'benchmark/results')
-  .action(async (opts: { corpus: string; out: string }) => {
-    const { runBenchmark } = await import('./benchmark/run.js');
-    await runBenchmark(opts);
-  });
+  .option('--mutation', 'mutation mode: score each suite by mutants killed (the eval spine)')
+  .option('--engine <id>', 'mutation engine (stryker | builtin); default stryker')
+  .option('--max-mutants <n>', 'cap mutants scored per source', (v) => Number(v))
+  .action(
+    async (opts: {
+      corpus: string;
+      out: string;
+      mutation?: boolean;
+      engine?: string;
+      maxMutants?: number;
+    }) => {
+      const { runBenchmark } = await import('./benchmark/run.js');
+      await runBenchmark({
+        corpus: opts.corpus,
+        out: opts.out,
+        mutation: opts.mutation,
+        engine: opts.engine as 'stryker' | 'builtin' | undefined,
+        maxMutants: opts.maxMutants,
+      });
+    },
+  );
 
 program.parseAsync(process.argv).catch((err: unknown) => {
   console.error(err instanceof Error ? err.message : err);
