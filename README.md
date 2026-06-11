@@ -34,7 +34,10 @@ implementation bodies. A test that *fails* is the interesting signal, not garbag
   confidence composes reproduction × fidelity × classifier × claim authority, and only reproduced
   spec-violations of high-authority claims can block a CI gate.
 - **Prove it on a benchmark.** Every claim is measured on known-buggy code: bug-catch rate,
-  noise/precision, and spec-fidelity.
+  noise/precision, and spec-fidelity. A mutation mode (`benchmark --mutation`) generates many
+  labeled mutants per source (Stryker by default, a zero-dependency built-in engine as a fallback)
+  and reports the suite's mutation score, so the leaderboard rests on a large labeled set rather than
+  a handful of hand-authored bugs.
 
 ## Development
 
