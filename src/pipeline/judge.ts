@@ -1,14 +1,16 @@
 import { existsSync } from 'node:fs';
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { ClassifyRequestFile } from '../classify/types.js';
 import { capFindingsConfidence } from '../harness/capabilities.js';
 import { renderFindingsMarkdown } from '../report/markdown.js';
 import { renderSarif } from '../report/sarif.js';
 import { runGeneratedTest, type TestRunResult } from '../sandbox/execute.js';
+import { parseSpecMarkdown } from '../spec/load.js';
 import { triage } from '../triage/mechanical.js';
 import { readManifest } from './manifest.js';
 import { buildObservations } from './observe.js';
-import type { JudgeResult, JudgeUnitResult } from './types.js';
+import type { GenerationRequestFile, JudgeResult, JudgeUnitResult } from './types.js';
 
 export interface JudgeOptions {
   work: string;
@@ -31,6 +33,12 @@ export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
   const manifest = await readManifest(opts.work);
   const reproduce = opts.reproduce ?? 3;
   const units: JudgeUnitResult[] = [];
+
+  // Finding ids change across judge runs; stale classification state must not
+  // be merged into fresh findings.
+  await rm(join(opts.work, 'classify'), { recursive: true, force: true });
+  await mkdir(join(opts.work, 'classify', 'requests'), { recursive: true });
+  await mkdir(join(opts.work, 'classify', 'responses'), { recursive: true });
 
   for (const u of manifest.units) {
     const testPathAbs = join(opts.work, u.testPath);
@@ -56,6 +64,35 @@ export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
       ...(notes.length > 0 ? { notes } : {}),
     }));
     units.push({ unit: u.unit, mode: u.mode, impl: u.impl, findings, testsPresent: true });
+
+    // Stage-2 handshake: one classification request per candidate bug, holding
+    // only spec-side evidence — the implementation is never included.
+    const request = JSON.parse(
+      await readFile(join(opts.work, u.requestPath), 'utf8'),
+    ) as GenerationRequestFile;
+    const claims = parseSpecMarkdown(specText).claims;
+    for (const f of findings) {
+      if (f.classification !== 'candidate-bug') continue;
+      const classifyRequest: ClassifyRequestFile = {
+        findingId: f.id!,
+        unit: u.unit,
+        mode: u.mode,
+        testName: f.testName,
+        specText,
+        claims,
+        facade: request.facade,
+        testCode,
+        failureMessage: f.failureMessage,
+        reproduction: { failedRuns: f.failedRuns, totalRuns: f.totalRuns },
+        specFidelity: f.specFidelity,
+        responsePath: join('classify', 'responses', `${f.id}.json`),
+      };
+      await writeFile(
+        join(opts.work, 'classify', 'requests', `${f.id}.json`),
+        JSON.stringify(classifyRequest, null, 2),
+        'utf8',
+      );
+    }
   }
 
   const findings = units.flatMap((u) => u.findings);
