@@ -154,6 +154,20 @@ describe('test sanity (matcher crashes)', () => {
     expect(findings[0]?.classification).toBe('candidate-bug');
   });
 
+  it('keeps a fast-check property failure as candidate-bug (not a matcher crash)', () => {
+    // The shape fast-check produces when a seeded property finds a counterexample.
+    const FC_MSG =
+      'Error: Property failed after 3 tests\n' +
+      '{ seed: 42, path: "2:0:0", endOnFailure: true }\n' +
+      'Counterexample: [60,0,10]\n' +
+      'Shrunk 2 time(s)\n' +
+      'Got error: Property failed by returning false\n' +
+      '    at buildError (file:///x/node_modules/.pnpm/fast-check@4.8.0/node_modules/fast-check/lib/esm/check/runner/utils/RunDetailsFormatter.js:131:15)\n' +
+      '    at asyncThrowIfFailed (file:///x/node_modules/.pnpm/fast-check@4.8.0/node_modules/fast-check/lib/esm/check/runner/utils/RunDetailsFormatter.js:152:11)';
+    const findings = findingsFor(FC_MSG);
+    expect(findings[0]?.classification).toBe('candidate-bug');
+  });
+
   it('matcher-crash findings never block the gate', async () => {
     const { shouldFail } = await import('../src/pipeline/gate.js');
     expect(shouldFail(findingsFor(CHAI_CRASH_MSG))).toBe(false);

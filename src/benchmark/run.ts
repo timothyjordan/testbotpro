@@ -20,6 +20,18 @@ export interface BenchmarkOptions {
 
 const MODES: GenerationMode[] = ['adversarial', 'property', 'baseline'];
 
+/*
+ * Classifier-precision benchmark (designed, key-gated, not yet implemented):
+ * the corpus gives ground truth for free. A finding whose test fails on the
+ * buggy impl AND passes on the correct one is a true spec-violation; one that
+ * fails on both encodes a wrong test. Run the stage-2 classifier over the
+ * candidate-bug findings from the buggy runs and score precision = fraction of
+ * ground-truth violations labeled `spec-violation`, plus the false-block rate
+ * (wrong-test findings the composed confidence would let gate). Needs a real
+ * provider key, so it ships as a separate `--classify` benchmark flag rather
+ * than blocking the offline matrix.
+ */
+
 /**
  * The thesis demo. For each corpus item and each mode, generate tests, run them
  * against the buggy impl (N times for reproduction) and the correct impl (for

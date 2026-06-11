@@ -20,14 +20,36 @@ Dispatch prompt (per request):
 
 > Read ONLY this file: `<requestPath>`. It is JSON with `specText` (the intended
 > behavior, your single source of truth), `facade` (the unit's public TypeScript
-> declarations), and `importSpecifier`. Write a Vitest test file that imports the
-> unit from `importSpecifier` and tests it strictly against the spec, including
-> negative ("should not") cases and boundaries. Do NOT open or infer the
-> implementation. Assert what the spec says, not what the code appears to do. A
-> failing test is a success here. Write the complete test file to `<testPath>`.
-> Output nothing else.
+> declarations), `mode`, and `importSpecifier`. Write a Vitest test file that
+> imports the unit from `importSpecifier` and tests it strictly against the
+> spec, including negative ("should not") cases and boundaries. Do NOT open or
+> infer the implementation. Assert what the spec says, not what the code appears
+> to do. A failing test is a success here. Write the complete test file to
+> `<testPath>`. Output nothing else.
+
+For `property` requests, append:
+
+> Write property-based tests with fast-check (`import * as fc from
+> 'fast-check'`), one property per `it()`, derived from the spec's claims
+> (invariants, idempotence, round-trips, negative claims as must-throw
+> properties). DETERMINISM IS MANDATORY: every `fc.assert` must pass a fixed
+> `seed` (use 42) and `numRuns` of at most 100 — an unseeded property cannot be
+> reproduced and will be demoted.
 
 Run the subagents in parallel where the harness allows; each is independent.
+
+## Classification: the host agent is the stage-2 classifier
+
+After `testbotpro judge`, list pending requests with
+`testbotpro classify --work <dir> --list`. Each request file holds only
+spec-side evidence (spec text, claims with authority, façade, test code,
+failure message, reproduction stats) — never the implementation, so the main
+agent may fill these directly without breaking the barrier: judge the failure
+against the SPEC, not against the code in your context. Write a verdict JSON to
+each entry's `responsePath` (shape documented in SKILL.md step 4), then run
+`testbotpro report --work <dir>` to compose confidence and rewrite the
+findings. Subagents work too and add isolation, but are not required for this
+step.
 
 ## Fallback
 

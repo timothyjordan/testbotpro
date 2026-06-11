@@ -20,13 +20,17 @@ export function renderLeaderboard(input: LeaderboardInput): string {
   lines.push('');
 
   const adv = input.summaries.find((s) => s.mode === 'adversarial');
+  const prop = input.summaries.find((s) => s.mode === 'property');
   const base = input.summaries.find((s) => s.mode === 'baseline');
   if (adv && base) {
     lines.push(
-      `> **Thesis:** adversarial spec-only caught **${pct(adv.bugCatchRate)}** of injected bugs ` +
-        `vs the baseline's **${pct(base.bugCatchRate)}**. ` +
+      `> **Thesis:** adversarial spec-only caught **${pct(adv.bugCatchRate)}** of injected bugs` +
+        (prop ? ` (property mode: **${pct(prop.bugCatchRate)}**)` : '') +
+        ` vs the baseline's **${pct(base.bugCatchRate)}**. ` +
         `Spec-fidelity (tests that pass on the *correct* code): ` +
-        `adversarial **${pct(adv.meanSpecFidelity)}**, baseline **${pct(base.meanSpecFidelity)}**. ` +
+        `adversarial **${pct(adv.meanSpecFidelity)}**` +
+        (prop ? `, property **${pct(prop.meanSpecFidelity)}**` : '') +
+        `, baseline **${pct(base.meanSpecFidelity)}**. ` +
         `A low baseline spec-fidelity is the "keep only passing tests" pathology — its tests bake ` +
         `the bug in.`,
       '',

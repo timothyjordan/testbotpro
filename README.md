@@ -23,9 +23,14 @@ implementation bodies. A test that *fails* is the interesting signal, not garbag
 
 - **Spec-only black-box generation** is the foundation. The test-writer cannot read the implementation.
 - **The oracle is never derived from the code under test.** (See above — this is the whole point.)
+- **Two spec-only modes:** example-based adversarial tests, and seeded property/metamorphic tests
+  (fast-check) whose invariants are structurally incapable of encoding implementation behavior.
 - **A failing test is a candidate bug**, surfaced with its assertion diff and the spec claim it violates.
-- **Triage is first-class.** Fail-then-explain, reproduction (kill flakes), and spec-fidelity checks
-  gate every finding so the tool doesn't drown you in noise.
+- **Triage is first-class and staged.** Stage 1 is mechanical: fail-then-explain, reproduction (kill
+  flakes), spec-fidelity checks, and broken-test demotion. Stage 2 is a model classifier
+  (spec-violation / spec-ambiguity / test-wrong / environment) that sees only spec-side evidence;
+  confidence composes reproduction × fidelity × classifier × claim authority, and only reproduced
+  spec-violations of high-authority claims can block a CI gate.
 - **Prove it on a benchmark.** Every claim is measured on known-buggy code: bug-catch rate,
   noise/precision, and spec-fidelity.
 
