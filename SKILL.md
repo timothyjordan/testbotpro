@@ -22,7 +22,13 @@ The CLI does the deterministic work; you fill the tests in between.
    (or `--targets <file.json>` for several units). Add `--modes adversarial,property`
    to also generate property-based tests (seeded fast-check invariants derived
    from the spec) alongside the example-based ones; each (unit, mode) pair gets
-   its own request and test file.
+   its own request and test file. For a running web app, use a `--targets` file
+   with a `kind: "e2e-http"` target (spec + HTTP contract + seeded users) and
+   `--modes e2e-http` for authorization/contract tests against the live app, or
+   `--modes e2e-browser` for UI-observable Playwright tests. The browser mode
+   needs a Playwright browser (`pnpm exec playwright install chromium`); without
+   one it degrades to a non-blocking environment result, and authorization
+   coverage stays in the HTTP mode regardless.
 2. Generate, preserving the barrier. List the requests:
    `testbotpro requests --work .testbotpro/work`
    For EACH request, spawn a fresh subagent whose context is ONLY that request

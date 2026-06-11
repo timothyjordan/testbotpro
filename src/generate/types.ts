@@ -2,11 +2,17 @@
  * How tests are generated — the core experimental contrast of the product.
  * `adversarial` = spec-only example tests; `property` = spec-only fast-check
  * properties/metamorphic relations; `e2e-http` = spec-only HTTP tests against a
- * running app (authorization/negative invariants); `baseline` = the impl-aware
- * control, benchmark-only (plan refuses it: plan never ships implementation
- * source).
+ * running app (authorization/negative invariants); `e2e-browser` = spec-only
+ * Playwright tests for UI-observable claims against the same app; `baseline` =
+ * the impl-aware control, benchmark-only (plan refuses it: plan never ships
+ * implementation source).
  */
-export type GenerationMode = 'adversarial' | 'property' | 'e2e-http' | 'baseline';
+export type GenerationMode =
+  | 'adversarial'
+  | 'property'
+  | 'e2e-http'
+  | 'e2e-browser'
+  | 'baseline';
 
 export interface GenerationRequest {
   unit: string;

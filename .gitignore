@@ -11,3 +11,7 @@ coverage/
 .testbotpro/
 .tmp-testbotpro/
 benchmark/results/
+
+# Playwright artifacts (emitted into work dirs; never the repo root)
+test-results/
+playwright-report/

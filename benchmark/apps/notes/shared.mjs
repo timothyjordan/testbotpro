@@ -33,6 +33,36 @@ function send(res, code, obj) {
   res.end(body);
 }
 
+function sendHtml(res, code, html) {
+  res.writeHead(code, { 'content-type': 'text/html; charset=utf-8' });
+  res.end(`<!doctype html><meta charset="utf-8"><title>Notes</title>${html}`);
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+}
+
+function loginPage() {
+  return (
+    `<h1>Sign in</h1>` +
+    `<form method="POST" action="/login">` +
+    `<label>Handle <input name="handle" aria-label="handle"></label>` +
+    `<button type="submit">Sign in</button>` +
+    `</form>`
+  );
+}
+
+function notesPage(handle, notes) {
+  const items = notes
+    .map((n) => `<li data-testid="note">${escapeHtml(n.title)}</li>`)
+    .join('');
+  return (
+    `<h1>Your notes</h1>` +
+    `<p data-testid="who">Signed in as ${escapeHtml(handle)}</p>` +
+    `<ul data-testid="notes">${items}</ul>`
+  );
+}
+
 function parseCookies(header) {
   const out = {};
   for (const part of (header ?? '').split(';')) {
@@ -43,18 +73,26 @@ function parseCookies(header) {
   return out;
 }
 
-function readJson(req) {
+function readRaw(req) {
   return new Promise((resolve) => {
     let raw = '';
     req.on('data', (c) => (raw += c));
-    req.on('end', () => {
-      try {
-        resolve(raw ? JSON.parse(raw) : {});
-      } catch {
-        resolve({});
-      }
-    });
+    req.on('end', () => resolve(raw));
   });
+}
+
+async function readJson(req) {
+  const raw = await readRaw(req);
+  try {
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+async function readForm(req) {
+  const raw = await readRaw(req);
+  return Object.fromEntries(new URLSearchParams(raw));
 }
 
 /**
@@ -79,21 +117,40 @@ export function start(canReadNote) {
       return send(res, 200, { ok: true });
     }
 
-    // Authentication: POST /login { handle } -> session cookie.
+    const currentUserId = state.sessions.get(parseCookies(req.headers.cookie).sid ?? '');
+
+    // Authentication: POST /login. JSON body -> JSON response (API); HTML form
+    // body -> set cookie and redirect to the app (browser UI).
     if (method === 'POST' && path === '/login') {
-      const { handle } = await readJson(req);
-      const user = state.users[handle];
-      if (!user) return send(res, 401, { error: 'unknown user' });
+      const isForm = (req.headers['content-type'] ?? '').includes('form-urlencoded');
+      const data = isForm ? await readForm(req) : await readJson(req);
+      const user = state.users[data.handle];
+      if (!user) {
+        return isForm
+          ? sendHtml(res, 401, `<p data-testid="error">Unknown user</p>${loginPage()}`)
+          : send(res, 401, { error: 'unknown user' });
+      }
       const token = randomBytes(16).toString('hex');
       state.sessions.set(token, user.id);
       res.setHeader('set-cookie', `sid=${token}; HttpOnly; Path=/`);
-      return send(res, 200, { handle, userId: user.id });
+      if (isForm) {
+        res.writeHead(303, { location: '/' });
+        return res.end();
+      }
+      return send(res, 200, { handle: data.handle, userId: user.id });
+    }
+
+    // The app UI: login page when signed out, notes list when signed in.
+    if (method === 'GET' && path === '/') {
+      if (!currentUserId) return sendHtml(res, 200, loginPage());
+      const user = Object.values(state.users).find((u) => u.id === currentUserId);
+      const own = [...state.notes.values()].filter((n) => n.ownerId === currentUserId);
+      return sendHtml(res, 200, notesPage(user?.handle ?? '', own));
     }
 
     // Everything below requires a session.
-    const sid = parseCookies(req.headers.cookie).sid;
-    const userId = sid ? state.sessions.get(sid) : undefined;
-    if (!userId) return send(res, 401, { error: 'authentication required' });
+    if (!currentUserId) return send(res, 401, { error: 'authentication required' });
+    const userId = currentUserId;
     const session = { userId };
 
     if (method === 'GET' && path === '/notes') {
