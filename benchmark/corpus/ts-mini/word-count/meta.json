@@ -1,0 +1,4 @@
+{
+  "unit": "wordCount",
+  "bug": "An empty or whitespace-only string is counted as one word instead of zero."
+}

@@ -1,0 +1,4 @@
+{
+  "unit": "capitalize",
+  "bug": "Characters after the first are lowercased, so \"McTavish\" becomes \"Mctavish\"."
+}

@@ -1,0 +1,4 @@
+{
+  "unit": "uniq",
+  "bug": "The deduplicated values are sorted, discarding the original first-occurrence order."
+}

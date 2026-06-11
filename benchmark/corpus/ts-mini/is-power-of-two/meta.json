@@ -1,0 +1,4 @@
+{
+  "unit": "isPowerOfTwo",
+  "bug": "Zero is not rejected; isPowerOfTwo(0) returns true because 0 & -1 is 0."
+}

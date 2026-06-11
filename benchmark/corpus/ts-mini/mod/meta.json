@@ -1,0 +1,4 @@
+{
+  "unit": "mod",
+  "bug": "Uses the raw % operator, so a negative dividend yields a negative result (mod(-1, 3) is -1 instead of 2)."
+}
