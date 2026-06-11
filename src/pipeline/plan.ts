@@ -1,63 +1,86 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import { renderContract } from '../e2e/contract.js';
+import { TARGET_HANDLE_SIGNATURE, TARGET_SPECIFIER } from '../e2e/targetHelper.js';
 import type { GenerationMode } from '../generate/types.js';
 import { SUBJECT_SPECIFIER } from '../sandbox/execute.js';
 import { generateFacade } from '../sandbox/facade.js';
 import { parseSpecMarkdown } from '../spec/load.js';
 import { writeManifest } from './manifest.js';
-import { MANIFEST_VERSION, type GenerationRequestFile, type Manifest, type TargetInput, type UnitEntry } from './types.js';
+import {
+  MANIFEST_VERSION,
+  isE2ETarget,
+  type GenerationRequestFile,
+  type Manifest,
+  type TargetInput,
+  type UnitEntry,
+} from './types.js';
 
 export interface PlanOptions {
   targets: TargetInput[];
   work: string;
-  /** Generation modes to plan per target. Default ['adversarial']. */
+  /** Generation modes to plan per UNIT target. Default ['adversarial'].
+   *  e2e targets always plan their single e2e mode regardless of this. */
   modes?: GenerationMode[];
 }
 
-const PLANNABLE_MODES: GenerationMode[] = ['adversarial', 'property'];
+const UNIT_MODES: GenerationMode[] = ['adversarial', 'property'];
 
 /**
- * Deterministic, NO KEY. For each target × mode, build the spec + façade and
- * write a per-(unit, mode) generation request (spec + façade only, never the
- * implementation) plus a manifest into the work dir. Whoever fills the tests
- * next (a clean subagent on the host agent's billing, or a provider) only ever
- * sees these requests.
+ * Deterministic, NO KEY. For each target × mode, build the spec + façade (unit)
+ * or spec + HTTP contract (e2e) and write a per-(unit, mode) generation request
+ * — never the implementation/handler source — plus a manifest. Whoever fills
+ * the tests next (a clean subagent or a provider) only ever sees these requests.
  */
 export async function runPlan(opts: PlanOptions): Promise<Manifest> {
-  const modes = opts.modes ?? ['adversarial'];
-  for (const mode of modes) {
-    if (!PLANNABLE_MODES.includes(mode)) {
-      // baseline is the benchmark-only control: plan never ships impl source.
-      throw new Error(`mode "${mode}" cannot be planned; use one of: ${PLANNABLE_MODES.join(', ')}`);
+  const unitModes = opts.modes ?? ['adversarial'];
+  for (const mode of unitModes) {
+    if (!UNIT_MODES.includes(mode)) {
+      throw new Error(`mode "${mode}" cannot be planned; use one of: ${UNIT_MODES.join(', ')}`);
     }
   }
-  if (new Set(modes).size !== modes.length) {
-    throw new Error('duplicate modes');
-  }
+  if (new Set(unitModes).size !== unitModes.length) throw new Error('duplicate modes');
 
   await mkdir(join(opts.work, 'requests'), { recursive: true });
   await mkdir(join(opts.work, 'tests'), { recursive: true });
 
   const units: UnitEntry[] = [];
   for (const t of opts.targets) {
-    const impl = resolve(t.impl);
     const spec = resolve(t.spec);
     const specText = await readFile(spec, 'utf8');
     parseSpecMarkdown(specText); // validate the spec up front
-    const facade = generateFacade(impl); // once per target, shared across modes
 
-    for (const mode of modes) {
-      const requestPath = join('requests', `${t.unit}.${mode}.json`);
-      const testPath = join('tests', `${t.unit}.${mode}.test.ts`);
-      const request: GenerationRequestFile = {
+    if (isE2ETarget(t)) {
+      const app = { ...t.app, appDir: resolve(t.app.appDir) };
+      const facade = `${TARGET_HANDLE_SIGNATURE}\n\n## HTTP contract\n${renderContract(app)}`;
+      const entry = await writeRequest(opts.work, {
+        unit: t.unit,
+        mode: 'e2e-http',
+        targetKind: 'e2e-http',
+        spec,
+        specText,
+        facade,
+        importSpecifier: TARGET_SPECIFIER,
+        extra: { app },
+      });
+      units.push(entry);
+      continue;
+    }
+
+    const impl = resolve(t.impl);
+    const facade = generateFacade(impl); // once per target, shared across modes
+    for (const mode of unitModes) {
+      const entry = await writeRequest(opts.work, {
         unit: t.unit,
         mode,
+        targetKind: 'unit',
+        spec,
         specText,
         facade,
         importSpecifier: SUBJECT_SPECIFIER,
-      };
-      await writeFile(join(opts.work, requestPath), JSON.stringify(request, null, 2), 'utf8');
-      units.push({ unit: t.unit, mode, impl, spec, requestPath, testPath });
+        extra: { impl },
+      });
+      units.push(entry);
     }
   }
 
@@ -68,4 +91,37 @@ export async function runPlan(opts: PlanOptions): Promise<Manifest> {
   };
   await writeManifest(opts.work, manifest);
   return manifest;
+}
+
+interface WriteRequestInput {
+  unit: string;
+  mode: GenerationMode;
+  targetKind: UnitEntry['targetKind'];
+  spec: string;
+  specText: string;
+  facade: string;
+  importSpecifier: string;
+  extra: Pick<UnitEntry, 'impl' | 'app'>;
+}
+
+async function writeRequest(work: string, r: WriteRequestInput): Promise<UnitEntry> {
+  const requestPath = join('requests', `${r.unit}.${r.mode}.json`);
+  const testPath = join('tests', `${r.unit}.${r.mode}.test.ts`);
+  const request: GenerationRequestFile = {
+    unit: r.unit,
+    mode: r.mode,
+    specText: r.specText,
+    facade: r.facade,
+    importSpecifier: r.importSpecifier,
+  };
+  await writeFile(join(work, requestPath), JSON.stringify(request, null, 2), 'utf8');
+  return {
+    unit: r.unit,
+    mode: r.mode,
+    targetKind: r.targetKind,
+    spec: r.spec,
+    requestPath,
+    testPath,
+    ...r.extra,
+  };
 }

@@ -48,11 +48,9 @@ export async function runBenchmark(
   const all = loadCorpus(opts.corpus);
   const items = opts.only ? all.filter((i) => opts.only!.includes(i.name)) : all;
   const reproduce = opts.reproduce ?? 3;
-  const scoresByMode: Record<GenerationMode, ItemScore[]> = {
-    adversarial: [],
-    property: [],
-    baseline: [],
-  };
+  const scoresByMode: Record<string, ItemScore[]> = Object.fromEntries(
+    MODES.map((m) => [m, []]),
+  );
 
   console.log(`Running benchmark "${opts.corpus}" — ${items.length} items × ${MODES.length} modes`);
 
@@ -62,7 +60,7 @@ export async function runBenchmark(
 
     for (const mode of MODES) {
       const score = await scoreOne(generator, item, mode, facade, buggySource, reproduce);
-      scoresByMode[mode].push(score);
+      scoresByMode[mode]!.push(score);
       console.log(
         `  ${item.unit} [${mode}]: ${score.bugCaught ? 'CAUGHT' : 'missed'} ` +
           `(${score.bugCatchingTests.length}/${score.totalTests} bug-catching, ` +
@@ -71,7 +69,7 @@ export async function runBenchmark(
     }
   }
 
-  const summaries = MODES.map((m) => summarizeMode(m, scoresByMode[m]));
+  const summaries = MODES.map((m) => summarizeMode(m, scoresByMode[m] ?? []));
   const markdown = renderLeaderboard({ corpus: opts.corpus, summaries, scoresByMode });
 
   await mkdir(opts.out, { recursive: true });
