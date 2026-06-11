@@ -1,6 +1,7 @@
 import { extractTestCode } from '../extract.js';
 import { buildUserContent, loadSystemPrompt } from '../prompts.js';
 import type { GenerationRequest, GenerationResult, TestGenerator } from '../types.js';
+import type { Completer } from './types.js';
 
 export interface OpenAIGeneratorOptions {
   model: string;
@@ -21,10 +22,10 @@ interface ChatCompletion {
  * point `baseUrl` at OpenAI, a local server, a gateway, etc. Reuses the shared
  * black-box prompts so the spec-only contract is identical across providers.
  */
-export class OpenAIGenerator implements TestGenerator {
+export class OpenAIGenerator implements TestGenerator, Completer {
   constructor(private readonly opts: OpenAIGeneratorOptions) {}
 
-  async generate(req: GenerationRequest): Promise<GenerationResult> {
+  async complete(system: string, user: string): Promise<string> {
     const f = this.opts.fetchImpl ?? fetch;
     const url = `${this.opts.baseUrl.replace(/\/+$/, '')}/chat/completions`;
     const headers: Record<string, string> = { 'content-type': 'application/json' };
@@ -37,8 +38,8 @@ export class OpenAIGenerator implements TestGenerator {
         model: this.opts.model,
         max_tokens: this.opts.maxTokens ?? 16000,
         messages: [
-          { role: 'system', content: loadSystemPrompt(req.mode) },
-          { role: 'user', content: buildUserContent(req) },
+          { role: 'system', content: system },
+          { role: 'user', content: user },
         ],
       }),
     });
@@ -49,7 +50,11 @@ export class OpenAIGenerator implements TestGenerator {
     }
 
     const data = (await res.json()) as ChatCompletion;
-    const text = data.choices?.[0]?.message?.content ?? '';
+    return data.choices?.[0]?.message?.content ?? '';
+  }
+
+  async generate(req: GenerationRequest): Promise<GenerationResult> {
+    const text = await this.complete(loadSystemPrompt(req.mode), buildUserContent(req));
     return { mode: req.mode, unit: req.unit, testCode: extractTestCode(text), raw: text };
   }
 }

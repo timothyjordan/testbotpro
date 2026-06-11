@@ -2,7 +2,7 @@ import type { TestGenerator } from '../types.js';
 import { AnthropicGenerator } from './anthropic.js';
 import { CommandGenerator } from './command.js';
 import { OpenAIGenerator } from './openai.js';
-import type { ProviderId, ProviderSpec } from './types.js';
+import type { Completer, ProviderId, ProviderSpec } from './types.js';
 
 const PROVIDER_IDS: ProviderId[] = ['anthropic', 'openai', 'command'];
 
@@ -26,7 +26,7 @@ export function readProviderSpecFromEnv(env: NodeJS.ProcessEnv = process.env): P
  * only an actual generation call does. This is the seam the CLI, the benchmark,
  * and (later) the host-agent path plug into.
  */
-export function resolveProvider(overrides: Partial<ProviderSpec> = {}): TestGenerator {
+export function resolveProvider(overrides: Partial<ProviderSpec> = {}): TestGenerator & Completer {
   const spec: ProviderSpec = { ...readProviderSpecFromEnv(), ...overrides };
 
   switch (spec.id) {
@@ -52,4 +52,9 @@ export function resolveProvider(overrides: Partial<ProviderSpec> = {}): TestGene
           `Set TESTBOTPRO_PROVIDER to one of these.`,
       );
   }
+}
+
+/** The same provider resolution, viewed through the raw model-call seam. */
+export function resolveCompleter(overrides: Partial<ProviderSpec> = {}): Completer {
+  return resolveProvider(overrides);
 }

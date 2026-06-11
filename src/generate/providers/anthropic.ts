@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { extractTestCode } from '../extract.js';
 import { buildUserContent, loadSystemPrompt } from '../prompts.js';
 import type { GenerationRequest, GenerationResult, TestGenerator } from '../types.js';
+import type { Completer } from './types.js';
 
 /** Default per the claude-api guidance: most capable model unless overridden. */
 const DEFAULT_MODEL = process.env.TESTBOTPRO_MODEL ?? 'claude-opus-4-8';
@@ -24,7 +25,7 @@ export interface AnthropicGeneratorOptions {
  * constructed (e.g. by resolveProvider) without an API key present — only an
  * actual generation call requires ANTHROPIC_API_KEY.
  */
-export class AnthropicGenerator implements TestGenerator {
+export class AnthropicGenerator implements TestGenerator, Completer {
   private client: Anthropic | undefined;
   private readonly model: string;
   private readonly maxTokens: number;
@@ -35,10 +36,8 @@ export class AnthropicGenerator implements TestGenerator {
     this.maxTokens = opts.maxTokens ?? 16000;
   }
 
-  async generate(req: GenerationRequest): Promise<GenerationResult> {
+  async complete(system: string, user: string): Promise<string> {
     this.client ??= new Anthropic(); // reads ANTHROPIC_API_KEY here, not at construction
-    const system = loadSystemPrompt(req.mode);
-    const user = buildUserContent(req);
 
     const response = await this.client.messages.create({
       model: this.model,
@@ -48,11 +47,14 @@ export class AnthropicGenerator implements TestGenerator {
       messages: [{ role: 'user', content: user }],
     });
 
-    const text = response.content
+    return response.content
       .filter((b): b is Anthropic.TextBlock => b.type === 'text')
       .map((b) => b.text)
       .join('\n');
+  }
 
+  async generate(req: GenerationRequest): Promise<GenerationResult> {
+    const text = await this.complete(loadSystemPrompt(req.mode), buildUserContent(req));
     return { mode: req.mode, unit: req.unit, testCode: extractTestCode(text), raw: text };
   }
 }
