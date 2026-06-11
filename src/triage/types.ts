@@ -1,9 +1,11 @@
 /**
- * Mechanical (no-model) triage classifications for M0. The richer model-based
- * classifier (spec-violation / spec-ambiguity / test-wrong / environment) lands
+ * Mechanical (no-model) triage classifications. `test-wrong` covers tests whose
+ * failing assertion can never pass against ANY implementation (the comparison
+ * itself is broken, e.g. a fresh identity built inside the matcher). The richer
+ * model-based classifier (spec-violation / spec-ambiguity / environment) lands
  * in M1.
  */
-export type Classification = 'candidate-bug' | 'flaky' | 'passed';
+export type Classification = 'candidate-bug' | 'flaky' | 'test-wrong' | 'passed';
 
 /** Per-test observation gathered across N reproduction runs. */
 export interface CaseObservation {

@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { extractCodeBlock } from '../extract.js';
+import { extractTestCode } from '../extract.js';
 import { buildUserContent, loadSystemPrompt } from '../prompts.js';
 import type { GenerationRequest, GenerationResult, TestGenerator } from '../types.js';
 
@@ -35,7 +35,7 @@ export class CommandGenerator implements TestGenerator {
     if (code !== 0) {
       throw new Error(`generation command exited ${code}: ${stderr.trim().slice(0, 500)}`);
     }
-    return { mode: req.mode, unit: req.unit, testCode: extractCodeBlock(stdout), raw: stdout };
+    return { mode: req.mode, unit: req.unit, testCode: extractTestCode(stdout), raw: stdout };
   }
 }
 
