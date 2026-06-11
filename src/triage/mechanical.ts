@@ -33,7 +33,7 @@ export function triage(input: TriageInput): Finding[] {
     const stable = failedRuns === totalRuns;
     const classification: Classification = !stable
       ? 'flaky'
-      : isSelfFailingAssertion(obs.failureMessage)
+      : isSelfFailingAssertion(obs.failureMessage) || isMatcherCrash(obs.failureMessage)
         ? 'test-wrong'
         : 'candidate-bug';
     const confidence =
@@ -75,6 +75,26 @@ export function isSelfFailingAssertion(failureMessage: string | undefined): bool
   const m = EXPECTED_VS_ACTUAL_RE.exec(firstLine);
   if (!m) return false;
   return m[1]!.trim() === m[2]!.trim();
+}
+
+const NON_ASSERTION_ERROR_RE = /^(?!AssertionError\b)[A-Z]\w*Error\b/;
+const ASSERTION_LIB_FRAME_RE = /node_modules[\\/](?:\.pnpm[\\/])?(?:chai|@vitest)/;
+
+/**
+ * Test-sanity check: a non-assertion error (TypeError, RangeError, ...) whose
+ * FIRST stack frame is inside the assertion library means the matcher itself
+ * crashed — e.g. chai's parsePath on `toHaveProperty('')`. The subject was
+ * never meaningfully compared, so this is a broken test, not a candidate bug.
+ * A TypeError whose first frame is in the test or subject is the opposite: the
+ * code under test crashed, which IS a finding, so it is left alone.
+ */
+export function isMatcherCrash(failureMessage: string | undefined): boolean {
+  if (!failureMessage) return false;
+  const lines = failureMessage.split('\n');
+  if (!NON_ASSERTION_ERROR_RE.test(lines[0]?.trim() ?? '')) return false;
+  const firstFrame = lines.find((l) => l.trim().startsWith('at '));
+  if (!firstFrame) return false;
+  return ASSERTION_LIB_FRAME_RE.test(firstFrame);
 }
 
 const ASSERTION_RE = /\.(?:toBe|toEqual|toStrictEqual|toBeCloseTo)\(\s*([^),]+?)\s*[),]/g;

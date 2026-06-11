@@ -107,6 +107,59 @@ describe('test sanity (self-failing assertions)', () => {
   });
 });
 
+describe('test sanity (matcher crashes)', () => {
+  // Verbatim shape of the round-2 dogfood false positive: chai's parsePath
+  // crashed on toHaveProperty('') — a TypeError born inside the assertion
+  // library, not the subject.
+  const CHAI_CRASH_MSG =
+    "TypeError: Cannot read properties of null (reading 'map')\n" +
+    '    at parsePath (file:///Users/x/node_modules/.pnpm/chai@6.2.2/node_modules/chai/index.js:1316:16)\n' +
+    '    at Object.getPathInfo (file:///Users/x/node_modules/.pnpm/chai@6.2.2/node_modules/chai/index.js:1353:18)\n' +
+    '    at getValue (file:///Users/x/node_modules/.pnpm/chai@6.2.2/node_modules/chai/index.js:1360:1)';
+  // Control: the SUBJECT crashed on a spec-valid input — a genuine candidate
+  // bug. The throw originates in the test/subject frames, not the library.
+  const SUBJECT_CRASH_MSG =
+    "TypeError: Cannot read properties of undefined (reading 'score')\n" +
+    '    at summarize (/tmp/.tmp-testbotpro/abc/generated.test.ts:12:18)\n' +
+    '    at /tmp/.tmp-testbotpro/abc/generated.test.ts:30:5';
+  // Control: an ordinary assertion failure routed through library frames must
+  // not be demoted; the first line is an AssertionError with a real diff.
+  const PLAIN_ASSERTION_MSG =
+    "AssertionError: expected 'a' to be 'b' // Object.is equality\n" +
+    '    at file:///Users/x/node_modules/.pnpm/@vitest+runner@4.1.8/node_modules/@vitest/runner/dist/chunk.js:302:11';
+
+  function findingsFor(msg: string) {
+    return triage({
+      unit: 'u',
+      observations: [obs('case', ['failed', 'failed'], msg)],
+      testCode: `expect(x).toBe(y)`,
+      specText: SPEC,
+    });
+  }
+
+  it('demotes a TypeError originating inside the assertion library to test-wrong', () => {
+    const findings = findingsFor(CHAI_CRASH_MSG);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.classification).toBe('test-wrong');
+    expect(findings[0]?.confidence).toBeLessThan(0.8);
+  });
+
+  it('keeps a TypeError thrown by the subject/test as candidate-bug (control)', () => {
+    const findings = findingsFor(SUBJECT_CRASH_MSG);
+    expect(findings[0]?.classification).toBe('candidate-bug');
+  });
+
+  it('keeps an ordinary AssertionError as candidate-bug even with library frames (control)', () => {
+    const findings = findingsFor(PLAIN_ASSERTION_MSG);
+    expect(findings[0]?.classification).toBe('candidate-bug');
+  });
+
+  it('matcher-crash findings never block the gate', async () => {
+    const { shouldFail } = await import('../src/pipeline/gate.js');
+    expect(shouldFail(findingsFor(CHAI_CRASH_MSG))).toBe(false);
+  });
+});
+
 describe('specFidelityLint', () => {
   it('extracts asserted literals and flags unsupported ones', () => {
     const r = specFidelityLint(`expect(a).toBe(0); expect(b).toEqual('min'); expect(c).toBe(42)`, SPEC);
