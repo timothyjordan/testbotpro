@@ -10,6 +10,7 @@ const SYSTEM_FILES: Record<GenerationMode, string> = {
   adversarial: 'adversarial-spec-only.md',
   property: 'property-spec-only.md',
   'e2e-http': 'e2e-http-spec-only.md',
+  'e2e-browser': 'e2e-browser-spec-only.md',
   baseline: 'baseline-impl-aware.md',
 };
 
@@ -30,17 +31,24 @@ export function buildUserContent(req: GenerationRequest): string {
     `Unit under test: ${req.unit}\n` +
     `Import it from the specifier \`${SUBJECT_SPECIFIER}\`.\n`;
 
-  if (req.mode === 'adversarial' || req.mode === 'property' || req.mode === 'e2e-http') {
-    const facadeHeading =
-      req.mode === 'e2e-http'
-        ? '## Target contract (the @target seam + observable HTTP surface — all you may know)'
-        : '## Façade (public declarations — all you may know about the code)';
+  if (
+    req.mode === 'adversarial' ||
+    req.mode === 'property' ||
+    req.mode === 'e2e-http' ||
+    req.mode === 'e2e-browser'
+  ) {
+    const isE2E = req.mode === 'e2e-http' || req.mode === 'e2e-browser';
+    const facadeHeading = isE2E
+      ? '## Target contract (the observable surface — all you may know)'
+      : '## Façade (public declarations — all you may know about the code)';
     const closing =
       req.mode === 'property'
         ? 'Write the property-based Vitest test file now (every fc.assert seeded).'
         : req.mode === 'e2e-http'
           ? 'Write the end-to-end Vitest test file now, importing the app from `@target`.'
-          : 'Write the adversarial Vitest test file now.';
+          : req.mode === 'e2e-browser'
+            ? 'Write the Playwright spec now; the app base URL is preconfigured, so navigate with `page.goto(\'/\')`.'
+            : 'Write the adversarial Vitest test file now.';
     return (
       `${header}\n` +
       `## Spec (source of truth for correctness)\n${req.specText ?? '(none provided)'}\n\n` +

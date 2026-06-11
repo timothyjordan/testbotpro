@@ -36,6 +36,14 @@ For `property` requests, append:
 > `seed` (use 42) and `numRuns` of at most 100 — an unseeded property cannot be
 > reproduced and will be demoted.
 
+For `e2e-http` requests, the unit is a running app: the subagent imports it from
+`@target` and writes HTTP tests, with cross-user authorization as the headline
+("log in as A, attempt B's resource, assert denied"). For `e2e-browser`
+requests it writes Playwright specs (`@playwright/test`) driving the UI for
+user-observable claims; the app base URL is preconfigured. Judge boots the app
+and resets state between reproduction runs; the browser mode degrades to a
+non-blocking environment result when no browser is installed.
+
 Run the subagents in parallel where the harness allows; each is independent.
 
 ## Classification: the host agent is the stage-2 classifier

@@ -6,6 +6,7 @@ import { capFindingsConfidence } from '../harness/capabilities.js';
 import { renderFindingsMarkdown } from '../report/markdown.js';
 import { renderSarif } from '../report/sarif.js';
 import { runGeneratedTest, type TestRunResult } from '../sandbox/execute.js';
+import { runGeneratedBrowserTest } from '../sandbox/executeBrowser.js';
 import { runGeneratedE2ETest } from '../sandbox/executeE2E.js';
 import { parseSpecMarkdown } from '../spec/load.js';
 import { triage } from '../triage/mechanical.js';
@@ -53,8 +54,12 @@ export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
     const specText = await readFile(u.spec, 'utf8');
 
     let runs: TestRunResult[];
-    if (u.targetKind === 'e2e-http' && u.app) {
-      // The E2E executor owns its own N-run loop, booting the app once and
+    if (u.app && u.mode === 'e2e-browser') {
+      // The browser executor boots the app and drives Playwright; it owns its
+      // own N-run loop and degrades to a non-result if no browser is installed.
+      runs = await runGeneratedBrowserTest({ testCode, target: u.app, reproduce });
+    } else if (u.app) {
+      // The HTTP E2E executor owns its own N-run loop, booting the app once and
       // resetting state between reproduction runs.
       runs = await runGeneratedE2ETest({ testCode, target: u.app, reproduce });
     } else {

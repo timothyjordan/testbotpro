@@ -15,7 +15,7 @@ interface TargetCliOpts {
   modes?: string;
 }
 
-const PLANNABLE_MODES = ['adversarial', 'property'] as const;
+const PLANNABLE_MODES = ['adversarial', 'property', 'e2e-http', 'e2e-browser'] as const;
 type PlannableMode = (typeof PLANNABLE_MODES)[number];
 
 /** Parse and validate the --modes CSV (default adversarial). */

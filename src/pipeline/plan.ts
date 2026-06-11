@@ -19,12 +19,15 @@ import {
 export interface PlanOptions {
   targets: TargetInput[];
   work: string;
-  /** Generation modes to plan per UNIT target. Default ['adversarial'].
-   *  e2e targets always plan their single e2e mode regardless of this. */
+  /** Generation modes to plan. Each target keeps only the modes valid for its
+   *  kind (unit: adversarial/property; e2e: e2e-http/e2e-browser); a target
+   *  with no matching requested mode falls back to its default. */
   modes?: GenerationMode[];
 }
 
 const UNIT_MODES: GenerationMode[] = ['adversarial', 'property'];
+const E2E_MODES: GenerationMode[] = ['e2e-http', 'e2e-browser'];
+const PLANNABLE_MODES = [...UNIT_MODES, ...E2E_MODES];
 
 /**
  * Deterministic, NO KEY. For each target × mode, build the spec + façade (unit)
@@ -33,13 +36,13 @@ const UNIT_MODES: GenerationMode[] = ['adversarial', 'property'];
  * the tests next (a clean subagent or a provider) only ever sees these requests.
  */
 export async function runPlan(opts: PlanOptions): Promise<Manifest> {
-  const unitModes = opts.modes ?? ['adversarial'];
-  for (const mode of unitModes) {
-    if (!UNIT_MODES.includes(mode)) {
-      throw new Error(`mode "${mode}" cannot be planned; use one of: ${UNIT_MODES.join(', ')}`);
+  const requested = opts.modes ?? ['adversarial'];
+  for (const mode of requested) {
+    if (!PLANNABLE_MODES.includes(mode)) {
+      throw new Error(`mode "${mode}" cannot be planned; use one of: ${PLANNABLE_MODES.join(', ')}`);
     }
   }
-  if (new Set(unitModes).size !== unitModes.length) throw new Error('duplicate modes');
+  if (new Set(requested).size !== requested.length) throw new Error('duplicate modes');
 
   await mkdir(join(opts.work, 'requests'), { recursive: true });
   await mkdir(join(opts.work, 'tests'), { recursive: true });
@@ -53,34 +56,41 @@ export async function runPlan(opts: PlanOptions): Promise<Manifest> {
     if (isE2ETarget(t)) {
       const app = { ...t.app, appDir: resolve(t.app.appDir) };
       const facade = `${TARGET_HANDLE_SIGNATURE}\n\n## HTTP contract\n${renderContract(app)}`;
-      const entry = await writeRequest(opts.work, {
-        unit: t.unit,
-        mode: 'e2e-http',
-        targetKind: 'e2e-http',
-        spec,
-        specText,
-        facade,
-        importSpecifier: TARGET_SPECIFIER,
-        extra: { app },
-      });
-      units.push(entry);
+      // e2e targets plan their requested e2e modes, defaulting to e2e-http.
+      const e2eModes = requested.filter((m) => E2E_MODES.includes(m));
+      for (const mode of e2eModes.length ? e2eModes : ['e2e-http' as GenerationMode]) {
+        units.push(
+          await writeRequest(opts.work, {
+            unit: t.unit,
+            mode,
+            targetKind: 'e2e-http',
+            spec,
+            specText,
+            facade,
+            importSpecifier: TARGET_SPECIFIER,
+            extra: { app },
+          }),
+        );
+      }
       continue;
     }
 
     const impl = resolve(t.impl);
     const facade = generateFacade(impl); // once per target, shared across modes
-    for (const mode of unitModes) {
-      const entry = await writeRequest(opts.work, {
-        unit: t.unit,
-        mode,
-        targetKind: 'unit',
-        spec,
-        specText,
-        facade,
-        importSpecifier: SUBJECT_SPECIFIER,
-        extra: { impl },
-      });
-      units.push(entry);
+    const unitModes = requested.filter((m) => UNIT_MODES.includes(m));
+    for (const mode of unitModes.length ? unitModes : ['adversarial' as GenerationMode]) {
+      units.push(
+        await writeRequest(opts.work, {
+          unit: t.unit,
+          mode,
+          targetKind: 'unit',
+          spec,
+          specText,
+          facade,
+          importSpecifier: SUBJECT_SPECIFIER,
+          extra: { impl },
+        }),
+      );
     }
   }
 
