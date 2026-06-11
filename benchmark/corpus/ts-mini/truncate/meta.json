@@ -1,0 +1,4 @@
+{
+  "unit": "truncate",
+  "bug": "The ellipsis is appended without reserving space, so a truncated result is max+3 characters instead of max."
+}

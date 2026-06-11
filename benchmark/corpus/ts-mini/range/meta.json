@@ -1,0 +1,4 @@
+{
+  "unit": "range",
+  "bug": "The end value is included (loop uses <=), so range(0, 3) yields [0, 1, 2, 3]."
+}

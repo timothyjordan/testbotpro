@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { scoreItem, summarizeMode, type CaseStatus } from '../src/benchmark/score.js';
-import { loadCorpus } from '../src/benchmark/corpus.js';
+import { loadCorpus, type UnitCorpusItem } from '../src/benchmark/corpus.js';
+import { parseSpecMarkdown } from '../src/spec/load.js';
 
 describe('scoreItem', () => {
   it('counts a test that fails on buggy and passes on correct as bug-catching', () => {
@@ -49,13 +52,21 @@ describe('summarizeMode', () => {
 describe('loadCorpus(ts-mini)', () => {
   const items = loadCorpus('ts-mini');
 
-  it('loads all five corpus items', () => {
+  it('loads every ts-mini corpus item', () => {
     expect(items.map((i) => i.name).sort()).toEqual([
+      'capitalize',
       'chunk',
       'clamp',
+      'gcd',
       'is-leap-year',
+      'is-power-of-two',
       'median',
+      'mod',
+      'range',
       'slugify',
+      'truncate',
+      'uniq',
+      'word-count',
     ]);
   });
 
@@ -69,4 +80,31 @@ describe('loadCorpus(ts-mini)', () => {
       expect(clamp.correctPath).toMatch(/clamp\/correct\.ts$/);
     }
   });
+
+  // Corpus integrity: every unit item must be a well-formed, labeled bug pair so
+  // the leaderboard rests on real ground truth. Runs for all units, including any
+  // newly added ones, since the corpus is auto-discovered.
+  const unitItems = items.filter((i): i is UnitCorpusItem => i.kind === 'unit');
+
+  it.each(unitItems.map((i) => [i.name, i] as const))(
+    '%s is a well-formed labeled bug pair',
+    async (_name, item) => {
+      // Ground-truth metadata is present.
+      expect(item.unit.length).toBeGreaterThan(0);
+      expect(item.bug.length).toBeGreaterThan(0);
+
+      // The spec parses to at least one claim.
+      const bundle = parseSpecMarkdown(item.specText);
+      expect(bundle.claims.length).toBeGreaterThan(0);
+
+      // The only thing separating the variants is the planted bug: they must differ.
+      const correctSrc = readFileSync(item.correctPath, 'utf8');
+      const buggySrc = readFileSync(item.buggyPath, 'utf8');
+      expect(buggySrc).not.toBe(correctSrc);
+
+      // The correct source loads and actually exports the named unit as a function.
+      const mod = (await import(pathToFileURL(item.correctPath).href)) as Record<string, unknown>;
+      expect(typeof mod[item.unit]).toBe('function');
+    },
+  );
 });

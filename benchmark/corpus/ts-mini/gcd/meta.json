@@ -1,0 +1,4 @@
+{
+  "unit": "gcd",
+  "bug": "The recursion base case returns 0 instead of a, so every gcd collapses to 0."
+}
