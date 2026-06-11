@@ -1,24 +1,32 @@
 #!/usr/bin/env node
-// Launcher for the `testbotpro` bin. Runs the TypeScript sources via tsx, resolved
-// from THIS package's own dependencies so it works under npx and pnpm's nested
-// node_modules layout (not just when tsx is hoisted to the consumer's root).
-import { spawn } from 'node:child_process';
-import { createRequire } from 'node:module';
+// Launcher for the `testbotpro` bin. Prefers the precompiled JS in dist/ (so a
+// published `npx testbotpro` runs plain Node with no tsx in the loop). Falls
+// back to running the TypeScript sources via tsx when dist/ is absent (local
+// dev before a build), resolving tsx from THIS package so it works under npx
+// and pnpm's nested node_modules layout.
+import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const entry = resolve(here, '../src/cli.ts');
+const distEntry = resolve(here, '../dist/cli.js');
 
-const require = createRequire(import.meta.url);
-let tsxImport = 'tsx';
-try {
-  tsxImport = pathToFileURL(require.resolve('tsx')).href;
-} catch {
-  // fall back to the bare specifier (resolved from cwd)
+if (existsSync(distEntry)) {
+  // Importing the module runs the CLI (it parses process.argv on load).
+  await import(pathToFileURL(distEntry).href);
+} else {
+  const { spawn } = await import('node:child_process');
+  const { createRequire } = await import('node:module');
+  const require = createRequire(import.meta.url);
+  const srcEntry = resolve(here, '../src/cli.ts');
+  let tsxImport = 'tsx';
+  try {
+    tsxImport = pathToFileURL(require.resolve('tsx')).href;
+  } catch {
+    // fall back to the bare specifier (resolved from cwd)
+  }
+  const child = spawn(process.execPath, ['--import', tsxImport, srcEntry, ...process.argv.slice(2)], {
+    stdio: 'inherit',
+  });
+  child.on('exit', (code) => process.exit(code ?? 0));
 }
-
-const child = spawn(process.execPath, ['--import', tsxImport, entry, ...process.argv.slice(2)], {
-  stdio: 'inherit',
-});
-child.on('exit', (code) => process.exit(code ?? 0));
