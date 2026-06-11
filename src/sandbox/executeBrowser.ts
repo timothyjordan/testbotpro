@@ -79,6 +79,9 @@ export async function runGeneratedBrowserTest(
         `export default defineConfig({\n` +
         `  testDir: ${JSON.stringify(workDir)},\n` +
         `  testMatch: 'generated.spec.ts',\n` +
+        // Keep all artifacts (traces, error-context) inside the throwaway work
+        // dir so a failing spec never writes test-results/ into the user's repo.
+        `  outputDir: ${JSON.stringify(join(workDir, 'pw-artifacts'))},\n` +
         // retries 0: the tool's own N-run reproduction is the single flake gate.
         `  retries: 0, fullyParallel: false, workers: 1,\n` +
         `  reporter: [['json', { outputFile: ${JSON.stringify(resultPath)} }]],\n` +
