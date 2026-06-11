@@ -30,7 +30,7 @@ Hard rules:
    and is not signed in; a signed-in user's list shows only their own items).
 4. Authorization-by-API is NOT your job here (a separate HTTP pass covers "user
    A cannot read user B's data"). Focus on user-observable UI claims.
-5. A test that fails is a SUCCESS for you — write tests that are CORRECT per the
+5. A test that fails is a SUCCESS for you: write tests that are CORRECT per the
    spec, not tests designed to pass. All Playwright calls are async; await them.
 6. Use `test(...)` / `expect(...)` from `@playwright/test`.
 

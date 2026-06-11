@@ -33,7 +33,7 @@ For `property` requests, append:
 > 'fast-check'`), one property per `it()`, derived from the spec's claims
 > (invariants, idempotence, round-trips, negative claims as must-throw
 > properties). DETERMINISM IS MANDATORY: every `fc.assert` must pass a fixed
-> `seed` (use 42) and `numRuns` of at most 100 — an unseeded property cannot be
+> `seed` (use 42) and `numRuns` of at most 100; an unseeded property cannot be
 > reproduced and will be demoted.
 
 For `e2e-http` requests, the unit is a running app: the subagent imports it from
@@ -51,7 +51,7 @@ Run the subagents in parallel where the harness allows; each is independent.
 After `testbotpro judge`, list pending requests with
 `testbotpro classify --work <dir> --list`. Each request file holds only
 spec-side evidence (spec text, claims with authority, façade, test code,
-failure message, reproduction stats) — never the implementation, so the main
+failure message, reproduction stats), never the implementation, so the main
 agent may fill these directly without breaking the barrier: judge the failure
 against the SPEC, not against the code in your context. Write a verdict JSON to
 each entry's `responsePath` (shape documented in SKILL.md step 4), then run
