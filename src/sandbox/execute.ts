@@ -35,7 +35,7 @@ export interface RunGeneratedTestOptions {
 }
 
 /** Locate the project root (nearest ancestor with node_modules) from this file. */
-function findProjectRoot(): string {
+export function findProjectRoot(): string {
   let dir = dirname(fileURLToPath(import.meta.url));
   for (let i = 0; i < 8; i++) {
     if (existsSync(join(dir, 'node_modules', '.bin'))) return dir;
@@ -61,7 +61,6 @@ export async function runGeneratedTest(opts: RunGeneratedTestOptions): Promise<T
   const subjectAbs = resolve(opts.subjectPath);
   const testPath = join(workDir, 'generated.test.ts');
   const configPath = join(workDir, 'vitest.config.ts');
-  const resultPath = join(workDir, 'result.json');
 
   await writeFile(testPath, opts.testCode, 'utf8');
   await writeFile(
@@ -74,21 +73,34 @@ export async function runGeneratedTest(opts: RunGeneratedTestOptions): Promise<T
     'utf8',
   );
 
+  const result = await runVitestConfig(workDir, configPath);
+
+  if (!opts.keepArtifacts) await rm(workDir, { recursive: true, force: true });
+  return result;
+}
+
+/**
+ * Run vitest once against a prepared work dir + config and parse the result.
+ * Shared by the unit sandbox and the E2E executor (which alias different
+ * specifiers — `@subject` vs `@target` — but run vitest identically). The
+ * result file is removed after parsing so a reused work dir never reads a stale
+ * result on the next reproduction run.
+ */
+export async function runVitestConfig(workDir: string, configPath: string): Promise<TestRunResult> {
+  const projectRoot = findProjectRoot();
   const vitestBin = join(projectRoot, 'node_modules', '.bin', 'vitest');
+  const resultPath = join(workDir, 'result.json');
+  await rm(resultPath, { force: true });
   const { stderr } = await spawnVitest(
     vitestBin,
     ['run', '--root', workDir, '--config', configPath, '--reporter=json', '--outputFile', resultPath],
     projectRoot,
   );
-
-  let result: TestRunResult;
-  if (existsSync(resultPath)) {
-    result = parseVitestJson(await readFile(resultPath, 'utf8'));
-  } else {
-    result = { ran: false, error: stderr.trim() || 'vitest produced no result file', cases: [] };
+  if (!existsSync(resultPath)) {
+    return { ran: false, error: stderr.trim() || 'vitest produced no result file', cases: [] };
   }
-
-  if (!opts.keepArtifacts) await rm(workDir, { recursive: true, force: true });
+  const result = parseVitestJson(await readFile(resultPath, 'utf8'));
+  await rm(resultPath, { force: true });
   return result;
 }
 
