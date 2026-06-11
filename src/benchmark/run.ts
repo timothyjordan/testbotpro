@@ -1,11 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { renderContract } from '../e2e/contract.js';
+import { TARGET_HANDLE_SIGNATURE } from '../e2e/targetHelper.js';
 import { resolveProvider } from '../generate/providers/resolve.js';
 import type { GenerationMode, TestGenerator } from '../generate/types.js';
 import { generateFacade } from '../sandbox/facade.js';
 import { runGeneratedTest, type TestRunResult } from '../sandbox/execute.js';
-import { loadCorpus, type CorpusItem } from './corpus.js';
+import { runGeneratedE2ETest } from '../sandbox/executeE2E.js';
+import { loadCorpus, isE2EItem, type E2ECorpusItem, type UnitCorpusItem } from './corpus.js';
 import { renderLeaderboard } from './leaderboard.js';
 import { scoreItem, summarizeMode, type CaseStatus, type ItemScore } from './score.js';
 
@@ -52,15 +55,16 @@ export async function runBenchmark(
     MODES.map((m) => [m, []]),
   );
 
-  console.log(`Running benchmark "${opts.corpus}" — ${items.length} items × ${MODES.length} modes`);
+  console.log(`Running benchmark "${opts.corpus}" — ${items.length} items`);
 
   for (const item of items) {
-    const facade = generateFacade(item.buggyPath);
-    const buggySource = readFileSync(item.buggyPath, 'utf8');
-
-    for (const mode of MODES) {
-      const score = await scoreOne(generator, item, mode, facade, buggySource, reproduce);
-      scoresByMode[mode]!.push(score);
+    // Unit items run the full mode contrast; e2e items run their single mode.
+    const modes: GenerationMode[] = isE2EItem(item) ? ['e2e-http'] : MODES;
+    for (const mode of modes) {
+      const score = isE2EItem(item)
+        ? await scoreE2E(generator, item, reproduce)
+        : await scoreUnit(generator, item, mode, reproduce);
+      (scoresByMode[mode] ??= []).push(score);
       console.log(
         `  ${item.unit} [${mode}]: ${score.bugCaught ? 'CAUGHT' : 'missed'} ` +
           `(${score.bugCatchingTests.length}/${score.totalTests} bug-catching, ` +
@@ -85,19 +89,18 @@ export async function runBenchmark(
   return { markdown, scoresByMode };
 }
 
-async function scoreOne(
+async function scoreUnit(
   generator: TestGenerator,
-  item: CorpusItem,
+  item: UnitCorpusItem,
   mode: GenerationMode,
-  facade: string,
-  buggySource: string,
   reproduce: number,
 ): Promise<ItemScore> {
+  const facade = generateFacade(item.buggyPath);
   let testCode: string;
   try {
     const gen = await generator.generate(
       mode === 'baseline'
-        ? { unit: item.unit, mode, implementationSource: buggySource }
+        ? { unit: item.unit, mode, implementationSource: readFileSync(item.buggyPath, 'utf8') }
         : { unit: item.unit, mode, specText: item.specText, facade },
     );
     testCode = gen.testCode;
@@ -111,8 +114,37 @@ async function scoreOne(
     buggyRuns.push(await runGeneratedTest({ testCode, subjectPath: item.buggyPath }));
   }
   const correctRun = await runGeneratedTest({ testCode, subjectPath: item.correctPath });
-
   return scoreItem(item.unit, mode, buildCases(buggyRuns, correctRun));
+}
+
+async function scoreE2E(
+  generator: TestGenerator,
+  item: E2ECorpusItem,
+  reproduce: number,
+): Promise<ItemScore> {
+  const facade = `${TARGET_HANDLE_SIGNATURE}\n\n## HTTP contract\n${renderContract(item.buggyApp)}`;
+  let testCode: string;
+  try {
+    const gen = await generator.generate({
+      unit: item.unit,
+      mode: 'e2e-http',
+      specText: item.specText,
+      facade,
+    });
+    testCode = gen.testCode;
+  } catch (err) {
+    console.error(`  generation failed for ${item.unit} [e2e-http]: ${errMessage(err)}`);
+    return scoreItem(item.unit, 'e2e-http', []);
+  }
+
+  // Boot the buggy app for reproduction runs; the correct app once, for fidelity.
+  const buggyRuns = await runGeneratedE2ETest({ testCode, target: item.buggyApp, reproduce });
+  const correctRuns = await runGeneratedE2ETest({
+    testCode,
+    target: item.correctApp,
+    reproduce: 1,
+  });
+  return scoreItem(item.unit, 'e2e-http', buildCases(buggyRuns, correctRuns[0]!));
 }
 
 /** Combine reproduction runs (buggy) + a single correct run into per-case statuses. */

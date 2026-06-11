@@ -62,8 +62,11 @@ describe('loadCorpus(ts-mini)', () => {
   it('exposes the unit, spec text, and both implementation paths', () => {
     const clamp = items.find((i) => i.name === 'clamp')!;
     expect(clamp.unit).toBe('clamp');
+    expect(clamp.kind).toBe('unit');
     expect(clamp.specText).toMatch(/inclusive range/);
-    expect(clamp.buggyPath).toMatch(/clamp\/buggy\.ts$/);
-    expect(clamp.correctPath).toMatch(/clamp\/correct\.ts$/);
+    if (clamp.kind === 'unit') {
+      expect(clamp.buggyPath).toMatch(/clamp\/buggy\.ts$/);
+      expect(clamp.correctPath).toMatch(/clamp\/correct\.ts$/);
+    }
   });
 });
