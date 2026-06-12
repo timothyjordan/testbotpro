@@ -30,7 +30,8 @@
     "format": "prettier --write .",
     "test:unit": "vitest run",
     "test:watch": "vitest",
-    "benchmark": "tsx src/cli.ts benchmark"
+    "benchmark": "tsx src/cli.ts benchmark",
+    "benchmark:leaderboard": "tsx src/cli.ts benchmark --corpus ts-mini --out benchmark/results/bugcatch && tsx src/cli.ts benchmark --corpus ts-mini --mutation --out benchmark/results/mutation"
   },
   "keywords": [
     "testing",

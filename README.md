@@ -99,29 +99,30 @@ agent flow and [`harness/claude/README.md`](harness/claude/README.md) for the ex
 ## Leaderboard
 
 The benchmark measures every claim on known-buggy code; generation never sees the implementation.
-`testbotpro benchmark` renders two views.
+`testbotpro benchmark` renders the bug-catch view below. Numbers are from a pinned run on the
+13-unit `ts-mini` corpus, provider `anthropic`, model `claude-opus-4-8`, measured 2026-06-11.
 
 **Bug-catch** (`testbotpro benchmark --corpus ts-mini`):
 
 | mode | items | bugs caught | bug-catch rate | mean spec-fidelity |
 |------|-------|-------------|----------------|--------------------|
-| adversarial | _pending_ | _pending_ | _pending_ | _pending_ |
-| property | _pending_ | _pending_ | _pending_ | _pending_ |
-| baseline | _pending_ | _pending_ | _pending_ | _pending_ |
+| adversarial | 13 | 13 | **100%** | 99% |
+| property | 13 | 13 | **100%** | 99% |
+| baseline | 13 | 0 | **0%** | 62% |
 
-**Mutation score** (`testbotpro benchmark --corpus ts-mini --mutation`):
+The story: spec-only adversarial and property tests caught the injected bug in **every** unit while
+staying faithful to the correct code (99% of their tests pass on the *correct* implementation). The
+baseline (the conventional "write tests against the code, keep the ones that pass" approach) caught
+**none** of the bugs, and its 62% spec-fidelity is that pathology made visible: more than a third of
+its tests fail on the correct code because they baked the bug into the oracle.
 
-| mode | items | mean mutation score | mean spec-fidelity |
-|------|-------|---------------------|--------------------|
-| adversarial | _pending_ | _pending_ | _pending_ |
-| property | _pending_ | _pending_ | _pending_ |
-| baseline | _pending_ | _pending_ | _pending_ |
+Reproduce with `testbotpro benchmark --corpus ts-mini` and an `ANTHROPIC_API_KEY` (about $2-3 for the
+full corpus at the Opus tier). The run records the provider and model in `benchmark/results/*-results.json`.
 
-> The numbers above are placeholders pending a pinned-model run. Reproduce with `testbotpro benchmark
-> --corpus ts-mini --mutation` and an `ANTHROPIC_API_KEY` (about $1 at the Opus tier; mutation mode
-> adds no API cost because mutants run locally). The story to read off the table: adversarial and
-> property keep high spec-fidelity (their tests pass on *correct* code) while killing far more bugs
-> and mutants than the baseline, whose low spec-fidelity is the "keep only passing tests" pathology.
+> **Mutation score** (`--mutation`) is implemented but its published numbers are on hold: the default
+> Stryker engine currently miscomputes mutant offsets and undercounts kills. The zero-dependency
+> built-in engine (`--engine builtin`) produces correct mutants; the leaderboard mutation table will
+> land once that path is wired in as the benchmark default.
 
 ## CI (the one keyed path)
 
