@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { BuiltinMutationEngine } from '../src/mutation/builtin.js';
 import { readMutationEngineId, resolveMutationEngine } from '../src/mutation/resolve.js';
@@ -9,6 +10,18 @@ const clampPath = fileURLToPath(
   new URL('../benchmark/corpus/ts-mini/clamp/correct.ts', import.meta.url),
 );
 const clampSource = readFileSync(clampPath, 'utf8');
+
+// mod/correct.ts is the JSDoc-led, multi-line function that exposed the Stryker
+// off-by-one: its mutations live on the return line, one line below the signature.
+const modPath = fileURLToPath(new URL('../benchmark/corpus/ts-mini/mod/correct.ts', import.meta.url));
+const modSource = readFileSync(modPath, 'utf8');
+
+/** Syntax-error messages for a source, via the TS parser. Empty = well-formed. */
+function syntaxErrors(src: string): string[] {
+  const sf = ts.createSourceFile('m.ts', src, ts.ScriptTarget.ES2022, false, ts.ScriptKind.TS);
+  const diags = (sf as unknown as { parseDiagnostics?: readonly ts.Diagnostic[] }).parseDiagnostics;
+  return (diags ?? []).map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'));
+}
 
 // Whether the Stryker optional dependency is installed in this environment.
 const STRYKER_AVAILABLE = await (async () => {
@@ -107,5 +120,40 @@ describe.skipIf(!STRYKER_AVAILABLE)('StrykerMutationEngine', () => {
     }
     // At least one relational mutant of the upper-bound check (the killable kind).
     expect(mutants.some((m) => /value (<|<=) max/.test(m.mutatedSource))).toBe(true);
+  }, 30_000);
+
+  // Regression for TJ-801: Stryker reports 0-based lines, so an unshifted splice
+  // landed one line too high and corrupted the signature into non-compiling TS,
+  // which the benchmark counted as survived (false 0% mutation scores).
+  it('produces only well-formed, parseable mutants (no off-by-one corruption)', async () => {
+    const { StrykerMutationEngine } = await import('../src/mutation/stryker.js');
+    const engine = await StrykerMutationEngine.create();
+
+    for (const [path, source] of [
+      [clampPath, clampSource],
+      [modPath, modSource],
+    ] as const) {
+      const mutants = await engine.mutate({ filePath: path, source });
+      expect(mutants.length).toBeGreaterThan(0);
+      for (const m of mutants) {
+        expect(
+          syntaxErrors(m.mutatedSource),
+          `mutant [${m.operator}] did not parse:\n${m.mutatedSource}`,
+        ).toEqual([]);
+      }
+    }
+  }, 30_000);
+
+  it('places mod arithmetic mutants on the return line, not the signature', async () => {
+    const { StrykerMutationEngine } = await import('../src/mutation/stryker.js');
+    const mutants = await (await StrykerMutationEngine.create()).mutate({
+      filePath: modPath,
+      source: modSource,
+    });
+    const arith = mutants.filter((m) => m.operator === 'ArithmeticOperator');
+    expect(arith.length).toBeGreaterThan(0);
+    // The mutated operator lands in the `return ...` expression (e.g. `% n` -> `* n`,
+    // `+ n` -> `- n`), so the signature line stays valid and the function still parses.
+    expect(arith.some((m) => /return[^\n]*(\* n|- n)/.test(m.mutatedSource))).toBe(true);
   }, 30_000);
 });

@@ -66,12 +66,20 @@ export class StrykerMutationEngine implements MutationEngine {
     );
 
     return result.mutants.map((m) => {
-      const start = offsetOf(input.source, m.location.start.line, m.location.start.column);
-      const end = offsetOf(input.source, m.location.end.line, m.location.end.column);
+      // Stryker's instrumenter reports 0-based lines (its columns are 0-based
+      // too); offsetOf expects a 1-based line, so add 1. Verified empirically
+      // across sources with 0, 1, and 3 leading lines: the reported line is
+      // always our line minus one. Without this shift the splice lands one line
+      // too high and corrupts the source into a non-compiling mutant, which the
+      // benchmark then counts as survived (the false-0% bug).
+      const startLine = m.location.start.line + 1;
+      const endLine = m.location.end.line + 1;
+      const start = offsetOf(input.source, startLine, m.location.start.column);
+      const end = offsetOf(input.source, endLine, m.location.end.column);
       return {
         id: m.id,
         operator: m.mutatorName,
-        location: { startLine: m.location.start.line, endLine: m.location.end.line },
+        location: { startLine, endLine },
         mutatedSource: spliceRange(input.source, start, end, m.replacement),
       };
     });
