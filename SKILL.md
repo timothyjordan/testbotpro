@@ -1,6 +1,14 @@
 ---
 name: testbotpro
-description: Use when you want a separate, independent pass to write unit tests that catch bugs the original author or planner missed, derived from the spec rather than the implementation. Triggers include "adversarially test this", "find the bugs my tests miss", "write tests from a different perspective", guarding a diff or PR before merge, or running testbotpro.
+description: Use when you want a separate, independent pass to write unit tests that catch bugs the original author or planner missed, derived from the spec/intent rather than the implementation. Triggers include "adversarially test this", "find the bugs my tests miss", "write tests from a different perspective", guarding a diff or PR before merge, or running testbotpro. Drives the published `npx testbotpro` CLI keyless, billing your Claude Code subscription via clean subagents (no API key).
+license: Apache-2.0
+compatibility: Requires Node.js 22+ and npx. The CLI runs as `npx testbotpro`; it bundles its own vitest and fast-check, so the target project does not need them installed. Needs a host agent that can spawn a clean subagent with isolated context (Claude Code reports cleanSubagent:true); other harnesses fall back to advisory mode.
+metadata:
+  version: "0.1.0"
+  homepage: https://github.com/timothyjordan/testbotpro
+  source: https://github.com/timothyjordan/testbotpro
+  package: https://www.npmjs.com/package/testbotpro
+allowed-tools: Bash(npx:*) Bash(node:*) Bash(npm:*) Read Edit Write Task
 ---
 
 # testbotpro: adversarial testing
@@ -9,79 +17,165 @@ description: Use when you want a separate, independent pass to write unit tests 
 
 The test oracle must never come from the code under test. The test writer works
 black-box: it sees the public signatures, types, and a normalized spec, never the
-implementation body. A test that fails is a candidate bug, not garbage to discard.
+implementation body. A failing test is a candidate bug, not garbage to discard.
 
-## The no-key flow (default, in-agent)
+When testing a project, YOU (the host agent) assemble the spec from INTENT (the
+task, the plan, the PR/issue, docstrings, types, the README), never by reading the
+implementation body. The structural barrier is the clean subagent that writes the
+tests: it is spawned with only the spec and the public façade, so it cannot encode
+the implementation even though you have it in your own context.
 
-Generation is the only step that needs a model, and in an agent that model is YOU
-(or a subagent), billed to the session you already pay for. No API key is needed.
-The CLI does the deterministic work; you fill the tests in between.
+## Keyless by default
 
-1. Plan (no key). Build spec + façade requests for each unit under test:
-   `testbotpro plan --unit <name> --impl <file.ts> --spec <spec.md> --work .testbotpro/work`
-   (or `--targets <file.json>` for several units). Add `--modes adversarial,property`
-   to also generate property-based tests (seeded fast-check invariants derived
-   from the spec) alongside the example-based ones; each (unit, mode) pair gets
-   its own request and test file. For a running web app, use a `--targets` file
-   with a `kind: "e2e-http"` target (spec + HTTP contract + seeded users) and
-   `--modes e2e-http` for authorization/contract tests against the live app, or
-   `--modes e2e-browser` for UI-observable Playwright tests. The browser mode
-   needs a Playwright browser (`pnpm exec playwright install chromium`); without
-   one it degrades to a non-blocking environment result, and authorization
-   coverage stays in the HTTP mode regardless.
-2. Generate, preserving the barrier. List the requests:
-   `testbotpro requests --work .testbotpro/work`
-   For EACH request, spawn a fresh subagent whose context is ONLY that request
-   file (it contains `specText`, `facade`, `mode`, and `importSpecifier`). The
-   subagent must not be given the implementation. It writes a Vitest file that
-   imports the unit from the `importSpecifier` (`@subject`) and saves it to the
-   request's `testPath`. For `property` requests the subagent must use fast-check
-   with a FIXED seed and bounded numRuns in every `fc.assert` (unseeded
-   properties get demoted as non-reproducible). See `harness/claude/README.md`
-   for the exact dispatch.
-   If the subagent returns the code as a message instead of writing the file,
-   strip any prose preamble or sign-off before saving, the file must start at
-   the first line of code (provider paths do this automatically).
-3. Judge (no key). Run the tests against the real implementation, triage, report:
-   `testbotpro judge --work .testbotpro/work`
-   Findings land in `.testbotpro/work/findings.{md,json,sarif}`, and each
-   candidate bug gets a classification request in
-   `.testbotpro/work/classify/requests/`.
-4. Classify (no key, YOU are the classifier). List the pending requests:
-   `testbotpro classify --work .testbotpro/work --list`
-   For each, read the request JSON (it holds the spec, its claims with
-   authority, the façade, the test code, and the failure evidence, never the
-   implementation; judge the failure against the spec, not the code) and write
-   a verdict JSON to its `responsePath`:
-   `{ "findingId": ..., "classification": "spec-violation" | "spec-ambiguity" |
-   "test-wrong" | "environment", "violatedClaimId": <claim id or null>,
-   "rationale": "...", "confidence": 0..1 }`
-5. Report (no key). Merge verdicts, compose confidence, rewrite the reports:
-   `testbotpro report --work .testbotpro/work`
-   Surface the spec-violations (real bugs) and spec-ambiguities (questions for
-   the user, never blocking) separately. Steps 4-5 are optional: skipping them
-   leaves the mechanical findings standing.
+Generation is the only step that needs a model, and that model is YOU (a
+subagent), billed to your Claude Code subscription. No API key is needed.
+
+- Do NOT set `ANTHROPIC_API_KEY`, and do NOT run `generate` or `run --provider`;
+  those call a paid API. Every step below is keyless.
+- Run the CLI as `npx testbotpro <command>`. For a faster loop, `npm i -g
+  testbotpro` once, then call `testbotpro` directly.
+- Confirm the barrier holds: `npx testbotpro capabilities --harness claude-code`.
+  If `cleanSubagent` is true (Claude Code), use the subagent step below and
+  findings keep full confidence. If false, see "Keep the barrier honest".
+
+## Step 0: pick targets
+
+Decide which units to test, in priority order:
+
+- an explicit list the user gave,
+- the changed exports in a diff (`git diff --name-only`, the functions touched),
+- the units in the feature / PR / issue under discussion.
+
+For each unit capture: the exported name, the ABSOLUTE path to its implementation
+file, and the intent sources (task text, plan, PR/issue, docstring, types, README).
+
+## Step 0b: write the spec (the oracle)
+
+For each unit, author a `spec.md` from intent ONLY. Do NOT open or read the
+implementation body to write it; derive claims from the task/plan, the PR/issue,
+docstrings, declared types, and the README. If intent is missing, ask the user;
+never reverse-engineer the oracle from the code (that defeats the tool).
+
+Map intent to the spec grammar (each bullet is one claim):
+
+```
+# <unit name>
+> one-line description
+
+## Acceptance criteria      (authority 1, strongest; from the task / plan / PR)
+- ...
+## Must / Should            (authority 2, required positive behavior)
+- ...
+## Must not / Should not    (authority 2, forbidden behavior and error cases)
+- ...
+## Behavior / Notes         (authority 3, informational)
+- ...
+```
+
+Write each spec to a temp dir (e.g. `<project>/.testbotpro/specs/<unit>.md`) and a
+targets file `<project>/.testbotpro/targets.json`:
+
+```json
+[{ "unit": "clamp", "impl": "/abs/path/src/clamp.ts", "spec": "/abs/path/.testbotpro/specs/clamp.md" }]
+```
+
+Show the user the spec you wrote before proceeding, so the oracle is visible.
+Barrier honesty: you may have seen impl-adjacent context (types, the diff). That is
+fine for authoring claims as long as every claim traces to stated intent. Never
+transcribe what the code currently does into a claim.
+
+## Step 1: plan (no key)
+
+```
+npx testbotpro plan --targets <project>/.testbotpro/targets.json --work <project>/.testbotpro/work
+```
+
+Add `--modes adversarial,property` to also generate seeded fast-check property
+tests. `plan` fails if a spec file is missing, which is why Step 0b is mandatory.
+
+## Step 2: generate via clean subagents (no key)
+
+List the requests: `npx testbotpro requests --work <project>/.testbotpro/work`.
+For EACH request, spawn a fresh subagent with the Task tool whose context is ONLY
+that request file. Do not paste, summarize, or let it read the implementation. Run
+them in parallel where the harness allows; each is independent.
+
+Dispatch prompt (per request):
+
+> Read ONLY this file: `<requestPath>`. It is JSON with `specText` (the intended
+> behavior, your single source of truth), `facade` (the unit's public TypeScript
+> declarations), `mode`, and `importSpecifier`. Write a Vitest test file that
+> imports the unit from `importSpecifier` (`@subject`) and tests it strictly
+> against the spec, including negative ("must not" / "should not") cases and
+> boundary values. Do NOT open, read, or infer the implementation. Assert what the
+> spec says, not what the code appears to do; a failing test is a success here.
+> Write the complete test file to `<testPath>`. Output nothing else.
+
+For `property` requests, append:
+
+> Write property-based tests with fast-check (`import * as fc from 'fast-check'`),
+> one property per `it()`, derived from the spec's claims (invariants, idempotence,
+> round-trips; negative claims as must-throw properties). DETERMINISM IS MANDATORY:
+> every `fc.assert` must pass a fixed `seed` (use 42) and a `numRuns` of at most
+> 100; an unseeded property is non-reproducible and will be demoted.
+
+For `e2e-http` / `e2e-browser` requests, the unit is a running app imported from
+`@target`: write HTTP tests with cross-user authorization as the headline ("log in
+as A, attempt B's resource, assert denied"), or Playwright specs driving the UI for
+user-observable claims. The app base URL is preconfigured; judge boots the app and
+resets state between reproduction runs.
+
+If a subagent returns the code as a message instead of writing the file, strip any
+prose preamble or sign-off before saving so the file starts at the first line of code.
+
+## Step 3: judge (no key)
+
+```
+npx testbotpro judge --work <project>/.testbotpro/work
+```
+
+Runs the tests against the real implementation, triages, and writes
+`<work>/findings.{md,json,sarif}`. Each candidate bug also gets a classification
+request under `<work>/classify/requests/`.
+
+## Step 4: classify (no key, you are the classifier)
+
+```
+npx testbotpro classify --work <project>/.testbotpro/work --list
+```
+
+For each request, read the JSON (spec, claims with authority, façade, test code,
+failure evidence, never the implementation) and write a verdict to its
+`responsePath`:
+
+```json
+{ "findingId": "...", "classification": "spec-violation", "violatedClaimId": "...", "rationale": "...", "confidence": 0.9 }
+```
+
+`classification` is one of `spec-violation` / `spec-ambiguity` / `test-wrong` /
+`environment`. Judge the failure against the spec, not the code in your context.
+This step is optional; skipping it leaves the mechanical findings standing.
+
+## Step 5: report (no key)
+
+```
+npx testbotpro report --work <project>/.testbotpro/work
+```
+
+Merges verdicts, composes confidence, rewrites the reports. Surface spec-violations
+(real bugs) and spec-ambiguities (questions for the user, never blocking)
+separately.
 
 ## Keep the barrier honest
 
-Check what your harness can guarantee: `testbotpro capabilities --harness <id>`.
-- If `cleanSubagent` is true (e.g. claude-code): use the subagent step above. The
-  barrier is structural and findings keep full confidence.
-- If it is false: you may write the tests in the main session, but you have
-  already seen the implementation, so the barrier is advisory only. Pass the
-  reported cap to judge: `testbotpro judge --work ... --confidence-cap <n>`, and
-  say so when you present findings. Do not pretend the barrier held.
-
-Never read the implementation while writing a test, and never weaken an assertion
-to match what the code appears to do. Assert what the spec says.
-
-## CI / headless (needs a key)
-
-When no agent is present, a provider fills the tests instead of a subagent:
-`testbotpro run --targets <file.json> --provider <id>` (anthropic | openai |
-command). The key lives only here. This is also the path the GitHub Action uses.
+If `capabilities` reports `cleanSubagent: false`, you cannot spawn an isolated
+subagent. You may write the tests in the main session under the same instructions,
+but you have already seen the implementation, so the barrier is advisory only: pass
+`npx testbotpro judge --work ... --confidence-cap <n>` and tell the user the barrier
+was advisory, not structural. Never read the implementation while writing a test,
+and never weaken an assertion to match what the code appears to do.
 
 ## Not for
 
 Generating tests that merely pass, raising coverage for its own sake, or testing
-code with no spec to test against (derive or ask for the intended behavior first).
+code with no recoverable intent (derive or ask for the intended behavior first).

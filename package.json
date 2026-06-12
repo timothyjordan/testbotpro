@@ -1,16 +1,26 @@
 {
   "name": "testbotpro",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Adversarial testing suite: a separate pass that writes unit + E2E tests from an independent, spec-only perspective to catch bugs the author/planner missed.",
   "license": "Apache-2.0",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/timothyjordan/testbotpro.git"
+  },
+  "homepage": "https://github.com/timothyjordan/testbotpro#readme",
+  "bugs": {
+    "url": "https://github.com/timothyjordan/testbotpro/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "bin": {
     "testbotpro": "./bin/testbotpro.mjs"
   },
   "files": [
     "bin",
     "dist",
-    "src",
     "prompts",
     "harness",
     "SKILL.md",
