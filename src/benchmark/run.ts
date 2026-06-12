@@ -4,7 +4,8 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { renderContract } from '../e2e/contract.js';
 import { TARGET_HANDLE_SIGNATURE } from '../e2e/targetHelper.js';
-import { resolveProvider } from '../generate/providers/resolve.js';
+import { resolveProvider, readProviderSpecFromEnv } from '../generate/providers/resolve.js';
+import { DEFAULT_ANTHROPIC_MODEL } from '../generate/providers/anthropic.js';
 import type { GenerationMode, TestGenerator } from '../generate/types.js';
 import { resolveMutationEngine, type MutationEngineId } from '../mutation/resolve.js';
 import type { MutationEngine } from '../mutation/types.js';
@@ -57,10 +58,33 @@ const MODES: GenerationMode[] = ['adversarial', 'property', 'baseline'];
  * source (baseline) — never the correct implementation. The eval enforces the
  * same black-box barrier as the product: no eval-peeking.
  */
+export interface BenchmarkProvenance {
+  /** Provider id used for generation, or 'injected' when a generator was passed in (tests). */
+  provider: string;
+  /** Effective model string (pinned for reproducibility), or null when not applicable. */
+  model: string | null;
+  /** Mutation engine id, when this was a mutation run. */
+  mutationEngine: string | null;
+}
+
+/** Record exactly what produced these numbers, so a published leaderboard is reproducible. */
+function describeProvenance(
+  injected: TestGenerator | undefined,
+  opts: BenchmarkOptions,
+): BenchmarkProvenance {
+  const mutationEngine = opts.mutation ? (opts.engine ?? 'stryker') : null;
+  if (injected) return { provider: 'injected', model: null, mutationEngine };
+  const spec = readProviderSpecFromEnv();
+  const model = spec.model ?? (spec.id === 'anthropic' ? DEFAULT_ANTHROPIC_MODEL : null);
+  return { provider: spec.id, model, mutationEngine };
+}
+
 export async function runBenchmark(
   opts: BenchmarkOptions,
-  generator: TestGenerator = resolveProvider(),
+  generatorArg?: TestGenerator,
 ): Promise<{ markdown: string; scoresByMode: Record<string, ItemScore[]> }> {
+  const generator = generatorArg ?? resolveProvider();
+  const provenance = describeProvenance(generatorArg, opts);
   const all = loadCorpus(opts.corpus);
   const items = opts.only ? all.filter((i) => opts.only!.includes(i.name)) : all;
   const reproduce = opts.reproduce ?? 3;
@@ -107,11 +131,16 @@ export async function runBenchmark(
   await writeFile(join(opts.out, `${opts.corpus}-leaderboard.md`), markdown, 'utf8');
   await writeFile(
     join(opts.out, `${opts.corpus}-results.json`),
-    JSON.stringify({ corpus: opts.corpus, summaries, scoresByMode }, null, 2),
+    JSON.stringify({ corpus: opts.corpus, provenance, summaries, scoresByMode }, null, 2),
     'utf8',
   );
 
   console.log(`\n${markdown}\n`);
+  console.log(
+    `Provider: ${provenance.provider}` +
+      (provenance.model ? ` (model ${provenance.model})` : '') +
+      (provenance.mutationEngine ? `, mutation engine ${provenance.mutationEngine}` : ''),
+  );
   console.log(`Results written to ${opts.out}/`);
   return { markdown, scoresByMode };
 }

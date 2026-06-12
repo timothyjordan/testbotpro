@@ -5,7 +5,8 @@ import type { GenerationRequest, GenerationResult, TestGenerator } from '../type
 import type { Completer } from './types.js';
 
 /** Default per the claude-api guidance: most capable model unless overridden. */
-const DEFAULT_MODEL = process.env.TESTBOTPRO_MODEL ?? 'claude-opus-4-8';
+export const DEFAULT_ANTHROPIC_MODEL = 'claude-opus-4-8';
+const DEFAULT_MODEL = process.env.TESTBOTPRO_MODEL ?? DEFAULT_ANTHROPIC_MODEL;
 
 export interface AnthropicGeneratorOptions {
   /** Inject a client (e.g. for a different base URL). Defaults to env credentials. */

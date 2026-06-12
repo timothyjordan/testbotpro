@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { runBenchmark } from '../src/benchmark/run.js';
 import { BuiltinMutationEngine } from '../src/mutation/builtin.js';
@@ -49,6 +50,16 @@ describe('mutation benchmark (offline, builtin engine, no key, no Stryker)', () 
     expect(adv.mutantsTotal).toBeGreaterThan(0);
     expect(adv.mutationScore).toBeGreaterThan(0); // kills behaviour-changing mutants
     expect(adv.specFidelity).toBe(1); // every test passes on the correct source
+
+    // results.json records reproducible provenance; an injected generator is labeled as such.
+    const results = JSON.parse(
+      readFileSync('.tmp-testbotpro/bench-mutation-test/ts-mini-results.json', 'utf8'),
+    ) as { provenance: unknown };
+    expect(results.provenance).toEqual({
+      provider: 'injected',
+      model: null,
+      mutationEngine: 'builtin',
+    });
 
     const weak = scoresByMode.property![0]!;
     expect(weak.mutantsTotal).toBe(adv.mutantsTotal);

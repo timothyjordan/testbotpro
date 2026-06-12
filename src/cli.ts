@@ -4,6 +4,11 @@ import { NAME, VERSION } from './version.js';
 import type { ProviderId } from './generate/providers/types.js';
 import { resolveProvider } from './generate/providers/resolve.js';
 import type { TargetInput } from './pipeline/types.js';
+import { loadDotenv } from './env.js';
+
+// Pick up a local .env / .env.local (e.g. ANTHROPIC_API_KEY) before any command
+// resolves a provider. The real environment always wins; this only fills gaps.
+loadDotenv();
 
 const DEFAULT_WORK = '.testbotpro/work';
 
@@ -241,6 +246,7 @@ program
   .description('Run the adversarial-vs-baseline benchmark on a corpus and render a leaderboard.')
   .option('-c, --corpus <name>', 'corpus to run', 'ts-mini')
   .option('--out <dir>', 'directory to write results into', 'benchmark/results')
+  .option('--only <csv>', 'restrict to these corpus item names (by directory)')
   .option('--mutation', 'mutation mode: score each suite by mutants killed (the eval spine)')
   .option('--engine <id>', 'mutation engine (stryker | builtin); default stryker')
   .option('--max-mutants <n>', 'cap mutants scored per source', (v) => Number(v))
@@ -248,6 +254,7 @@ program
     async (opts: {
       corpus: string;
       out: string;
+      only?: string;
       mutation?: boolean;
       engine?: string;
       maxMutants?: number;
@@ -256,6 +263,7 @@ program
       await runBenchmark({
         corpus: opts.corpus,
         out: opts.out,
+        only: opts.only?.split(',').map((s) => s.trim()).filter(Boolean),
         mutation: opts.mutation,
         engine: opts.engine as 'stryker' | 'builtin' | undefined,
         maxMutants: opts.maxMutants,
