@@ -56,6 +56,13 @@ implementation body to write it; derive claims from the task/plan, the PR/issue,
 docstrings, declared types, and the README. If intent is missing, ask the user;
 never reverse-engineer the oracle from the code (that defeats the tool).
 
+For a head start, run `npx testbotpro spec --impl <file> --unit <name>` to get a
+deterministic DRAFT derived from the unit's public contract (types + JSDoc, never
+the body): type postconditions, totality, immutability, and proposed algebraic
+properties, all at docs authority. Then promote the claims that match real intent
+to `## Should` / `## Acceptance criteria` and add the acceptance criteria from the
+plan. The draft is a starting point, not the finished oracle.
+
 Map intent to the spec grammar (each bullet is one claim):
 
 ```
