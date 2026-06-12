@@ -271,6 +271,24 @@ program
     },
   );
 
+program
+  .command('spec')
+  .description("Emit a DRAFT spec.md from a unit's public contract (types + JSDoc). Deterministic, no key.")
+  .requiredOption('--impl <file>', 'implementation file to derive the contract from')
+  .requiredOption('--unit <name>', 'exported function to scaffold a spec for')
+  .option('--out <file>', 'write the spec.md here (default: print to stdout)')
+  .action(async (opts: { impl: string; unit: string; out?: string }) => {
+    const { scaffoldSpec } = await import('./spec/scaffold.js');
+    const { markdown } = scaffoldSpec({ implPath: opts.impl, unit: opts.unit });
+    if (opts.out) {
+      const { writeFile } = await import('node:fs/promises');
+      await writeFile(opts.out, markdown, 'utf8');
+      console.log(`Wrote draft spec for "${opts.unit}" to ${opts.out}`);
+    } else {
+      process.stdout.write(markdown);
+    }
+  });
+
 program.parseAsync(process.argv).catch((err: unknown) => {
   console.error(err instanceof Error ? err.message : err);
   process.exit(1);
