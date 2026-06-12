@@ -99,8 +99,8 @@ agent flow and [`harness/claude/README.md`](harness/claude/README.md) for the ex
 ## Leaderboard
 
 The benchmark measures every claim on known-buggy code; generation never sees the implementation.
-`testbotpro benchmark` renders the bug-catch view below. Numbers are from a pinned run on the
-13-unit `ts-mini` corpus, provider `anthropic`, model `claude-opus-4-8`, measured 2026-06-11.
+`testbotpro benchmark` renders the two views below. Numbers are from a pinned run on the 13-unit
+`ts-mini` corpus, provider `anthropic`, model `claude-opus-4-8`, measured 2026-06-11.
 
 **Bug-catch** (`testbotpro benchmark --corpus ts-mini`):
 
@@ -116,13 +116,25 @@ baseline (the conventional "write tests against the code, keep the ones that pas
 **none** of the bugs, and its 62% spec-fidelity is that pathology made visible: more than a third of
 its tests fail on the correct code because they baked the bug into the oracle.
 
-Reproduce with `testbotpro benchmark --corpus ts-mini` and an `ANTHROPIC_API_KEY` (about $2-3 for the
-full corpus at the Opus tier). The run records the provider and model in `benchmark/results/*-results.json`.
+**Mutation score** (`testbotpro benchmark --corpus ts-mini --mutation`):
 
-> **Mutation score** (`--mutation`) is implemented but its published numbers are on hold: the default
-> Stryker engine currently miscomputes mutant offsets and undercounts kills. The zero-dependency
-> built-in engine (`--engine builtin`) produces correct mutants; the leaderboard mutation table will
-> land once that path is wired in as the benchmark default.
+| mode | items | mean mutation score | mean spec-fidelity |
+|------|-------|---------------------|--------------------|
+| adversarial | 13 | **95%** | 99% |
+| property | 13 | **88%** | 99% |
+| baseline | 13 | 96% | 100% |
+
+Each correct source is mutated into many labeled variants (Stryker by default, a zero-dependency
+built-in engine as a fallback); a mutant is "killed" when a test that passes on the correct code fails
+on it. The spec-only adversarial suite kills **95%** of mutants while staying faithful to the correct
+code. Unlike the bug-catch view, the baseline scores well here: in mutation mode it is generated from
+the *correct* source, so there is no planted bug for it to encode. That is the point of having both
+views: mutation score measures absolute thoroughness, while the bug-catch table measures the thing
+that matters in practice, catching a real bug the author already shipped.
+
+Reproduce with `testbotpro benchmark --corpus ts-mini` (add `--mutation` for the second table) and an
+`ANTHROPIC_API_KEY` (about $2-3 per view at the Opus tier). The run records the provider and model in
+`benchmark/results/*-results.json`.
 
 ## CI (the one keyed path)
 
