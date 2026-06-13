@@ -18,11 +18,19 @@ Confirmed findings are recorded here for a later disclosure decision.
 
 ## Funnel (running)
 
-| library | unit | tests gen | candidates | reproduced | confirmed novel | false positive | notes |
-|---|---|---|---|---|---|---|---|
-| compare-versions 6.1.1 | compareVersions | adversarial+property | 1 | 1 | 0 | 1 (then 0) | FP eliminated by tightening the spec's input domain |
-| radash 12.1.1 | trim | adversarial+property | 2 | 2 | **1** | 0 | + 1 spec-ambiguity (empty char set), correctly classified |
-| bytes 3.1.2 | (n/a) | - | - | - | - | - | swapped: pure JS, no types (see Friction) |
+| library | unit | candidates | confirmed novel | false positive | notes |
+|---|---|---|---|---|---|
+| compare-versions 6.1.1 | compareVersions | 1 | 0 | 1 (then 0) | FP eliminated by tightening the spec's input domain |
+| radash 12.1.1 | trim | 2 | **1** | 0 | + 1 spec-ambiguity (empty char set), correctly classified |
+| radash 12.1.1 | inRange | 0 | 0 | 0 | clean (overloaded boundary fn) |
+| radash 12.1.1 | cluster | 0 | 0 | 0 | clean |
+| remeda 2.0.0 | clamp | 0 | 0 | 0 | clean (optional min/max bounds) |
+| remeda 2.0.0 | chunk | 0 | 0 | 0 | clean |
+| bytes 3.1.2 | (n/a) | - | - | - | swapped: pure JS, no types (see Friction) |
+
+**Totals:** 3 libraries, 6 units tested, **1 confirmed novel finding**, 0 surviving false positives
+(1 false positive caught in triage and eliminated by tightening the spec). SHAs:
+remeda `53d22a60dcd1f854a6d7d7498715ba6f4f56473f`.
 
 ## Confirmed findings
 
@@ -67,7 +75,17 @@ Confirmed findings are recorded here for a later disclosure decision.
 
 ## Decision
 
-The pilot has already produced **1 confirmed novel finding** (radash `trim`) on the second library,
-plus a validated end-to-end mechanism and a concrete wild-harness requirement. This supports the thesis
-direction. Remaining: continue to ~5 libraries for a fuller funnel, then decide on Phase 2 scale
-(TJ-808) and disclosure (TJ-809). No PRs filed in the pilot.
+Across 3 TypeScript libraries and 6 units, the pilot produced **1 confirmed novel finding** (radash
+`trim`), with **0 surviving false positives** after spec tightening and clean (no-noise) runs on the
+mature, well-tested functions (remeda `clamp`/`chunk`, radash `inRange`/`cluster`). The end-to-end
+mechanism is validated in the wild and the precision holds on rigorous code. This supports the thesis
+direction: the tool finds real things in real code and stays quiet where the code is solid.
+
+Next decisions for the user:
+- **Disclosure** (TJ-809): whether to open a PR / issue for the radash `trim` doc/behavior mismatch.
+- **Phase 2 scale** (TJ-808): worth doing, but gated on building the wild harness (TJ-806) so pure-JS
+  and split `.js`+`.d.ts` libraries are reachable (most of npm's classic small libs).
+- **Spec engine layer 2:** the comparator-law gap (and richer input-domain hints to cut false
+  positives) are concrete, motivated improvements now.
+
+No PRs filed in the pilot.
