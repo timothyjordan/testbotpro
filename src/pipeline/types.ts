@@ -11,7 +11,14 @@ export type TargetKind = 'unit' | 'e2e-http';
 export interface UnitTargetInput {
   kind?: 'unit';
   unit: string;
+  /** Runtime entry that `@subject` aliases to at judge time (.ts / .js). */
   impl: string;
+  /**
+   * Optional file the FAÇADE is built from (a `.d.ts` or typed source). Defaults
+   * to `impl`. Lets a package's types (e.g. `index.d.ts`) drive generation while
+   * the runtime stays a separate `.js` entry, so split `.js`+`.d.ts` packages work.
+   */
+  types?: string;
   spec: string;
 }
 

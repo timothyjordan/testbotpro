@@ -16,6 +16,7 @@ interface TargetCliOpts {
   targets?: string;
   unit?: string;
   impl?: string;
+  types?: string;
   spec?: string;
   modes?: string;
 }
@@ -42,7 +43,7 @@ function resolveTargets(opts: TargetCliOpts): TargetInput[] {
     return parsed;
   }
   if (opts.unit && opts.impl && opts.spec) {
-    return [{ unit: opts.unit, impl: opts.impl, spec: opts.spec }];
+    return [{ unit: opts.unit, impl: opts.impl, types: opts.types, spec: opts.spec }];
   }
   throw new Error('provide --targets <file.json>, or all of --unit, --impl, and --spec');
 }
@@ -51,7 +52,8 @@ function addTargetOptions(cmd: Command): Command {
   return cmd
     .option('--targets <file>', 'JSON array of { unit, impl, spec } targets')
     .option('--unit <name>', 'single target: unit name')
-    .option('--impl <file>', 'single target: implementation file')
+    .option('--impl <file>', 'single target: implementation (runtime) file')
+    .option('--types <file>', 'single target: file the façade is built from (.d.ts); defaults to --impl')
     .option('--spec <file>', 'single target: spec markdown file')
     .option('--modes <csv>', 'generation modes (adversarial, property)', 'adversarial')
     .option('-w, --work <dir>', 'work directory', DEFAULT_WORK);

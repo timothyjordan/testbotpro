@@ -29,6 +29,9 @@ export function generateFacade(sourcePath: string): string {
     noEmitOnError: false,
     skipLibCheck: true,
     strict: false,
+    // allowJs lets a JSDoc-typed .js file emit a declaration façade, so packages
+    // shipped as .js (with or without an adjacent .d.ts) are reachable too.
+    allowJs: true,
     target: ts.ScriptTarget.ES2022,
     module: ts.ModuleKind.ESNext,
     moduleResolution: ts.ModuleResolutionKind.Bundler,
@@ -41,20 +44,38 @@ export function generateFacade(sourcePath: string): string {
   };
 
   const program = ts.createProgram([sourcePath], options, host);
-  const result = program.emit();
+
+  // A `.d.ts` entry is ALREADY a declaration; the emitter will not re-emit it. So
+  // instead of emitting, take the program's own declaration sources (the entry
+  // plus any sibling/dependency .d.ts, minus the TS default lib) as the façade
+  // set. For a `.ts`/`.js` entry we emit declarations as usual.
+  let result: ts.EmitResult | undefined;
+  if (isDeclarationEntry(sourcePath)) {
+    for (const sf of program.getSourceFiles()) {
+      if (sf.isDeclarationFile && !program.isSourceFileDefaultLibrary(sf)) {
+        emitted.set(resolve(sf.fileName), sf.text);
+      }
+    }
+  } else {
+    result = program.emit();
+  }
 
   const entryText = pickEntryDeclaration(emitted, sourcePath);
   if (entryText === undefined || entryText.trim() === '') {
-    const diagnostics = result.diagnostics
+    const diagnostics = (result?.diagnostics ?? [])
       .map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'))
       .join('\n');
     throw new Error(
-      `Could not generate a façade for ${sourcePath}. The module may have no exports.` +
+      `Could not generate a façade for ${sourcePath}. The module may have no exports or no types.` +
         (diagnostics ? `\nCompiler diagnostics:\n${diagnostics}` : ''),
     );
   }
 
   return scopeToUnit(entryText, emitted, sourcePath).trim();
+}
+
+function isDeclarationEntry(p: string): boolean {
+  return /\.d\.[cm]?ts$/.test(p);
 }
 
 /** The emitted `.d.ts` for the entry source itself (declarations sit beside the source). */

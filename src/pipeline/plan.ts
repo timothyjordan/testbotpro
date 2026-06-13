@@ -76,7 +76,9 @@ export async function runPlan(opts: PlanOptions): Promise<Manifest> {
     }
 
     const impl = resolve(t.impl);
-    const facade = generateFacade(impl); // once per target, shared across modes
+    // The façade comes from the type source (a .d.ts or typed source); the
+    // runtime under judge stays `impl`. They default to the same file.
+    const facade = generateFacade(resolve(t.types ?? t.impl)); // once per target, shared across modes
     const unitModes = requested.filter((m) => UNIT_MODES.includes(m));
     for (const mode of unitModes.length ? unitModes : ['adversarial' as GenerationMode]) {
       units.push(
