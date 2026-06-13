@@ -1,0 +1,73 @@
+# Efficacy study pilot log (TJ-807)
+
+Phase 1 of the efficacy study (parent TJ-804). Running testbotpro against real OSS libraries to test
+the thesis in the wild: does it find real bugs a maintained suite missed? **Read-only pilot: no PRs.**
+Confirmed findings are recorded here for a later disclosure decision.
+
+## Method (frozen for this pilot)
+
+- Provider/model pinned: `anthropic` / `claude-opus-4-8`. Modes: `adversarial,property`. Reproduction: 3.
+- Selection rule: small, pure, deterministic, permissively licensed libraries with a maintained test
+  suite. **TypeScript source required** (see Friction below).
+- Oracle: specs authored from intent (README, JSDoc, the relevant standard, declared types), never the
+  implementation body. The spec engine (`testbotpro spec`) scaffolds the contract; claims are augmented
+  property-first.
+- A finding counts as a **confirmed bug** only if a minimal repro shows the implementation violating a
+  documented contract or a self-evident invariant, AND the library's existing test suite does not
+  already cover it (novelty). Undocumented-but-defensible behavior is recorded as spec-ambiguity.
+
+## Funnel (running)
+
+| library | unit | tests gen | candidates | reproduced | confirmed novel | false positive | notes |
+|---|---|---|---|---|---|---|---|
+| compare-versions 6.1.1 | compareVersions | adversarial+property | 1 | 1 | 0 | 1 (then 0) | FP eliminated by tightening the spec's input domain |
+| radash 12.1.1 | trim | adversarial+property | 2 | 2 | **1** | 0 | + 1 spec-ambiguity (empty char set), correctly classified |
+| bytes 3.1.2 | (n/a) | - | - | - | - | - | swapped: pure JS, no types (see Friction) |
+
+## Confirmed findings
+
+### radash `trim` does not trim non-space whitespace, contrary to its docs
+- **Library:** radash 12.1.1 (MIT), SHA `4cab1900d08e0997abc4f17aec3cbfe18958d766`, `src/string.ts`.
+- **Documented contract (JSDoc):** "Trims all prefix and suffix characters from the given string. Like
+  the builtin trim function but accepts other characters you would like to trim."
+- **Actual behavior:** the default `charsToTrim` is a single space `' '`, so only U+0020 is trimmed.
+  Tabs, newlines, and other whitespace are left in place.
+- **Minimal repro:**
+  ```ts
+  import { trim } from 'radash'
+  trim('\thello\t')      // => '\thello\t'  (built-in: 'hello')
+  trim('\t\nhello\n\t')  // => '\t\nhello\n\t'
+  trim('  hello  ')      // => 'hello'      (spaces only)
+  ```
+- **Novelty:** radash's own `src/tests/string.test.ts` does not cover tab/newline trimming.
+- **Assessment:** a real documentation/behavior mismatch the maintained suite misses. Resolvable as
+  either a code fix (default to all whitespace, like the builtin) or a docs fix. Low severity, not
+  security. Found by an adversarial example test (claim authority 2). Read-only pilot: not yet disclosed.
+
+## Friction (informs the wild harness, TJ-806)
+
+- **Pure-JS libraries (no TS source / no shipped `.d.ts`) do not work with the current unit path.**
+  `bytes` (and the classic `ms`, `slugify`, etc.) ship `index.js` with no types. The unit path runs the
+  TS declaration emitter on the impl to build the façade, which needs TS source (or `allowJs` + a
+  `.d.ts`). It also assumes a single file is both the type source and the runtime; split `.js`+`.d.ts`
+  packages break that. TJ-806 (wild harness) must add: façade-from-`.d.ts`, `allowJs`, or a hand-injected
+  contract, decoupled from the runtime entry used at judge time.
+
+## Lessons
+
+- **Spec input-domain precision is the main false-positive lever.** compare-versions surfaced a
+  build-metadata "spec-violation" (confidence 0.70) that was a false positive: the property generalized
+  to invalid inputs like `"0+build"` that the library correctly throws on. Adding an explicit
+  input-domain constraint to the spec eliminated it (0 candidates on re-run). The 0.70 confidence kept
+  it below the 0.8 gate, so it would never have blocked CI; it only cost a human triage.
+- **The triage classifier mostly works.** It correctly demoted out-of-domain properties to
+  `test-wrong` and split a genuine ambiguity (empty char set) from the real violation.
+- **Comparator detection is a layer-2 gap.** The spec engine did not propose comparator laws for
+  `compareVersions` because it returns `-1 | 0 | 1` (not `number`) and the name is not in the catalog.
+
+## Decision
+
+The pilot has already produced **1 confirmed novel finding** (radash `trim`) on the second library,
+plus a validated end-to-end mechanism and a concrete wild-harness requirement. This supports the thesis
+direction. Remaining: continue to ~5 libraries for a fuller funnel, then decide on Phase 2 scale
+(TJ-808) and disclosure (TJ-809). No PRs filed in the pilot.
