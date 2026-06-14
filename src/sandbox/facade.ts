@@ -1,4 +1,4 @@
-import { resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import ts from 'typescript';
 
 /**
@@ -71,7 +71,14 @@ export function generateFacade(sourcePath: string): string {
     );
   }
 
-  return scopeToUnit(entryText, emitted, sourcePath).trim();
+  const scoped = scopeToUnit(entryText, emitted, sourcePath).trim();
+  if (scoped === '') {
+    throw new Error(
+      `Could not generate a façade for ${sourcePath}. The module's exports could not be resolved ` +
+        `(e.g. only \`export *\` / namespace re-exports, which are not yet followed).`,
+    );
+  }
+  return scoped;
 }
 
 function isDeclarationEntry(p: string): boolean {
@@ -115,6 +122,10 @@ function scopeToUnit(
   emitted: Map<string, string>,
   sourcePath: string,
 ): string {
+  // Expand `export { x } from './y'` barrels into the real declarations before
+  // scoping, so a barrel entry exposes its functions instead of bare re-export
+  // lines. A non-barrel entry is returned unchanged.
+  entryText = resolveReExports(entryText, sourcePath, emitted, 0);
   const entryDecls = parseDeclarations(entryText);
   const entryNames = new Set(entryDecls.map((d) => d.name));
 
@@ -233,4 +244,80 @@ function stripImports(dts: string): string {
   let out = dts;
   for (const [s, e] of cuts.sort((a, b) => b[0] - a[0])) out = out.slice(0, s) + out.slice(e);
   return out.replace(/\n{3,}/g, '\n\n').trim();
+}
+
+const RE_EXPORT_DEPTH_CAP = 5;
+
+/**
+ * Follow named re-export barrels: replace `export { a, b } from './mod'` lines
+ * with the actual declarations of a and b (JSDoc preserved) pulled from the
+ * sibling `.d.ts` the program already loaded into `emitted`. Recurses for nested
+ * barrels. `export *`, namespace-default, and renames are left unresolved (the
+ * line is dropped), recorded upstream as not-followed. A text with no
+ * re-export-from lines is returned unchanged (the common non-barrel case).
+ */
+function resolveReExports(
+  text: string,
+  entryPath: string,
+  emitted: Map<string, string>,
+  depth: number,
+): string {
+  if (depth > RE_EXPORT_DEPTH_CAP) return text;
+  const sf = ts.createSourceFile('barrel.d.ts', text, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
+  const cuts: Array<[number, number]> = [];
+  const collected: string[] = [];
+  const seen = new Set<string>();
+
+  sf.forEachChild((node) => {
+    if (!ts.isExportDeclaration(node) || !node.moduleSpecifier) return;
+    if (!ts.isStringLiteral(node.moduleSpecifier)) return;
+    cuts.push([node.getStart(sf), node.getEnd()]);
+
+    const clause = node.exportClause;
+    if (!clause || !ts.isNamedExports(clause)) return; // export * / namespace: drop, defer
+    const target = resolveDtsSpecifier(entryPath, node.moduleSpecifier.text, emitted);
+    if (!target) return;
+    const targetText = emitted.get(target);
+    if (targetText === undefined) return;
+
+    const expanded = resolveReExports(targetText, target, emitted, depth + 1);
+    const decls = parseDeclarations(expanded);
+    for (const el of clause.elements) {
+      if (el.propertyName) continue; // `a as b` rename: defer
+      const name = el.name.text;
+      if (seen.has(name)) continue;
+      const decl = decls.find((d) => d.name === name);
+      if (decl) {
+        seen.add(name);
+        collected.push(decl.text);
+      }
+    }
+  });
+
+  if (cuts.length === 0) return text; // non-barrel: unchanged
+  let out = text;
+  for (const [s, e] of cuts.sort((a, b) => b[0] - a[0])) out = out.slice(0, s) + out.slice(e);
+  out = out.replace(/\n{3,}/g, '\n\n').trim();
+  return collected.length > 0 ? `${out}\n\n${collected.join('\n\n')}`.trim() : out;
+}
+
+/** Resolve a re-export module specifier to a loaded `.d.ts` path in `emitted`. */
+function resolveDtsSpecifier(
+  entryPath: string,
+  spec: string,
+  emitted: Map<string, string>,
+): string | undefined {
+  const base = resolve(dirname(entryPath), spec);
+  const candidates = [
+    base.replace(/\.(c|m)?js$/, '.d.ts'),
+    base.replace(/\.(c|m)?ts$/, '.d.ts'),
+    `${base}.d.ts`,
+    join(base, 'index.d.ts'),
+    base,
+  ];
+  for (const c of candidates) {
+    const r = resolve(c);
+    if (emitted.has(r)) return r;
+  }
+  return undefined;
 }
