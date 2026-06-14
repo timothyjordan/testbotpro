@@ -60,6 +60,22 @@ describe('resolvePackageTarget', () => {
     const dir = pkgDir('untyped', { name: 'untyped', main: 'index.js' }, { 'index.js': 'module.exports = {}' });
     expect(resolvePackageTarget(dir)).toBeNull();
   });
+
+  it('retargets a namespace-default barrel to its sub-module (query-string style)', () => {
+    const dir = pkgDir(
+      'nsdefault',
+      { name: 'nsdefault', types: './index.d.ts', main: './index.js' },
+      {
+        'index.d.ts': "import * as q from './base.js';\nexport default q;\n",
+        'index.js': "import * as q from './base.js';\nexport default q;\n",
+        'base.d.ts': 'export declare function parse(s: string): object;\n',
+        'base.js': 'export function parse(s) { return {} }\n',
+      },
+    );
+    const r = resolvePackageTarget(dir);
+    expect(r?.types).toBe(join(dir, 'base.d.ts'));
+    expect(r?.impl).toBe(join(dir, 'base.js'));
+  });
 });
 
 function finding(over: Partial<Finding> & { unit: string; testName: string }): Finding {
