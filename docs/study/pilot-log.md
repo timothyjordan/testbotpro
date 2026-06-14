@@ -89,3 +89,35 @@ Next decisions for the user:
   positives) are concrete, motivated improvements now.
 
 No PRs filed in the pilot.
+
+## Phase 2 sweep (TJ-808)
+
+An automated sweep (`study/sweep.mts`) over a frozen list of 11 small, typed, permissive packages:
+install each in isolation, auto-discover exported functions, auto-scaffold specs (the spec engine,
+property-first, docs authority), run adversarial+property keyed, aggregate every finding into one
+triage queue. Provider `anthropic` / `claude-opus-4-8`. Read-only; no PRs.
+
+### Funnel
+- **11 packages** listed, **9 ran**, **2 skipped**: `compare-versions` and `query-string` ship a
+  *barrel* `index.d.ts` (re-exports from sibling files), which `generateFacade` does not follow, so it
+  sees no functions. Recorded; a `generateFacade` follow-up (resolve `export { x } from './y'`).
+- **24 candidate findings**: 3 spec-violation, 6 spec-ambiguity, 1 environment, 14 test-wrong.
+- **1 confirmed novel finding** (the 3 spec-violations all point to it); the 14 test-wrong are
+  auto-spec over-claims the triage correctly demoted; the 6 ambiguities are undocumented edge behavior.
+
+### Confirmed finding: `filesize` object-output `value` is typed `string` but is a `number`
+- filesize 10.1.6 (BSD-3), `types/filesize.d.ts`. `FileSizeReturnObject` declares `value: string`, but
+  `filesize(1500, { output: 'object' }).value` is `1.5` (a number) at runtime. The array return type
+  even declares `[number, string]`, so the object form is internally inconsistent. A TypeScript user
+  doing `.value.toUpperCase()` compiles but crashes. Filed for manual review.
+
+### Lessons
+- **Auto-scaffolded specs are good at type/runtime mismatches, weak at behavioral bugs.** The one
+  confirmed finding is a types-vs-runtime contradiction, exactly what a type-derived spec catches.
+  Behavioral bugs (like the pilot's radash `trim`) needed a human-authored intent spec; the
+  auto-spec produced mostly `test-wrong` noise on rigorous packages, which the triage demoted.
+- **Precision held at scale:** every spec-violation pointed at the one real bug; nothing spurious
+  survived as a bug. (The finding sits at confidence ~0.42 because the auto-spec is docs authority, so
+  it would not CI-gate, but it sorted to the top of the queue for human review.)
+- **Barrel `.d.ts` entries are common and currently skipped**, the highest-value generateFacade
+  follow-up for broader coverage.
