@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import ts from 'typescript';
 
 /** A package resolved to the two files the wild-harness unit path needs. */
 export interface ResolvedPackage {
@@ -47,7 +48,53 @@ export function resolvePackageTarget(packageDir: string): ResolvedPackage | null
   if (!impl) return null;
   const types = resolveTypes(packageDir, pkg, impl);
   if (!types) return null;
-  return { impl, types };
+  // A namespace-default entry (e.g. query-string) hides the functions behind the
+  // default export; retarget to the sub-module where they are named exports.
+  return retargetNamespaceDefault(types) ?? { impl, types };
+}
+
+/**
+ * If `typesPath` is a pure namespace-default barrel (`import * as X from './sub';
+ * export default X;`), resolve `./sub` to its `.d.ts` + runtime `.js` so the
+ * functions are reachable as named exports. Returns null otherwise.
+ */
+function retargetNamespaceDefault(typesPath: string): ResolvedPackage | null {
+  let text: string;
+  try {
+    text = readFileSync(typesPath, 'utf8');
+  } catch {
+    return null;
+  }
+  const sf = ts.createSourceFile('entry.d.ts', text, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
+  const namespaceImports = new Map<string, string>(); // local name -> module specifier
+  let defaultName: string | undefined;
+  sf.forEachChild((node) => {
+    if (
+      ts.isImportDeclaration(node) &&
+      node.importClause?.namedBindings &&
+      ts.isNamespaceImport(node.importClause.namedBindings) &&
+      ts.isStringLiteral(node.moduleSpecifier)
+    ) {
+      namespaceImports.set(node.importClause.namedBindings.name.text, node.moduleSpecifier.text);
+    } else if (ts.isExportAssignment(node) && !node.isExportEquals && ts.isIdentifier(node.expression)) {
+      defaultName = node.expression.text;
+    }
+  });
+
+  const spec = defaultName ? namespaceImports.get(defaultName) : undefined;
+  if (!spec) return null;
+  const subTypes = resolveSiblingDts(typesPath, spec);
+  if (!subTypes) return null;
+  const subImpl = subTypes.replace(/\.d\.ts$/, '.js');
+  if (!existsSync(subImpl)) return null;
+  return { impl: subImpl, types: subTypes };
+}
+
+/** Resolve a relative module specifier (from `entryPath`) to an existing `.d.ts`. */
+function resolveSiblingDts(entryPath: string, spec: string): string | undefined {
+  const base = resolve(dirname(entryPath), spec);
+  const candidates = [base.replace(/\.(c|m)?js$/, '.d.ts'), `${base}.d.ts`, join(base, 'index.d.ts')];
+  return candidates.find((c) => c.endsWith('.d.ts') && existsSync(c));
 }
 
 /** The `.` export's condition object (or string), or undefined. */

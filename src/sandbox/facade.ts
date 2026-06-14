@@ -274,23 +274,32 @@ function resolveReExports(
     cuts.push([node.getStart(sf), node.getEnd()]);
 
     const clause = node.exportClause;
-    if (!clause || !ts.isNamedExports(clause)) return; // export * / namespace: drop, defer
+    // `export * as ns from ...` (a NamespaceExport clause): defer, just drop.
+    if (clause && !ts.isNamedExports(clause)) return;
+
     const target = resolveDtsSpecifier(entryPath, node.moduleSpecifier.text, emitted);
     if (!target) return;
     const targetText = emitted.get(target);
     if (targetText === undefined) return;
+    const decls = parseDeclarations(resolveReExports(targetText, target, emitted, depth + 1));
 
-    const expanded = resolveReExports(targetText, target, emitted, depth + 1);
-    const decls = parseDeclarations(expanded);
-    for (const el of clause.elements) {
-      if (el.propertyName) continue; // `a as b` rename: defer
-      const name = el.name.text;
-      if (seen.has(name)) continue;
+    const inline = (name: string): void => {
+      if (seen.has(name)) return;
       const decl = decls.find((d) => d.name === name);
       if (decl) {
         seen.add(name);
         collected.push(decl.text);
       }
+    };
+
+    if (!clause) {
+      // `export * from './mod'`: re-export everything the target declares.
+      for (const d of decls) inline(d.name);
+      return;
+    }
+    for (const el of clause.elements) {
+      if (el.propertyName) continue; // `a as b` rename: defer
+      inline(el.name.text);
     }
   });
 

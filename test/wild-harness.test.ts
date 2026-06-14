@@ -99,13 +99,17 @@ describe('generateFacade follows named re-export barrels', () => {
     rmSync(d, { recursive: true, force: true });
   });
 
-  it('leaves export * unresolved (deferred), without crashing', () => {
+  it('follows `export *` by inlining all of the target declarations', () => {
     const d = barrelDir({
-      'src.d.ts': 'export declare function s(): void;\n',
-      'star.d.ts': "export * from './src.js';\n",
+      'm.d.ts':
+        '/** Add. */\nexport declare function add(a: number, b: number): number;\n' +
+        'export declare function sub(a: number, b: number): number;\n',
+      'star.d.ts': "export * from './m.js';\n",
     });
-    // export * is dropped; no declarations remain -> graceful "no façade" error.
-    expect(() => generateFacade(join(d, 'star.d.ts'))).toThrow(/Could not generate/);
+    const facade = generateFacade(join(d, 'star.d.ts'));
+    expect(facade).toMatch(/function add\(a: number, b: number\): number/);
+    expect(facade).toMatch(/function sub\(a: number, b: number\): number/);
+    expect(facade).not.toMatch(/export \* from/);
     rmSync(d, { recursive: true, force: true });
   });
 });
