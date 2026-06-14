@@ -4,7 +4,17 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['dist', 'node_modules', 'benchmark/corpus/**', 'coverage'],
+    ignores: [
+      'dist',
+      'node_modules',
+      'benchmark/corpus/**',
+      'coverage',
+      // Gitignored run artifacts (generated tests, installed packages, work dirs).
+      '.testbotpro/**',
+      '.tmp-testbotpro/**',
+      'benchmark/results/**',
+      'study/.sweep/**',
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

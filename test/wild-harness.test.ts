@@ -69,3 +69,43 @@ describe('plan decouples the façade type-source from the runtime', () => {
     expect(manifest.units[0]!.impl).toBe(impl); // judge still runs the .js runtime
   });
 });
+
+describe('generateFacade follows named re-export barrels', () => {
+  function barrelDir(files: Record<string, string>): string {
+    const d = mkdtempSync(join(tmpdir(), 'tbp-barrel-'));
+    for (const [rel, content] of Object.entries(files)) writeFileSync(join(d, rel), content);
+    return d;
+  }
+
+  it('inlines a re-exported declaration with its JSDoc, dropping the re-export line', () => {
+    const d = barrelDir({
+      'm.d.ts': '/** Add two numbers. */\nexport declare function add(a: number, b: number): number;\n',
+      'index.d.ts': "export { add } from './m.js';\n",
+    });
+    const facade = generateFacade(join(d, 'index.d.ts'));
+    expect(facade).toMatch(/function add\(a: number, b: number\): number/);
+    expect(facade).toMatch(/Add two numbers/);
+    expect(facade).not.toMatch(/export \{ add \} from/);
+    rmSync(d, { recursive: true, force: true });
+  });
+
+  it('follows nested barrels', () => {
+    const d = barrelDir({
+      'leaf.d.ts': 'export declare function deep(x: string): string;\n',
+      'mid.d.ts': "export { deep } from './leaf.js';\n",
+      'top.d.ts': "export { deep } from './mid.js';\n",
+    });
+    expect(generateFacade(join(d, 'top.d.ts'))).toMatch(/function deep\(x: string\): string/);
+    rmSync(d, { recursive: true, force: true });
+  });
+
+  it('leaves export * unresolved (deferred), without crashing', () => {
+    const d = barrelDir({
+      'src.d.ts': 'export declare function s(): void;\n',
+      'star.d.ts': "export * from './src.js';\n",
+    });
+    // export * is dropped; no declarations remain -> graceful "no façade" error.
+    expect(() => generateFacade(join(d, 'star.d.ts'))).toThrow(/Could not generate/);
+    rmSync(d, { recursive: true, force: true });
+  });
+});
