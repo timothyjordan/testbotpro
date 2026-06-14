@@ -40,7 +40,24 @@ const IDEMPOTENT_NAMES = new Set([
 ]);
 const SHRINK_NAMES = new Set(['filter', 'uniq', 'unique', 'compact', 'take', 'drop', 'reject', 'dedupe', 'dedup']);
 const PERMUTATION_NAMES = new Set(['sort', 'tosorted', 'reverse', 'toreversed']);
-const COMPARATOR_NAMES = new Set(['compare', 'cmp', 'comparator', 'compareto']);
+const SORT_NAMES = new Set(['sort', 'tosorted']);
+const INVOLUTION_NAMES = new Set(['reverse', 'negate', 'invert', 'flip', 'not', 'reflect']);
+const MAX_NAMES = new Set(['max', 'maximum']);
+const MIN_NAMES = new Set(['min', 'minimum']);
+
+/** A name that denotes a comparator (compare / cmp / compareVersions / versionCompare ...). */
+function isComparatorName(name: string): boolean {
+  return /compare|cmp/.test(name);
+}
+
+/** A comparator return type: `number` or a sign-union literal like `-1 | 0 | 1`. */
+function isComparatorReturn(type: string | undefined): boolean {
+  if (!type) return false;
+  const s = type.replace(/\s+/g, '');
+  if (s === 'number') return true;
+  const members = s.split('|');
+  return members.length >= 2 && members.every((m) => m === '-1' || m === '0' || m === '1');
+}
 
 /** Inverse pairs for round-trip detection: forward -> inverse. */
 const ROUND_TRIP_PAIRS: Array<[string, string]> = [
@@ -105,7 +122,7 @@ export const INVARIANT_TEMPLATES: InvariantTemplate[] = [
       sig.jsdoc.throws.length === 0 && !sig.hasOverloads
         ? [
             {
-              text: 'must not throw for inputs matching the declared parameter types',
+              text: 'must not throw for ordinary, valid inputs of the declared types',
               kind: 'negative',
               section: 'notes',
               template: 'totality',
@@ -225,8 +242,8 @@ export const INVARIANT_TEMPLATES: InvariantTemplate[] = [
         a &&
         b &&
         a.type === b.type &&
-        sig.returnType === 'number' &&
-        COMPARATOR_NAMES.has(lower(sig.name))
+        isComparatorReturn(sig.returnType) &&
+        isComparatorName(lower(sig.name))
       ) {
         return [
           {
@@ -242,6 +259,76 @@ export const INVARIANT_TEMPLATES: InvariantTemplate[] = [
             template: 'comparator-laws',
           },
         ];
+      }
+      return [];
+    },
+  },
+  {
+    name: 'involution',
+    match: (sig) => {
+      const single = sig.params.length === 1 ? sig.params[0]! : undefined;
+      if (single && single.type === sig.returnType && INVOLUTION_NAMES.has(lower(sig.name))) {
+        return [
+          {
+            text: 'applying it twice returns the original (f(f(x)) equals x)',
+            kind: 'positive',
+            section: 'properties',
+            template: 'involution',
+          },
+        ];
+      }
+      return [];
+    },
+  },
+  {
+    name: 'sort-orderedness',
+    match: (sig) => {
+      const single = sig.params.length === 1 ? sig.params[0]! : undefined;
+      if (
+        single &&
+        arrayElement(single.type) !== undefined &&
+        arrayElement(sig.returnType ?? '') !== undefined &&
+        SORT_NAMES.has(lower(sig.name))
+      ) {
+        return [
+          {
+            text: 'the result is in non-decreasing order (each element is <= the next)',
+            kind: 'positive',
+            section: 'properties',
+            template: 'sort-orderedness',
+          },
+        ];
+      }
+      return [];
+    },
+  },
+  {
+    name: 'reducer-extremum',
+    match: (sig) => {
+      const single = sig.params.length === 1 ? sig.params[0]! : undefined;
+      const el = single ? arrayElement(single.type) : undefined;
+      if (single && el === 'number' && sig.returnType === 'number') {
+        const n = lower(sig.name);
+        if (MAX_NAMES.has(n)) {
+          return [
+            {
+              text: 'for a non-empty input, the result equals one of its elements and is >= all of them',
+              kind: 'positive',
+              section: 'properties',
+              template: 'reducer-extremum',
+            },
+          ];
+        }
+        if (MIN_NAMES.has(n)) {
+          return [
+            {
+              text: 'for a non-empty input, the result equals one of its elements and is <= all of them',
+              kind: 'positive',
+              section: 'properties',
+              template: 'reducer-extremum',
+            },
+          ];
+        }
       }
       return [];
     },
