@@ -81,9 +81,9 @@ const texts = (s: ExtractedSignature, siblings: ExtractedSignature[] = [s]) =>
 describe('invariant templates', () => {
   it('totality fires without @throws and is suppressed with @throws', () => {
     const pure = sig({ name: 'f', params: [{ name: 'x', type: 'number', optional: false }], returnType: 'number' });
-    expect(texts(pure)).toContain('must not throw for inputs matching the declared parameter types');
+    expect(texts(pure)).toContain('must not throw for ordinary, valid inputs of the declared types');
     const partial = sig({ ...pure, jsdoc: { throws: ['if bad'], params: {} } });
-    expect(texts(partial)).not.toContain('must not throw for inputs matching the declared parameter types');
+    expect(texts(partial)).not.toContain('must not throw for ordinary, valid inputs of the declared types');
   });
 
   it('return-postcondition states the result type, and skips void', () => {
@@ -149,6 +149,42 @@ describe('invariant templates', () => {
     });
     expect(texts(valueParams)).not.toContain('must not mutate its arguments');
   });
+
+  it('comparator-laws fire for a sign-union return and a compare-ish name (compareVersions)', () => {
+    const cv = sig({
+      name: 'compareVersions',
+      params: [
+        { name: 'a', type: 'string', optional: false },
+        { name: 'b', type: 'string', optional: false },
+      ],
+      returnType: '0 | 1 | -1',
+    });
+    expect(texts(cv)).toContain('compareVersions(a, b) and compareVersions(b, a) have opposite signs (antisymmetry)');
+    expect(texts(cv)).toContain('compareVersions(a, a) is 0');
+    // a non-comparator name with a number return does not fire
+    const add = sig({
+      name: 'add',
+      params: [{ name: 'a', type: 'number', optional: false }, { name: 'b', type: 'number', optional: false }],
+      returnType: 'number',
+    });
+    expect(texts(add).some((t) => /antisymmetry/.test(t))).toBe(false);
+  });
+
+  it('involution fires for reverse, sort-orderedness for sort, extremum for max', () => {
+    const rev = sig({ name: 'reverse', params: [{ name: 'xs', type: 'number[]', optional: false }], returnType: 'number[]' });
+    expect(texts(rev)).toContain('applying it twice returns the original (f(f(x)) equals x)');
+    const sort = sig({ name: 'sort', params: [{ name: 'xs', type: 'number[]', optional: false }], returnType: 'number[]' });
+    expect(texts(sort)).toContain('the result is in non-decreasing order (each element is <= the next)');
+    const max = sig({ name: 'max', params: [{ name: 'xs', type: 'number[]', optional: false }], returnType: 'number' });
+    expect(texts(max)).toContain('for a non-empty input, the result equals one of its elements and is >= all of them');
+  });
+});
+
+describe('scaffold input-domain guidance', () => {
+  it('the rendered draft tells the generator not to assume behavior on special values', () => {
+    const { markdown } = scaffoldSpec({ implPath: corpus('clamp/correct.ts'), unit: 'clamp' });
+    expect(markdown).toMatch(/do not assume behavior on special values \(NaN, Infinity/);
+  });
 });
 
 describe('scaffoldSpec round-trips through parseSpecMarkdown', () => {
@@ -169,7 +205,7 @@ describe('scaffoldSpec round-trips through parseSpecMarkdown', () => {
     const { bundle } = scaffoldSpec({ implPath: corpus('uniq/correct.ts'), unit: 'uniq' });
     const all = bundle.claims.map((c) => c.text);
     expect(all).toContain('the result is a `number[]`');
-    expect(all).toContain('must not throw for inputs matching the declared parameter types');
+    expect(all).toContain('must not throw for ordinary, valid inputs of the declared types');
     expect(all).toContain('must not mutate its arguments');
     expect(all).toContain('the result is no longer than the input (length <= input length)');
     expect(bundle.claims.every((c) => c.authority === 3)).toBe(true);

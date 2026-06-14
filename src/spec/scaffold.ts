@@ -22,7 +22,10 @@ export interface ScaffoldResult {
 const DRAFT_NOTE =
   '<!-- DRAFT: claims proposed deterministically from the public contract (types + JSDoc), ' +
   'never the implementation. Review and promote claims to "## Should" / "## Acceptance criteria" ' +
-  'to raise their authority before relying on them to gate. -->';
+  'to raise their authority before relying on them to gate. ' +
+  'Input domain: generate ordinary, valid inputs of the declared types; do not assume behavior on ' +
+  'special values (NaN, Infinity, -0) or malformed inputs unless a claim states it, since a function ' +
+  'may legitimately throw on those. -->';
 
 /**
  * Derive a DRAFT spec.md from a unit's public contract. Deterministic and
