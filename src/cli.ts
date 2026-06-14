@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
+import { resolve as resolvePath } from 'node:path';
 import { Command } from 'commander';
 import { NAME, VERSION } from './version.js';
 import type { ProviderId } from './generate/providers/types.js';
 import { resolveProvider } from './generate/providers/resolve.js';
+import { resolvePackageTarget } from './pipeline/resolvePackage.js';
 import type { TargetInput } from './pipeline/types.js';
 import { loadDotenv } from './env.js';
 
@@ -17,6 +19,7 @@ interface TargetCliOpts {
   unit?: string;
   impl?: string;
   types?: string;
+  package?: string;
   spec?: string;
   modes?: string;
 }
@@ -42,10 +45,21 @@ function resolveTargets(opts: TargetCliOpts): TargetInput[] {
     if (!Array.isArray(parsed)) throw new Error('--targets file must be a JSON array');
     return parsed;
   }
+  if (opts.package && opts.unit && opts.spec) {
+    const dir = resolvePath(process.cwd(), 'node_modules', opts.package);
+    const resolved = resolvePackageTarget(dir);
+    if (!resolved) {
+      throw new Error(
+        `could not resolve types + runtime for package "${opts.package}" under node_modules ` +
+          `(is it installed, and does it ship a .d.ts?)`,
+      );
+    }
+    return [{ unit: opts.unit, impl: resolved.impl, types: resolved.types, spec: opts.spec }];
+  }
   if (opts.unit && opts.impl && opts.spec) {
     return [{ unit: opts.unit, impl: opts.impl, types: opts.types, spec: opts.spec }];
   }
-  throw new Error('provide --targets <file.json>, or all of --unit, --impl, and --spec');
+  throw new Error('provide --targets <file.json>, --package + --unit + --spec, or --unit + --impl + --spec');
 }
 
 function addTargetOptions(cmd: Command): Command {
@@ -54,6 +68,7 @@ function addTargetOptions(cmd: Command): Command {
     .option('--unit <name>', 'single target: unit name')
     .option('--impl <file>', 'single target: implementation (runtime) file')
     .option('--types <file>', 'single target: file the façade is built from (.d.ts); defaults to --impl')
+    .option('--package <name>', 'single target: resolve impl+types from an installed package in node_modules')
     .option('--spec <file>', 'single target: spec markdown file')
     .option('--modes <csv>', 'generation modes (adversarial, property)', 'adversarial')
     .option('-w, --work <dir>', 'work directory', DEFAULT_WORK);
