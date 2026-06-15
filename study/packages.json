@@ -9,5 +9,17 @@
   { "name": "pretty-bytes", "version": "6.1.1" },
   { "name": "pretty-ms", "version": "9.1.0" },
   { "name": "filesize", "version": "10.1.6" },
-  { "name": "query-string", "version": "9.1.1" }
+  { "name": "query-string", "version": "9.1.1" },
+  { "name": "parse-ms", "version": "4.0.0" },
+  { "name": "strip-json-comments", "version": "5.0.1" },
+  { "name": "normalize-url", "version": "8.0.1" },
+  { "name": "leven", "version": "4.0.0" },
+  { "name": "string-width", "version": "7.2.0" },
+  { "name": "js-base64", "version": "3.7.7" },
+  { "name": "escape-goat", "version": "4.0.0" },
+  { "name": "filenamify", "version": "6.0.0" },
+  { "name": "is-plain-obj", "version": "4.1.0" },
+  { "name": "dot-prop", "version": "9.0.0" },
+  { "name": "title-case", "version": "4.3.1" },
+  { "name": "klona", "version": "2.0.6" }
 ]
