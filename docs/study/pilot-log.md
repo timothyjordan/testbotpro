@@ -121,3 +121,30 @@ triage queue. Provider `anthropic` / `claude-opus-4-8`. Read-only; no PRs.
   it would not CI-gate, but it sorted to the top of the queue for human review.)
 - **Barrel `.d.ts` entries are common and currently skipped**, the highest-value generateFacade
   follow-up for broader coverage.
+
+### Run 2 (wider list, after barrel-following + spec-engine improvements)
+
+After TJ-821 (named barrels), TJ-828 (comparator + softened totality + input-domain hint), and TJ-829
+(`export *` + namespace-default retargeting), a sweep over a frozen list of **23** packages.
+
+- **Coverage: 23 / 23 reachable, 0 skipped** (compare-versions and query-string, previously skipped as
+  barrels, now run). The barrel work paid off directly.
+- **91 findings**: 3 spec-violation, 28 spec-ambiguity, 6 environment, 54 test-wrong.
+- **0 new confirmed bugs.** Triage of the gated-priority spec-violations:
+  - `filesize` / `partial`: the same object-`value` type bug as run 1 (TJ-819), now surfaced through
+    the curried `partial` too. Reaffirmed, not new.
+  - `compare-versions` / `satisfies` "`*` matches everything" (0.53, classifier flagged "mildly
+    debatable"): **not a bug.** compare-versions documents wildcards only in positions (`1.0.*`), not a
+    bare `*`; throwing on `*` is correct, the auto-spec over-claimed npm-semver `*` support.
+
+### Lessons (run 2)
+- **The comparator additions fire** (compare-versions now proposes antisymmetry/reflexivity/transitivity)
+  but produce input-domain **ambiguity** noise, because the parameter type is `string` and the auto-spec
+  cannot know the real domain is "valid semver". The hand-authored pilot spec constrained this; an
+  auto-spec from types cannot. This is the standing limit of fully-automated specs on domain-specific
+  string types.
+- **Precision held at scale again:** the one borderline spec-violation was correctly tempered (0.53) and
+  triaged to a non-bug; nothing spurious survived. On a rigorous, well-tested package set the auto-spec
+  yields type/runtime findings (filesize) and otherwise stays quiet.
+- **Net:** broader coverage, reproducible funnel, and the same headline confirmed finding. New
+  behavioral yield needs either richer (human/standard) specs or standards modules, not more breadth.
