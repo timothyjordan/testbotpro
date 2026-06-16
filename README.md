@@ -60,10 +60,20 @@ CI path (one provider call per test), never for the in-agent flow below.
 
 ## Install the skill
 
-testbotpro ships an [agent skill](SKILL.md) that drives the no-key flow for you. The CLI installs it
-into your coding agents directly, no network needed: it copies the `SKILL.md` bundled with the CLI, so
-the installed skill always matches the version you ran. It is idempotent (installs if missing, updates
-if present), auto-detects which agents you have configured, and shows a checklist before writing.
+The fastest way to set up testbotpro is one command. It installs the CLI globally, then installs the
+[agent skill](SKILL.md) into your coding agents:
+
+```bash
+npx testbotpro install
+```
+
+That runs `npm install -g testbotpro` and then the skill installer (the interactive picker below). Pass
+`-y` for a non-interactive run, or any of the skill flags (`--link`, `--project`, `--agent <name>`).
+
+If the CLI is already on your `PATH`, install or manage just the skill directly. It needs no network: it
+copies the `SKILL.md` bundled with the CLI, so the installed skill always matches the version you ran.
+It is idempotent (installs if missing, updates if present), auto-detects which agents you have
+configured, and shows a checklist before writing.
 
 ```bash
 npx -y testbotpro skill              # interactive picker, then install for the agents you choose
@@ -115,6 +125,7 @@ agent flow and [`harness/claude/README.md`](harness/claude/README.md) for the ex
 | `run` | yes | `plan -> generate(provider) -> judge` in one shot, for CI/headless. |
 | `capabilities` | no | Print harness capabilities used to choose the generation path. |
 | `benchmark` | yes | Run the adversarial-vs-baseline benchmark and render a leaderboard. `--mutation`, `--engine`, `--max-mutants`. |
+| `install` | no | Install testbotpro globally (`npm install -g`) and then install the agent skill, in one step. Accepts the `skill` flags. |
 | `skill` | no | Install, update, or uninstall the agent skill for your coding agents (idempotent). `--link`, `--project`, `--check`, `--agent`, `uninstall`. |
 
 ## Leaderboard
