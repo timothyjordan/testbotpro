@@ -306,6 +306,63 @@ program
     }
   });
 
+program
+  .command('skill [action]')
+  .description('Install, update, or uninstall the testbotpro agent skill for your coding agents (idempotent).')
+  .option('--global', 'act on the home dir (default)')
+  .option('--local', 'act on the current project instead of the home dir')
+  .option('--project', 'guided project install (commit the skill for collaborators)')
+  .option('--link', 'symlink mode: one shared copy in .agents/skills, linked from each agent')
+  .option('--copy', 'copy mode: a SKILL.md per agent (default)')
+  .option('--agent <name>', 'restrict to one agent (repeatable)', (v: string, acc: string[]) => [...acc, v], [])
+  .option('--target <dir>', 'write to <dir>/testbotpro/SKILL.md, skipping auto-detect')
+  .option('--check', 'report drift without writing (exit 1 on drift)')
+  .option('--dry-run', 'alias for --check')
+  .option('--force', 'overwrite a user-modified target or foreign file')
+  .option('-y, --yes', 'apply to all detected agents without prompting')
+  .option('-o, --output <format>', 'text | json', 'text')
+  .action(
+    async (
+      action: string | undefined,
+      opts: {
+        global?: boolean;
+        local?: boolean;
+        project?: boolean;
+        link?: boolean;
+        copy?: boolean;
+        agent: string[];
+        target?: string;
+        check?: boolean;
+        dryRun?: boolean;
+        force?: boolean;
+        yes?: boolean;
+        output?: string;
+      },
+    ) => {
+      const act = (action ?? 'install') as 'install' | 'update' | 'uninstall';
+      if (!['install', 'update', 'uninstall'].includes(act)) {
+        throw new Error(`unknown action "${action}" (use install, update, or uninstall)`);
+      }
+      const { runSkill, defaultDeps } = await import('./skill/run.js');
+      const runOpts = {
+        action: act,
+        global: opts.global,
+        local: opts.local,
+        project: opts.project,
+        link: opts.link,
+        copy: opts.copy,
+        agent: opts.agent,
+        target: opts.target,
+        check: opts.check || opts.dryRun,
+        force: opts.force,
+        yes: opts.yes,
+        output: opts.output === 'json' ? ('json' as const) : ('text' as const),
+      };
+      const result = await runSkill(runOpts, defaultDeps(runOpts));
+      if (result.exitCode !== 0) process.exitCode = result.exitCode;
+    },
+  );
+
 program.parseAsync(process.argv).catch((err: unknown) => {
   console.error(err instanceof Error ? err.message : err);
   process.exit(1);

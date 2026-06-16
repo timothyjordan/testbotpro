@@ -58,6 +58,26 @@ pnpm add -D testbotpro
 The local tool is **free and needs no API key or account.** A key is required only for the headless
 CI path (one provider call per test), never for the in-agent flow below.
 
+## Install the skill
+
+testbotpro ships an [agent skill](SKILL.md) that drives the no-key flow for you. The CLI installs it
+into your coding agents directly, no network needed: it copies the `SKILL.md` bundled with the CLI, so
+the installed skill always matches the version you ran. It is idempotent (installs if missing, updates
+if present), auto-detects which agents you have configured, and shows a checklist before writing.
+
+```bash
+npx -y testbotpro skill              # interactive picker, then install for the agents you choose
+npx -y testbotpro skill --link       # one shared copy in .agents/skills, symlinked from each agent
+npx -y testbotpro skill --project    # guided install into the current repo, so collaborators share it
+npx -y testbotpro skill --check      # report whether your copy is out of date (exit 1 on drift)
+npx -y testbotpro skill uninstall    # remove it from every agent and the shared dir
+```
+
+Supported agents: Claude Code, Cursor, GitHub Copilot, Gemini CLI, Codex, Windsurf, Antigravity, Cline,
+OpenCode, Roo Code, and Zed. Use `--agent <name>` to target one, `-y` to skip the picker, or
+`--target <dir>` to write to an explicit directory. Run `testbotpro skill --help` for the full flag
+list.
+
 ## Quickstart (no key, in-agent)
 
 Inside a coding agent (Claude Code and similar), the model that writes the tests is the agent you
@@ -95,6 +115,7 @@ agent flow and [`harness/claude/README.md`](harness/claude/README.md) for the ex
 | `run` | yes | `plan -> generate(provider) -> judge` in one shot, for CI/headless. |
 | `capabilities` | no | Print harness capabilities used to choose the generation path. |
 | `benchmark` | yes | Run the adversarial-vs-baseline benchmark and render a leaderboard. `--mutation`, `--engine`, `--max-mutants`. |
+| `skill` | no | Install, update, or uninstall the agent skill for your coding agents (idempotent). `--link`, `--project`, `--check`, `--agent`, `uninstall`. |
 
 ## Leaderboard
 

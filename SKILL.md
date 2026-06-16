@@ -4,7 +4,7 @@ description: Use when you want a separate, independent pass to write unit tests 
 license: Apache-2.0
 compatibility: Requires Node.js 22+ and npx. The CLI runs as `npx testbotpro`; it bundles its own vitest and fast-check, so the target project does not need them installed. Needs a host agent that can spawn a clean subagent with isolated context (Claude Code reports cleanSubagent:true); other harnesses fall back to advisory mode.
 metadata:
-  version: "0.1.2"
+  version: "0.2.0"
   homepage: https://github.com/timothyjordan/testbotpro
   source: https://github.com/timothyjordan/testbotpro
   package: https://www.npmjs.com/package/testbotpro
