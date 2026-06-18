@@ -154,3 +154,13 @@ real anti-cherry-picking guarantee here, since the formal freeze stamp was missi
 10 is filled with the values actually used. The H2 precision-at-gate threshold was never committed in
 advance, so H2 is reported descriptively, not as a pass/fail test. No methodology section was changed
 by this freeze; only the status header and section 10 were completed.
+
+### 2026-06-18: New study track, AI-authored codebases (TJ-874)
+
+Registered *before* any AI-authored project is scanned (a genuine pre-scan amendment, in contrast to
+the freeze above). Adds a new selection rule that runs alongside, and does not replace, the frozen
+human-authored selection rule in section 3. The new rule targets primarily-AI-authored npm libraries,
+qualified by Tier A/B authorship signals (AI commit trailers, app-builder provenance, or explicit
+disclosure) plus manual confirmation, split into a has-suite arm (comparable to the existing baseline)
+and a no-suite arm (raw yield). The oracle rule, gate (0.8), reproduction count (3), triage, and ethics
+are all inherited unchanged so the tracks stay comparable. Full methodology: `ai-authored-track.md`.
