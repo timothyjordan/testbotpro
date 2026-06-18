@@ -1,14 +1,20 @@
 # Pre-registration: testbotpro in-the-wild efficacy study
 
-**Status: DRAFT.** This document is finalized and frozen under TJ-805 before any project is scanned.
-Once frozen, it is not edited; changes are recorded as dated amendments in the Amendments section. The
-point of pre-registration is to fix the methodology in advance so results cannot be cherry-picked
-after the fact.
+**Status: FROZEN (2026-06-18, TJ-805).** The methodology in sections 1 to 9 was authored on
+2026-06-11 (commit `e39c314`) and was not modified before or during the Phase 1 to 3 runs. It is
+formally frozen here under TJ-805. From this point it is not edited; changes are recorded as dated
+amendments in section 11.
 
-- Draft authored: 2026-06-11
-- Frozen on: TBD (TJ-805)
-- Tooling version under test: TBD (record the testbotpro git SHA at freeze time)
-- Generation provider/model: pinned and recorded (default `anthropic` / `claude-opus-4-8`)
+Honest limitation: this freeze is recorded *after* the Phase 1 to 3 runs (2026-06-12 to 2026-06-15),
+not before. What guards against cherry-picking here is that the methodology document predates the runs
+and was committed unchanged (verifiable in git history), not the freeze stamp itself. See the
+2026-06-18 amendment for the full disclosure and the values actually used.
+
+- Draft authored: 2026-06-11 (commit `e39c314`)
+- Frozen on: 2026-06-18 (TJ-805)
+- Tooling version under test: runs span `3e511fb` (Phase 1 pilot, TJ-807), `0b22031` (Phase 2 run 1,
+  TJ-808), and `f45062f` (Phase 2 run 2, TJ-808); recorded per run rather than as a single freeze SHA.
+- Generation provider/model: `anthropic` / `claude-opus-4-8`, pinned across all runs.
 
 ## 1. Hypotheses
 
@@ -118,15 +124,33 @@ Secondary metrics:
   (H2 fails).
 - No difference in confirmed-bug rate between property/standard and docstring oracles (H3 fails).
 
-## 10. Pre-committed targets (fill at freeze)
+## 10. Pre-committed targets (recorded at freeze)
 
-- Number of projects in the pilot: TBD (about 5).
+Filled with the values actually used in the Phase 1 to 3 runs. Where a value was not committed in
+advance, that is stated plainly rather than backfilled.
+
+- Number of projects: Phase 1 pilot planned ~5, ran 3 typed libraries (radash, remeda,
+  compare-versions); Phase 2 swept 11 then 23 packages. The exact list and pinned versions are
+  committed in `study/packages.json`.
 - Gate threshold: 0.8 (the shipped default).
 - Reproduction runs: 3.
-- Minimum precision-at-gate to call H2 supported: TBD (state a number before scanning).
-- Provider/model and testbotpro SHA: TBD.
+- Minimum precision-at-gate to call H2 supported: **not pre-committed.** No threshold was stated
+  before scanning, so H2 is reported descriptively in `phase3-report.md` (precision observed, with the
+  caveat that auto-scaffolded specs never reached the 0.8 gate), not as a pass/fail test. This is the
+  one genuine pre-registration gap and is called out as such.
+- Provider/model: `anthropic` / `claude-opus-4-8`.
+- testbotpro SHA: per run, `3e511fb` / `0b22031` / `f45062f` (see header).
 
 ## 11. Amendments
 
 Dated, append-only. Any change to selection, oracle, gate, or analysis after freezing is logged here
 with the date and reason. Amendments made after results are seen are flagged as such.
+
+### 2026-06-18: Formalize the freeze (TJ-805)
+
+Recorded after Phases 1 to 3 ran (flagged: post-results). The methodology (sections 1 to 9) was
+authored 2026-06-11 (commit `e39c314`) and committed unchanged before the runs; git history is the
+real anti-cherry-picking guarantee here, since the formal freeze stamp was missing until now. Section
+10 is filled with the values actually used. The H2 precision-at-gate threshold was never committed in
+advance, so H2 is reported descriptively, not as a pass/fail test. No methodology section was changed
+by this freeze; only the status header and section 10 were completed.
