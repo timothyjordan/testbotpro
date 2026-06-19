@@ -1,8 +1,12 @@
 /*
  * Efficacy-study sweep (TJ-808). Study tooling, NOT part of the published CLI.
- * Run: `pnpm exec tsx study/sweep.mts [--limit N] [--exports N]`
+ * Run: `pnpm exec tsx study/sweep.mts [--packages FILE] [--out DIR] [--limit N] [--exports N]`
  *
- * For each package in study/packages.json: install it in isolation, resolve its
+ * `--packages` selects the frozen list (default packages.json; the AI-authored
+ * track uses ai-packages.json), and `--out` selects the results subdir so runs
+ * do not clobber each other.
+ *
+ * For each package in the selected list: install it in isolation, resolve its
  * runtime + types, auto-discover exported functions, scaffold a draft spec per
  * function (property-first, docs authority), run the pipeline keyed, and
  * aggregate every finding into a single triage queue under study/.sweep/results/.
@@ -20,18 +24,16 @@ import { generateFacade } from '../src/sandbox/facade.js';
 import { extractSignatures } from '../src/spec/extract.js';
 import { scaffoldSpec } from '../src/spec/scaffold.js';
 import { aggregateFindings, type PackageFindings } from '../src/study/aggregate.js';
+import { resolveSweepConfig } from '../src/study/sweepConfig.js';
 import type { TargetInput } from '../src/pipeline/types.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SWEEP = join(here, '.sweep');
-const RESULTS = join(SWEEP, 'results');
 
-const arg = (flag: string, dflt: number): number => {
-  const i = process.argv.indexOf(flag);
-  return i >= 0 ? Number(process.argv[i + 1]) : dflt;
-};
-const PKG_LIMIT = arg('--limit', 1000);
-const EXPORT_CAP = arg('--exports', 5);
+const cfg = resolveSweepConfig(process.argv.slice(2));
+const RESULTS = join(SWEEP, cfg.outDir);
+const PKG_LIMIT = cfg.pkgLimit;
+const EXPORT_CAP = cfg.exportCap;
 
 interface PkgSpec {
   name: string;
@@ -44,9 +46,10 @@ function sh(cmd: string, args: string[], cwd: string): void {
 
 async function main(): Promise<void> {
   loadDotenv(resolve(here, '..'));
-  if (!process.env.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY not set (the sweep is keyed)');
 
-  const packages = JSON.parse(readFileSync(join(here, 'packages.json'), 'utf8')) as PkgSpec[];
+  const packages = JSON.parse(readFileSync(join(here, cfg.packagesFile), 'utf8')) as PkgSpec[];
+  console.log(`Sweep config: packages=${cfg.packagesFile} out=${cfg.outDir} limit=${PKG_LIMIT} exports=${EXPORT_CAP} (${packages.length} package(s))`);
+  if (!process.env.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY not set (the sweep is keyed)');
   rmSync(RESULTS, { recursive: true, force: true });
   mkdirSync(RESULTS, { recursive: true });
 
