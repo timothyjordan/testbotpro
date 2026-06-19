@@ -12,9 +12,6 @@ coverage/
 .tmp-testbotpro/
 benchmark/results/
 
-# Study sweep install + work dirs (study/packages.json + results summaries stay tracked)
-study/.sweep/
-
 # Playwright artifacts (emitted into work dirs; never the repo root)
 test-results/
 playwright-report/
