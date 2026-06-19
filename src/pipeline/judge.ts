@@ -7,6 +7,7 @@ import { renderFindingsMarkdown } from '../report/markdown.js';
 import { renderSarif } from '../report/sarif.js';
 import { runGeneratedTest, type TestRunResult } from '../sandbox/execute.js';
 import { runGeneratedBrowserTest } from '../sandbox/executeBrowser.js';
+import { runGeneratedCLITest } from '../sandbox/executeCLI.js';
 import { runGeneratedE2ETest } from '../sandbox/executeE2E.js';
 import { parseSpecMarkdown } from '../spec/load.js';
 import { triage } from '../triage/mechanical.js';
@@ -43,8 +44,9 @@ export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
   await mkdir(join(opts.work, 'classify', 'responses'), { recursive: true });
 
   for (const u of manifest.units) {
-    // The "subject" a finding locates to: the impl file (unit) or app dir (e2e).
-    const subject = u.impl ?? u.app?.appDir ?? u.unit;
+    // The "subject" a finding locates to: the impl file (unit), app dir (e2e
+    // http/browser), or CLI dir (e2e-cli).
+    const subject = u.impl ?? u.app?.appDir ?? u.cli?.appDir ?? u.unit;
     const testPathAbs = join(opts.work, u.testPath);
     if (!existsSync(testPathAbs)) {
       units.push({ unit: u.unit, mode: u.mode, impl: subject, findings: [], testsPresent: false });
@@ -62,6 +64,10 @@ export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
       // The HTTP E2E executor owns its own N-run loop, booting the app once and
       // resetting state between reproduction runs.
       runs = await runGeneratedE2ETest({ testCode, target: u.app, reproduce });
+    } else if (u.cli) {
+      // The CLI executor aliases `@cli` to a helper that spawns the binary and
+      // captures exit/output; it owns its own N-run loop.
+      runs = await runGeneratedCLITest({ testCode, target: u.cli, reproduce });
     } else {
       runs = [];
       for (let i = 0; i < reproduce; i++) {

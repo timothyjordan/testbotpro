@@ -116,7 +116,7 @@ agent flow and [`harness/claude/README.md`](harness/claude/README.md) for the ex
 
 | command | needs a key | what it does |
 |---|---|---|
-| `plan` | no | Build spec + façade generation requests into the work dir. `--modes adversarial,property,e2e-http,e2e-browser`. |
+| `plan` | no | Build spec + façade generation requests into the work dir. `--modes adversarial,property,e2e-http,e2e-browser,e2e-cli`. |
 | `requests` | no | List planned generation requests for an agent/subagent to fill. |
 | `generate` | API providers only | Fill the planned tests with a model provider (anthropic / openai / command). |
 | `judge` | no | Run the tests against the implementation, triage, emit findings. |

@@ -3,15 +3,17 @@
  * `adversarial` = spec-only example tests; `property` = spec-only fast-check
  * properties/metamorphic relations; `e2e-http` = spec-only HTTP tests against a
  * running app (authorization/negative invariants); `e2e-browser` = spec-only
- * Playwright tests for UI-observable claims against the same app; `baseline` =
- * the impl-aware control, benchmark-only (plan refuses it: plan never ships
- * implementation source).
+ * Playwright tests for UI-observable claims against the same app; `e2e-cli` =
+ * spec-only tests that drive a published CLI binary as a subprocess and assert
+ * on exit code / output / file effects; `baseline` = the impl-aware control,
+ * benchmark-only (plan refuses it: plan never ships implementation source).
  */
 export type GenerationMode =
   | 'adversarial'
   | 'property'
   | 'e2e-http'
   | 'e2e-browser'
+  | 'e2e-cli'
   | 'baseline';
 
 export interface GenerationRequest {

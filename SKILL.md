@@ -132,6 +132,12 @@ as A, attempt B's resource, assert denied"), or Playwright specs driving the UI 
 user-observable claims. The app base URL is preconfigured; judge boots the app and
 resets state between reproduction runs.
 
+For `e2e-cli` requests, the unit is a published CLI driven through `@cli`: call
+`cli.run(args)` (resolves `{ code, stdout, stderr }`, never throws on a non-zero
+exit) and assert on exit code, output, and file effects, with the documented
+exit behavior as the headline. Use `cli.tempDir()` for a fresh working directory
+when testing files the CLI writes. Judge spawns the binary; you never see its source.
+
 If a subagent returns the code as a message instead of writing the file, strip any
 prose preamble or sign-off before saving so the file starts at the first line of code.
 
