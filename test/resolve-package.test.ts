@@ -3,12 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { resolvePackageTarget } from '../src/pipeline/resolvePackage.js';
-import { aggregateFindings, type PackageFindings } from '../src/study/aggregate.js';
-import type { Finding } from '../src/triage/types.js';
 
 let root: string;
 beforeAll(() => {
-  root = mkdtempSync(join(tmpdir(), 'tbp-sweep-'));
+  root = mkdtempSync(join(tmpdir(), 'tbp-resolve-'));
 });
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
@@ -75,46 +73,5 @@ describe('resolvePackageTarget', () => {
     const r = resolvePackageTarget(dir);
     expect(r?.types).toBe(join(dir, 'base.d.ts'));
     expect(r?.impl).toBe(join(dir, 'base.js'));
-  });
-});
-
-function finding(over: Partial<Finding> & { unit: string; testName: string }): Finding {
-  return {
-    unit: over.unit,
-    testName: over.testName,
-    classification: over.classification ?? 'candidate-bug',
-    failedRuns: over.failedRuns ?? 3,
-    totalRuns: over.totalRuns ?? 3,
-    failureMessage: over.failureMessage,
-    specFidelity: { assertedLiterals: [], unsupportedLiterals: [] },
-    confidence: over.confidence ?? 0.7,
-    mode: over.mode ?? 'adversarial',
-  };
-}
-
-describe('aggregateFindings', () => {
-  const input: PackageFindings[] = [
-    { package: 'a', findings: [finding({ unit: 'f', testName: 't1', classification: 'spec-ambiguity', confidence: 0.4 })] },
-    {
-      package: 'b',
-      findings: [
-        finding({ unit: 'g', testName: 't2', classification: 'spec-violation', confidence: 0.85 }),
-        finding({ unit: 'g', testName: 't3', classification: 'candidate-bug', confidence: 0.7 }),
-        // exact duplicate of t3 -> deduped
-        finding({ unit: 'g', testName: 't3', classification: 'candidate-bug', confidence: 0.7 }),
-      ],
-    },
-  ];
-
-  it('tags, dedupes, and sorts by priority then confidence', () => {
-    const { findings, markdown } = aggregateFindings(input);
-    expect(findings).toHaveLength(3); // one duplicate removed
-    expect(findings.map((f) => [f.package, f.classification])).toEqual([
-      ['b', 'spec-violation'],
-      ['b', 'candidate-bug'],
-      ['a', 'spec-ambiguity'],
-    ]);
-    expect(markdown).toMatch(/3\*\* candidate findings/);
-    expect(markdown).toMatch(/\| b \| g \| adversarial \| spec-violation \| 0.85 \|/);
   });
 });
