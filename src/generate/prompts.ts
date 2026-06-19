@@ -11,6 +11,7 @@ const SYSTEM_FILES: Record<GenerationMode, string> = {
   property: 'property-spec-only.md',
   'e2e-http': 'e2e-http-spec-only.md',
   'e2e-browser': 'e2e-browser-spec-only.md',
+  'e2e-cli': 'e2e-cli-spec-only.md',
   baseline: 'baseline-impl-aware.md',
 };
 
@@ -35,9 +36,10 @@ export function buildUserContent(req: GenerationRequest): string {
     req.mode === 'adversarial' ||
     req.mode === 'property' ||
     req.mode === 'e2e-http' ||
-    req.mode === 'e2e-browser'
+    req.mode === 'e2e-browser' ||
+    req.mode === 'e2e-cli'
   ) {
-    const isE2E = req.mode === 'e2e-http' || req.mode === 'e2e-browser';
+    const isE2E = req.mode === 'e2e-http' || req.mode === 'e2e-browser' || req.mode === 'e2e-cli';
     const facadeHeading = isE2E
       ? '## Target contract (the observable surface — all you may know)'
       : '## Façade (public declarations — all you may know about the code)';
@@ -48,7 +50,9 @@ export function buildUserContent(req: GenerationRequest): string {
           ? 'Write the end-to-end Vitest test file now, importing the app from `@target`.'
           : req.mode === 'e2e-browser'
             ? 'Write the Playwright spec now; the app base URL is preconfigured, so navigate with `page.goto(\'/\')`.'
-            : 'Write the adversarial Vitest test file now.';
+            : req.mode === 'e2e-cli'
+              ? 'Write the end-to-end Vitest test file now, driving the CLI through the `@cli` helper.'
+              : 'Write the adversarial Vitest test file now.';
     return (
       `${header}\n` +
       `## Spec (source of truth for correctness)\n${req.specText ?? '(none provided)'}\n\n` +

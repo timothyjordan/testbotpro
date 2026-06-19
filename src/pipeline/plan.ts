@@ -1,5 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import { renderCliContract } from '../e2e/cliContract.js';
+import { CLI_HANDLE_SIGNATURE, CLI_SPECIFIER } from '../e2e/cliHelper.js';
 import { renderContract } from '../e2e/contract.js';
 import { TARGET_HANDLE_SIGNATURE, TARGET_SPECIFIER } from '../e2e/targetHelper.js';
 import type { GenerationMode } from '../generate/types.js';
@@ -9,6 +11,7 @@ import { parseSpecMarkdown } from '../spec/load.js';
 import { writeManifest } from './manifest.js';
 import {
   MANIFEST_VERSION,
+  isCliTarget,
   isE2ETarget,
   type GenerationRequestFile,
   type Manifest,
@@ -27,7 +30,8 @@ export interface PlanOptions {
 
 const UNIT_MODES: GenerationMode[] = ['adversarial', 'property'];
 const E2E_MODES: GenerationMode[] = ['e2e-http', 'e2e-browser'];
-const PLANNABLE_MODES = [...UNIT_MODES, ...E2E_MODES];
+const CLI_MODES: GenerationMode[] = ['e2e-cli'];
+const PLANNABLE_MODES = [...UNIT_MODES, ...E2E_MODES, ...CLI_MODES];
 
 /**
  * Deterministic, NO KEY. For each target × mode, build the spec + façade (unit)
@@ -75,6 +79,27 @@ export async function runPlan(opts: PlanOptions): Promise<Manifest> {
       continue;
     }
 
+    if (isCliTarget(t)) {
+      const cli = { ...t.cli, appDir: resolve(t.cli.appDir) };
+      const facade = `${CLI_HANDLE_SIGNATURE}\n\n## CLI contract\n${renderCliContract(cli)}`;
+      const cliModes = requested.filter((m) => CLI_MODES.includes(m));
+      for (const mode of cliModes.length ? cliModes : ['e2e-cli' as GenerationMode]) {
+        units.push(
+          await writeRequest(opts.work, {
+            unit: t.unit,
+            mode,
+            targetKind: 'e2e-cli',
+            spec,
+            specText,
+            facade,
+            importSpecifier: CLI_SPECIFIER,
+            extra: { cli },
+          }),
+        );
+      }
+      continue;
+    }
+
     const impl = resolve(t.impl);
     // The façade comes from the type source (a .d.ts or typed source); the
     // runtime under judge stays `impl`. They default to the same file.
@@ -113,7 +138,7 @@ interface WriteRequestInput {
   specText: string;
   facade: string;
   importSpecifier: string;
-  extra: Pick<UnitEntry, 'impl' | 'app'>;
+  extra: Pick<UnitEntry, 'impl' | 'app' | 'cli'>;
 }
 
 async function writeRequest(work: string, r: WriteRequestInput): Promise<UnitEntry> {

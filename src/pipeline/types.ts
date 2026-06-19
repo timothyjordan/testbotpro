@@ -1,3 +1,4 @@
+import type { CLITargetSpec } from '../e2e/cliContract.js';
 import type { E2ETargetSpec } from '../e2e/contract.js';
 import type { GenerationMode } from '../generate/types.js';
 import type { Finding } from '../triage/types.js';
@@ -5,7 +6,7 @@ import type { Finding } from '../triage/types.js';
 export const MANIFEST_VERSION = 2;
 
 /** What kind of subject a target describes. Absent = 'unit' (the default). */
-export type TargetKind = 'unit' | 'e2e-http';
+export type TargetKind = 'unit' | 'e2e-http' | 'e2e-cli';
 
 /** A unit to test: an implementation file plus the spec that defines its intent. */
 export interface UnitTargetInput {
@@ -30,10 +31,22 @@ export interface E2ETargetInput {
   spec: string;
 }
 
-export type TargetInput = UnitTargetInput | E2ETargetInput;
+/** A published CLI to test end-to-end: a CLI spec plus the spec of its intent. */
+export interface CLITargetInput {
+  kind: 'e2e-cli';
+  unit: string;
+  cli: CLITargetSpec;
+  spec: string;
+}
+
+export type TargetInput = UnitTargetInput | E2ETargetInput | CLITargetInput;
 
 export function isE2ETarget(t: TargetInput): t is E2ETargetInput {
   return t.kind === 'e2e-http';
+}
+
+export function isCliTarget(t: TargetInput): t is CLITargetInput {
+  return t.kind === 'e2e-cli';
 }
 
 /** Written by `plan` for each unit — everything a generator/subagent needs, no impl body. */
@@ -52,8 +65,10 @@ export interface UnitEntry {
   targetKind: TargetKind;
   /** Absolute path to the implementation under test (unit targets only). */
   impl?: string;
-  /** The running-app spec to boot (e2e targets only). */
+  /** The running-app spec to boot (e2e-http targets only). */
   app?: E2ETargetSpec;
+  /** The CLI spec to drive (e2e-cli targets only). */
+  cli?: CLITargetSpec;
   /** Absolute path to the spec. */
   spec: string;
   /** Path (relative to the work dir) of the generation request. */
