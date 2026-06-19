@@ -59,7 +59,7 @@ describe('extractSignatures', () => {
 
   it('throws for a missing unit', () => {
     expect(() => extractUnitSignature('export declare function a(): void;', 'nope')).toThrow(
-      /no exported function named "nope"/,
+      /no exported unit named "nope"/,
     );
   });
 });
@@ -73,6 +73,7 @@ function sig(over: Partial<ExtractedSignature> & { name: string }): ExtractedSig
     jsdoc: over.jsdoc ?? { throws: [], params: {} },
     form: over.form ?? 'function',
     hasOverloads: over.hasOverloads ?? false,
+    access: over.access ?? { kind: 'function' },
   };
 }
 const texts = (s: ExtractedSignature, siblings: ExtractedSignature[] = [s]) =>
