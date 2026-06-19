@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { resolvePackageTarget } from '../src/pipeline/resolvePackage.js';
+import { generateFacade } from '../src/sandbox/facade.js';
 
 let root: string;
 beforeAll(() => {
@@ -54,8 +55,26 @@ describe('resolvePackageTarget', () => {
     expect(resolvePackageTarget(dir)?.types).toBe(join(dir, 'index.d.ts'));
   });
 
-  it('returns null when no types resolve', () => {
-    const dir = pkgDir('untyped', { name: 'untyped', main: 'index.js' }, { 'index.js': 'module.exports = {}' });
+  it('falls back to the runtime entry as the type source when no .d.ts resolves', () => {
+    const dir = pkgDir(
+      'untyped',
+      { name: 'untyped', main: 'index.js' },
+      { 'index.js': 'export function f(a) { return a }' },
+    );
+    const r = resolvePackageTarget(dir);
+    // No .d.ts ships, so the JS entry is both runtime and type source; the
+    // façade is synthesized from it via allowJs (untyped packages are reachable).
+    expect(r?.impl).toBe(join(dir, 'index.js'));
+    expect(r?.types).toBe(join(dir, 'index.js'));
+    // and the synthesized façade actually surfaces the function (reachable), with
+    // no runtime body leaking in.
+    const facade = generateFacade(r!.types);
+    expect(facade).toMatch(/function f\(/);
+    expect(facade).not.toMatch(/return a/);
+  });
+
+  it('returns null only when no runtime entry resolves', () => {
+    const dir = pkgDir('no-runtime', { name: 'no-runtime' }, {}); // no main, no index.js
     expect(resolvePackageTarget(dir)).toBeNull();
   });
 
