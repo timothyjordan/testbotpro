@@ -16,6 +16,8 @@ export interface TriageInput {
  * grade it by reproduction stability and spec fidelity:
  *
  *   - failed in every run  -> candidate-bug
+ *   - module-resolution / import-load failure -> environment (demoted; a missing
+ *     dependency or CJS/ESM mismatch, not a subject bug)
  *   - self-failing assertion -> test-wrong (demoted; the test is broken, not the subject)
  *   - mixed pass/fail      -> flaky (demoted)
  *   - passed in every run  -> not a finding
@@ -42,15 +44,19 @@ export function triage(input: TriageInput): Finding[] {
     const stable = failedRuns === totalRuns;
     const classification: Classification = !stable
       ? 'flaky'
-      : isSelfFailingAssertion(obs.failureMessage) || isMatcherCrash(obs.failureMessage)
-        ? 'test-wrong'
-        : 'candidate-bug';
+      : isEnvironmentError(obs.failureMessage)
+        ? 'environment'
+        : isSelfFailingAssertion(obs.failureMessage) || isMatcherCrash(obs.failureMessage)
+          ? 'test-wrong'
+          : 'candidate-bug';
     const confidence =
       classification === 'candidate-bug'
         ? 1 * (fidelity.unsupportedLiterals.length === 0 ? 1 : 0.7)
         : classification === 'test-wrong'
           ? 0.2
-          : 0.15;
+          : classification === 'environment'
+            ? 0.1
+            : 0.15;
 
     findings.push({
       unit: input.unit,
@@ -161,6 +167,23 @@ export function isMatcherCrash(failureMessage: string | undefined): boolean {
   const firstFrame = lines.find((l) => l.trim().startsWith('at '));
   if (!firstFrame) return false;
   return ASSERTION_LIB_FRAME_RE.test(firstFrame);
+}
+
+const MODULE_RESOLUTION_RE =
+  /(?:cannot find module|cannot find package|failed to load url|failed to resolve import|ERR_MODULE_NOT_FOUND|ERR_PACKAGE_PATH_NOT_EXPORTED|ERR_UNSUPPORTED_DIR_IMPORT|ERR_REQUIRE_ESM)/i;
+
+/**
+ * Environment check: a module-resolution / import-load failure means the
+ * generated test could not even load a dependency (a missing peer, an
+ * unexported subpath, a CJS/ESM mismatch), not that the subject misbehaved.
+ * These are classified `environment` keyless, so a flaky or incomplete install
+ * never masquerades as a candidate bug or burns a stage-2 classification.
+ * Ambiguous runtime errors (e.g. "x is not a constructor") are intentionally
+ * NOT matched here; they stay candidate-bugs for the stage-2 classifier to weigh.
+ */
+export function isEnvironmentError(failureMessage: string | undefined): boolean {
+  if (!failureMessage) return false;
+  return MODULE_RESOLUTION_RE.test(failureMessage);
 }
 
 const ASSERTION_RE = /\.(?:toBe|toEqual|toStrictEqual|toBeCloseTo)\(\s*([^),]+?)\s*[),]/g;
