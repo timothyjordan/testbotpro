@@ -31,8 +31,10 @@ interface PackageJson {
  * Resolve an installed package directory to a `{ impl, types }` target: the
  * runtime entry (from `exports['.']` / `module` / `main`) and the type
  * declarations (from the `exports` types condition / `types` / `typings` / an
- * adjacent `<entry>.d.ts`). Returns null when no `.d.ts` resolves, so the sweep
- * can record the package as unreachable instead of guessing.
+ * adjacent `<entry>.d.ts`). When no `.d.ts` resolves, the runtime entry itself
+ * is used as the type source: {@link generateFacade} reads it via `allowJs`
+ * (JSDoc types when present, otherwise inferred), so untyped JS packages become
+ * reachable. Returns null only when no runtime entry resolves at all.
  */
 export function resolvePackageTarget(packageDir: string): ResolvedPackage | null {
   const pkgPath = join(packageDir, 'package.json');
@@ -47,7 +49,6 @@ export function resolvePackageTarget(packageDir: string): ResolvedPackage | null
   const impl = resolveRuntime(packageDir, pkg);
   if (!impl) return null;
   const types = resolveTypes(packageDir, pkg, impl);
-  if (!types) return null;
   // A namespace-default entry (e.g. query-string) hides the functions behind the
   // default export; retarget to the sub-module where they are named exports.
   return retargetNamespaceDefault(types) ?? { impl, types };
@@ -130,7 +131,7 @@ function resolveRuntime(dir: string, pkg: PackageJson): string | undefined {
   return existsSync(fallback) ? fallback : undefined;
 }
 
-function resolveTypes(dir: string, pkg: PackageJson, impl: string): string | undefined {
+function resolveTypes(dir: string, pkg: PackageJson, impl: string): string {
   const cond = entryConditions(pkg);
   const rel = pickTypes(cond) ?? pkg.types ?? pkg.typings;
   if (rel) {
@@ -140,5 +141,9 @@ function resolveTypes(dir: string, pkg: PackageJson, impl: string): string | und
   // A `.d.ts` sitting next to the runtime entry (a very common layout).
   const sibling = impl.replace(/\.(c|m)?js$/, '.d.ts');
   if (sibling !== impl && existsSync(sibling)) return sibling;
-  return undefined;
+  // No `.d.ts`: fall back to the runtime entry itself. generateFacade reads JS
+  // via allowJs (JSDoc types when present, else inferred), so untyped packages
+  // are reachable. If the JS exposes no declarations, generateFacade throws and
+  // the caller records the package as unreachable, exactly as before.
+  return impl;
 }
