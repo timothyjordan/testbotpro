@@ -14,7 +14,7 @@ catching.
 
 Mainstream LLM test generators write tests against the implementation and **keep only the tests that
 pass**. That bakes the author's (possibly buggy) behavior into the test oracle. A 2024 study found
-such filtered tools caught **0% of injected bugs** while validating 60-68% of them into the suite as
+such filtered tools caught **0% of injected bugs** while validating 60 to 68% of them into the suite as
 "correct."
 
 testbotpro inverts that. **The oracle comes from the spec, never from the code under test.** The
@@ -165,7 +165,7 @@ views: mutation score measures absolute thoroughness, while the bug-catch table 
 that matters in practice, catching a real bug the author already shipped.
 
 Reproduce with `testbotpro benchmark --corpus ts-mini` (add `--mutation` for the second table) and an
-`ANTHROPIC_API_KEY` (about $2-3 per view at the Opus tier). The run records the provider and model in
+`ANTHROPIC_API_KEY` (about $2 to $3 per view at the Opus tier). The run records the provider and model in
 `benchmark/results/*-results.json`.
 
 ## CI (the one keyed path)
