@@ -1,4 +1,4 @@
-# testbotpro
+# testbotpro (alpha)
 
 **An adversarial testing suite.** A separate pass, optionally on a separate model, that writes
 unit and E2E tests from a genuinely *independent perspective*, deliberately probing both what your
@@ -12,8 +12,8 @@ catching.
 
 ## Why this is different
 
-Mainstream LLM test generators write tests against the implementation and **keep only the tests that
-pass**. That bakes the author's (possibly buggy) behavior into the test oracle. A 2024 study found
+Many mainstream LLM test generators write tests against the implementation and **keep only the tests 
+that pass**. That bakes the author's (possibly buggy) behavior into the test oracle. A 2024 study found
 such filtered tools caught **0% of injected bugs** while validating 60 to 68% of them into the suite as
 "correct."
 
