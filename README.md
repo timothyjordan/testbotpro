@@ -88,6 +88,23 @@ OpenCode, Roo Code, and Zed. Use `--agent <name>` to target one, `-y` to skip th
 `--target <dir>` to write to an explicit directory. Run `testbotpro skill --help` for the full flag
 list.
 
+## How it activates (it won't run on its own)
+
+Installing the skill does not start a background process or run on your edits. After `npx testbotpro
+install`, the skill sits at `~/.claude/skills/testbotpro/SKILL.md` and only activates two ways:
+
+- **Ask your agent.** Claude Code (and similar) pulls the skill in when you ask for an independent test
+  pass: "adversarially test this", "find the bugs my tests miss", "write tests from a different
+  perspective", guarding a diff or PR before merge, or just "run testbotpro". The agent decides from
+  the skill's description, so there is nothing to configure.
+- **Run the CLI.** Drive the flow yourself with the `plan -> requests -> judge -> classify -> report`
+  sequence in the Quickstart below.
+
+Keeping activation deliberate is the point: a clean, independent pass should fire when you ask for it,
+not silently on every save. Teams that want an after-edit nudge can wire up the optional Stop hook at
+[`harness/claude/hooks/stop-testbotpro.mjs`](harness/claude/hooks/stop-testbotpro.mjs); we suggest
+leaving it off unless you specifically want that.
+
 ## Quickstart (no key, in-agent)
 
 Inside a coding agent (Claude Code and similar), the model that writes the tests is the agent you
