@@ -82,6 +82,10 @@ the no-key plan -> subagent -> judge flow). Opt in via `settings.json`:
 }
 ```
 
+The path above is relative to this repo. In your own project the hook ships inside the installed
+package, so point the command at `node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs` (or
+copy the file into your repo). See the "Make it run on every change" section of the top-level README.
+
 ## CI mode
 
 No agent is present in CI, so a provider fills the tests (the one place a key is

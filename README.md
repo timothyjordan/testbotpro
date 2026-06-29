@@ -88,6 +88,74 @@ OpenCode, Roo Code, and Zed. Use `--agent <name>` to target one, `-y` to skip th
 `--target <dir>` to write to an explicit directory. Run `testbotpro skill --help` for the full flag
 list.
 
+## How it activates
+
+Installing the skill does not start a background daemon, but "you have to remember to ask" is not the
+only mode. Two layers matter, and only one is decided by the agent:
+
+- **Authoring** the tests (`plan -> clean subagent -> judge`) is the part an agent chooses to do. The
+  skill description, an agent rules file, or a hook can drive that choice.
+- **Running** the generated tests is already deterministic. testbotpro emits standard Vitest and
+  Playwright files, so once they are committed they run in `pnpm test` and CI like any other test.
+
+Out of the box the authoring pass kicks off when:
+
+- **Your agent reaches for it.** The skill's description tells the agent to use testbotpro whenever it
+  authors or updates tests, not only on an explicit ask. Phrases like "adversarially test this", "find
+  the bugs my tests miss", "write tests from a different perspective", guarding a diff or PR before
+  merge, or "run testbotpro" still trigger it directly.
+- **You run the CLI.** Drive `plan -> requests -> judge -> classify -> report` yourself (see Quickstart).
+
+## Make it run on every change
+
+A skill description nudges the agent but cannot force itself to run. To make the authoring pass reliable
+instead of best-effort, layer on as much of the following as you want.
+
+### 1. Recommended agent rules
+
+Drop these into your agent's rules file (`CLAUDE.md`, `AGENTS.md`, `.cursorrules`, or the equivalent) so
+the agent treats testbotpro as the default way to write tests:
+
+```markdown
+## Testing rules
+- Author and update tests with testbotpro, never by hand. Derive the oracle from the spec/intent
+  (task, plan, PR/issue, docstrings, types, README), never from the implementation body.
+- Per change: pick the changed units, write a spec.md per unit from intent, then run
+  testbotpro plan -> requests -> judge -> classify -> report. Dispatch one clean subagent per request.
+- Treat a failing generated test as a candidate bug to triage (spec-violation, spec-ambiguity, or
+  test-wrong), not as noise to delete.
+- Run the generated Vitest/Playwright files with your normal test command before every commit.
+```
+
+### 2. Opt-in Stop hook
+
+For a deterministic nudge after every change, wire the bundled Stop hook into Claude Code's
+`settings.json`. It detects changed source files (skipping tests and `.d.ts`) and reminds the agent to
+run the pass before wrapping up:
+
+```json
+{
+  "hooks": {
+    "Stop": [
+      { "hooks": [ { "type": "command",
+        "command": "node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs" } ] }
+    ]
+  }
+}
+```
+
+Point the command at wherever testbotpro is installed: `node_modules/testbotpro/...` for a project
+dependency, or copy
+[`harness/claude/hooks/stop-testbotpro.mjs`](harness/claude/hooks/stop-testbotpro.mjs) into your repo
+and reference that path. The hook only nudges; the skill still does the no-key flow.
+
+### 3. CI gate
+
+In CI there is no agent to author the tests, so the headless path fills them with a provider (the one
+place an API key is needed). Run `testbotpro run` (or the composite GitHub Action) to plan, generate,
+and judge in one shot. See [`harness/claude/README.md`](harness/claude/README.md) and
+[`harness/ci/README.md`](harness/ci/README.md).
+
 ## Quickstart (no key, in-agent)
 
 Inside a coding agent (Claude Code and similar), the model that writes the tests is the agent you
