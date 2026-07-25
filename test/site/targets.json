@@ -1,0 +1,9 @@
+[
+  { "unit": "parseFrontMatter", "impl": "scripts/site/agentReadable.mjs", "types": "scripts/site/agentReadable.d.mts", "spec": "test/site/specs/parseFrontMatter.md" },
+  { "unit": "pageFromMarkdown", "impl": "scripts/site/agentReadable.mjs", "types": "scripts/site/agentReadable.d.mts", "spec": "test/site/specs/pageFromMarkdown.md" },
+  { "unit": "collectPages", "impl": "scripts/site/agentReadable.mjs", "types": "scripts/site/agentReadable.d.mts", "spec": "test/site/specs/collectPages.md" },
+  { "unit": "absoluteUrl", "impl": "scripts/site/agentReadable.mjs", "types": "scripts/site/agentReadable.d.mts", "spec": "test/site/specs/absoluteUrl.md" },
+  { "unit": "buildLlmsTxt", "impl": "scripts/site/agentReadable.mjs", "types": "scripts/site/agentReadable.d.mts", "spec": "test/site/specs/buildLlmsTxt.md" },
+  { "unit": "buildSitemapMd", "impl": "scripts/site/agentReadable.mjs", "types": "scripts/site/agentReadable.d.mts", "spec": "test/site/specs/buildSitemapMd.md" },
+  { "unit": "buildSitemapXml", "impl": "scripts/site/agentReadable.mjs", "types": "scripts/site/agentReadable.d.mts", "spec": "test/site/specs/buildSitemapXml.md" }
+]
