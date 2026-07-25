@@ -1,0 +1,2 @@
+# Cloudflare Pages redirects. Canonicalize the explicit .html to the clean path.
+/index.html   /   301

@@ -1,0 +1,32 @@
+/* Self-hosted fonts (latin subset). CSP-strict, offline-safe: no font CDN.
+   Chakra Petch = display/wordmark; Hanken Grotesk = body (variable);
+   JetBrains Mono = code/CLI (variable). */
+
+@font-face {
+  font-family: "Chakra Petch";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("./chakra-petch-600.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Chakra Petch";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("./chakra-petch-700.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Hanken Grotesk";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("./hanken-grotesk.woff2") format("woff2");
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: swap;
+  src: url("./jetbrains-mono.woff2") format("woff2");
+}

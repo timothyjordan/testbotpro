@@ -1,0 +1,86 @@
+---
+title: Test Bot Pro — adversarial testing agent
+description: testbotpro is an adversarial test-generation CLI. It writes unit, property, and E2E tests from the spec, never the code, so the test oracle can't inherit the bug your coding agent just shipped. Alpha, Apache-2.0, free with no key.
+updated: 2026-07-25
+---
+
+# Test Bot Pro
+
+**Adversarial testing agent.** testbotpro writes unit, property, and E2E tests from the
+intended contract, never the implementation, so the test oracle can't inherit the bug your
+coding agent just shipped.
+
+- Status: **alpha**
+- License: Apache-2.0
+- Requires: Node >= 22
+- npm: https://www.npmjs.com/package/testbotpro
+- Source: https://github.com/timothyjordan/testbotpro
+
+## The problem
+
+Most LLM test generators write tests against the implementation and keep only the ones
+that pass. That turns the author's behavior, bugs included, into the oracle. A 2024 study
+found such filtered tools caught **0%** of injected bugs while validating most of them into
+the suite as "correct."
+
+## How it's different
+
+The oracle comes from the spec, never from the code under test. The test-writer works
+black-box: it sees public signatures, types, and a normalized spec, never the
+implementation bodies. A test that *fails* is the interesting signal, not garbage to
+discard. The **clean subagent** is the structural barrier that keeps the pass honest.
+
+Four deterministic steps. Inside a coding agent, the model you already pay for fills the
+tests through a clean subagent, so there is no key and no account.
+
+1. **Plan** — build a spec and black-box generation requests from intent. No key.
+2. **Generate** — one clean subagent per request writes tests without reading the code.
+3. **Judge** — run the tests against the real code, reproduce, triage, emit findings.
+4. **Report** — confidence composes; only reproduced spec-violations can block a CI gate.
+
+## Modes
+
+One spec-only stance, aimed at different surfaces:
+
+- **adversarial** — example-based tests probing what the code should and should not do.
+- **property** — seeded property and metamorphic tests (fast-check) that can't encode behavior.
+- **e2e-http** — authorization and negative invariants against a running app.
+- **e2e-browser** — UI-observable Playwright tests.
+- **e2e-cli** — command-line behavior, exit codes, and output contracts.
+- **benchmark --mutation** — mutation score on labeled variants (Stryker, with a built-in fallback).
+
+## Proof
+
+Pinned run on the 13-unit `ts-mini` corpus, provider `anthropic`, model
+`claude-opus-4-8`, measured 2026-06-11. Generation never sees the implementation.
+
+| mode | bug-catch rate | spec-fidelity |
+|------|----------------|---------------|
+| adversarial | 100% | 99% |
+| property | 100% | 99% |
+| baseline (write-and-keep-passing) | 0% | 62% |
+
+Example caught in the wild (radash `trim`, spec-violation, confidence 0.85): the docs say
+"like the builtin trim function", but the default only strips spaces, not tabs or newlines,
+and the maintained suite never tested it.
+
+## Install
+
+The local tool is free and needs no API key or account. A key is required only for the
+headless CI path, never for the in-agent flow.
+
+```bash
+npx testbotpro install      # CLI + the agent skill
+npx testbotpro --help
+```
+
+Installs into Claude Code, Cursor, GitHub Copilot, Gemini CLI, Codex, and more. Full flow
+in the README (https://github.com/timothyjordan/testbotpro#readme) and SKILL.md.
+
+## For agents
+
+This page ships a machine-readable source of truth:
+
+- `/index.md` — this document
+- `/llms.txt` — canonical URLs and markdown endpoints
+- `/sitemap.md` and `/sitemap.xml` — full page listing
