@@ -9,7 +9,7 @@ Signature: `buildSitemapMd(site: { name, url }, pages: Page[]): string`
 - For each page, in order, contains a bullet with a markdown link from the page `title` to
   `absoluteUrl(site.url, page.path)`, a link to the markdown endpoint
   `absoluteUrl(site.url, page.mdEndpoint)`, and, when `updated` is non-empty, the suffix
-  `" — updated " + updated`.
+  `", updated " + updated`.
 - When a page's `updated` is empty, that bullet contains no "updated" suffix.
 - Ends with a single trailing newline.
 

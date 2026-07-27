@@ -1,11 +1,17 @@
-// Progressive enhancement only. The page is fully usable with JS disabled.
-// Adds copy-to-clipboard buttons to CLI blocks that declare data-copy.
+// Progressive enhancement only. The page is fully usable, and fully visible, with JS
+// disabled or reduced motion on; this adds copy buttons and staggered scroll reveals.
 (() => {
   "use strict";
-  const bars = document.querySelectorAll(".cli[data-copy] .cli__bar");
-  bars.forEach((bar) => {
-    const block = bar.closest(".cli");
-    const source = block.querySelector(".cli__body");
+
+  // Signal that JS is on, so the reveal styles (which start hidden) can apply. Without
+  // this class, [data-reveal] elements render at their final, visible state.
+  document.documentElement.classList.add("js");
+
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // --- Copy buttons on CLI blocks ---
+  document.querySelectorAll(".cli[data-copy] .cli__bar").forEach((bar) => {
+    const source = bar.closest(".cli").querySelector(".cli__body");
     if (!source || !navigator.clipboard) return;
     const btn = document.createElement("button");
     btn.type = "button";
@@ -22,9 +28,38 @@
           delete btn.dataset.copied;
         }, 1600);
       } catch {
-        /* clipboard blocked; leave the command visible to select manually */
+        /* clipboard blocked; the command stays selectable */
       }
     });
     bar.appendChild(btn);
+  });
+
+  // --- Scroll reveals (also drives the pipeline bars and proof bars) ---
+  const revealables = document.querySelectorAll("[data-reveal], .pipe, .bars");
+  if (reduceMotion || !("IntersectionObserver" in window)) {
+    revealables.forEach((el) => el.classList.add("in"));
+    return;
+  }
+  const reveal = (el) => el.classList.add("in");
+  const io = new IntersectionObserver(
+    (entries, obs) => {
+      // Stagger siblings that enter together for a hand-choreographed feel.
+      entries
+        .filter((e) => e.isIntersecting)
+        .forEach((entry, i) => {
+          setTimeout(() => reveal(entry.target), i * 80);
+          obs.unobserve(entry.target);
+        });
+    },
+    { rootMargin: "0px 0px -12% 0px", threshold: 0.15 },
+  );
+  revealables.forEach((el) => io.observe(el));
+
+  // Failsafe: never leave content hidden if the observer can't fire (backgrounded tab,
+  // headless render, no scroll). Content always ends visible; the reveal only enhances.
+  const revealAll = () => revealables.forEach(reveal);
+  window.addEventListener("load", () => setTimeout(revealAll, 1500));
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) revealAll();
   });
 })();

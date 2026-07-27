@@ -11,10 +11,10 @@ Cassette-futurism × outrun × synthwave. Committed dark, neon, precise. Full sy
   real findings, real numbers).
 
 ## Logo
-- `assets/logo.svg` — full horizontal lockup (emblem + wordmark + subtitle). Default.
-- `assets/emblem.svg` — mark only (shield + sunset + grid + visor). Favicon / avatar / small
+- `assets/logo.svg`: full horizontal lockup (emblem + wordmark + subtitle). Default.
+- `assets/emblem.svg`: mark only (shield + sunset + grid + visor). Favicon / avatar / small
   sizes.
-- `assets/logo-draft.png` — the original AI draft. Reference and hero art only, not the
+- `assets/logo-draft.png`: the original AI draft. Reference and hero art only, not the
   primary mark.
 - Clear space: keep at least the shield's half-width clear on all sides. Don't recolor the
   neon shield stroke, restretch, or place the mark on a light background (it lives on the
@@ -38,7 +38,7 @@ always passes contrast on its own. Never carry pass/fail in color alone.
 ## Type
 - **Display / wordmark:** Chakra Petch (700/600).
 - **Body:** Hanken Grotesk (400/500/600).
-- **Mono:** JetBrains Mono (400/500) — CLI, code, findings. Mono is earned (a real dev
+- **Mono:** JetBrains Mono (400/500): CLI, code, findings. Mono is earned (a real dev
   tool), not costume.
 
 Self-hosted woff2 only (CSP-strict, offline-safe). No font CDN.
