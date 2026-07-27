@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="site/assets/banner.svg" alt="Test Bot Pro — adversarial testing agent" width="600">
+  <img src="site/assets/banner.svg" alt="Test Bot Pro: adversarial testing agent" width="600">
 </p>
 
 <p align="center">

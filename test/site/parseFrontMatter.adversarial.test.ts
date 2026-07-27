@@ -5,7 +5,7 @@ import { parseFrontMatter } from '../../scripts/site/agentReadable.mjs';
 // The oracle comes from the spec's "## Should" and "## Acceptance criteria",
 // never from the implementation.
 
-describe('parseFrontMatter — acceptance criteria', () => {
+describe('parseFrontMatter: acceptance criteria', () => {
   it('returns an object with a string body and an object data', () => {
     const result = parseFrontMatter('hello');
     expect(typeof result).toBe('object');
@@ -44,7 +44,7 @@ describe('parseFrontMatter — acceptance criteria', () => {
   });
 });
 
-describe('parseFrontMatter — no front-matter block', () => {
+describe('parseFrontMatter: no front-matter block', () => {
   it('returns empty data and the input as body when there is no leading ---', () => {
     const input = 'Just some body text\nwith two lines';
     const { data, body } = parseFrontMatter(input);
@@ -79,7 +79,7 @@ describe('parseFrontMatter — no front-matter block', () => {
   });
 });
 
-describe('parseFrontMatter — basic front-matter parsing', () => {
+describe('parseFrontMatter: basic front-matter parsing', () => {
   it('parses a simple key: value block and returns the body after the closing ---', () => {
     const input = '---\ntitle: Hello World\ndescription: A page\n---\nThis is the body.';
     const { data, body } = parseFrontMatter(input);
@@ -108,7 +108,7 @@ describe('parseFrontMatter — basic front-matter parsing', () => {
   });
 });
 
-describe('parseFrontMatter — value with colons', () => {
+describe('parseFrontMatter: value with colons', () => {
   it('keeps everything after the first colon when the value itself contains a colon', () => {
     const input = '---\ntitle: a: b\n---\nbody';
     const { data } = parseFrontMatter(input);
@@ -128,7 +128,7 @@ describe('parseFrontMatter — value with colons', () => {
   });
 });
 
-describe('parseFrontMatter — trimming', () => {
+describe('parseFrontMatter: trimming', () => {
   it('trims surrounding whitespace from both key and value', () => {
     const input = '---\n   title   :    Spaced Out   \n---\nbody';
     const { data } = parseFrontMatter(input);
@@ -142,7 +142,7 @@ describe('parseFrontMatter — trimming', () => {
   });
 });
 
-describe('parseFrontMatter — skipping blank and comment lines', () => {
+describe('parseFrontMatter: skipping blank and comment lines', () => {
   it('skips blank lines inside the block', () => {
     const input = '---\ntitle: T\n\ndescription: D\n---\nbody';
     const { data } = parseFrontMatter(input);
@@ -164,7 +164,7 @@ describe('parseFrontMatter — skipping blank and comment lines', () => {
   });
 });
 
-describe('parseFrontMatter — CRLF normalization with front matter', () => {
+describe('parseFrontMatter: CRLF normalization with front matter', () => {
   it('parses CRLF front matter and normalizes the body to \\n', () => {
     const input = '---\r\ntitle: Hello\r\ndescription: World\r\n---\r\nbody one\r\nbody two';
     const { data, body } = parseFrontMatter(input);

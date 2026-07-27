@@ -28,7 +28,7 @@ const bodyArb = fc
   .map((s) => s.replace(/\r/g, ''))
   .filter((s) => !s.startsWith('---'));
 
-describe('parseFrontMatter — structural properties', () => {
+describe('parseFrontMatter: structural properties', () => {
   it('always returns { data: object, body: string } and never throws', () => {
     fc.assert(
       fc.property(fc.string(), (s) => {
@@ -52,7 +52,7 @@ describe('parseFrontMatter — structural properties', () => {
   });
 });
 
-describe('parseFrontMatter — no fence yields empty data', () => {
+describe('parseFrontMatter: no fence yields empty data', () => {
   it('returns empty data for any input not starting with a --- fence', () => {
     fc.assert(
       fc.property(bodyArb, (body) => {
@@ -84,7 +84,7 @@ describe('parseFrontMatter — no fence yields empty data', () => {
   });
 });
 
-describe('parseFrontMatter — round-trip of key/value maps', () => {
+describe('parseFrontMatter: round-trip of key/value maps', () => {
   // Build a record of unique keys mapped to values.
   const entriesArb = fc
     .array(fc.tuple(keyArb, valueArb), { minLength: 1, maxLength: 8 })
@@ -172,7 +172,7 @@ describe('parseFrontMatter — round-trip of key/value maps', () => {
   });
 });
 
-describe('parseFrontMatter — colon-bearing values', () => {
+describe('parseFrontMatter: colon-bearing values', () => {
   it('keeps everything after the first colon as the value', () => {
     fc.assert(
       fc.property(keyArb, valueArb, valueArb, (key, left, right) => {

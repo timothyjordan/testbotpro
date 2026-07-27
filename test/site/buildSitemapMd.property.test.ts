@@ -56,7 +56,7 @@ const siteArb = fc.record({
   ),
 });
 
-describe('buildSitemapMd — properties', () => {
+describe('buildSitemapMd: properties', () => {
   it('always begins with `# Sitemap` and ends with exactly one trailing newline', () => {
     fc.assert(
       fc.property(siteArb, fc.array(pageArb, { maxLength: 8 }), (site, pages) => {
@@ -111,7 +111,7 @@ describe('buildSitemapMd — properties', () => {
           .find((l) => l.includes(`[${updPage.title}]`));
         expect(updLine).toBeDefined();
         expect(updLine!.includes('updated ')).toBe(true);
-        expect(updLine!).toContain(` — updated ${stamp}`);
+        expect(updLine!).toContain(`, updated ${stamp}`);
       }),
     );
   });

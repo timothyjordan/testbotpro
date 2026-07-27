@@ -9,7 +9,7 @@ import { buildSitemapMd } from '../../scripts/site/agentReadable.mjs';
 //  - Begins with a `# Sitemap` heading.
 //  - For each page, in order, a bullet with a markdown link from `title` to
 //    absoluteUrl(site.url, page.path), a link to absoluteUrl(site.url, page.mdEndpoint),
-//    and, when `updated` is non-empty, the suffix `" — updated " + updated`.
+//    and, when `updated` is non-empty, the suffix `", updated " + updated`.
 //  - When a page's `updated` is empty, that bullet contains no "updated" suffix.
 //  - Ends with a single trailing newline.
 
@@ -92,7 +92,7 @@ describe('buildSitemapMd', () => {
     expect(out).toContain(`(${mdUrl})`);
   });
 
-  it('appends the `" — updated " + updated` suffix when updated is non-empty', () => {
+  it('appends the `", updated " + updated` suffix when updated is non-empty', () => {
     const site = { name: 'Acme', url: 'https://acme.example' };
     const page = mkPage({
       slug: 'about',
@@ -102,7 +102,7 @@ describe('buildSitemapMd', () => {
       updated: '2026-03-14',
     });
     const out = buildSitemapMd(site, [page]);
-    expect(out).toContain(' — updated 2026-03-14');
+    expect(out).toContain(', updated 2026-03-14');
   });
 
   it('a page with updated: "" produces no "updated" suffix on its line', () => {
@@ -181,7 +181,7 @@ describe('buildSitemapMd', () => {
     const lineB = lines.find((l) => l.includes('[Beta]'));
     expect(lineA).toBeDefined();
     expect(lineB).toBeDefined();
-    expect(lineA!).toContain(' — updated 2025-11-02');
+    expect(lineA!).toContain(', updated 2025-11-02');
     expect(lineB!).not.toContain('updated');
   });
 });

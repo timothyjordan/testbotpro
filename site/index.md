@@ -1,5 +1,5 @@
 ---
-title: Test Bot Pro — adversarial testing agent
+title: Test Bot Pro: adversarial testing agent
 description: testbotpro is an adversarial test-generation CLI. It writes unit, property, and E2E tests from the spec, never the code, so the test oracle can't inherit the bug your coding agent just shipped. Alpha, Apache-2.0, free with no key.
 updated: 2026-07-25
 ---
@@ -33,21 +33,21 @@ discard. The **clean subagent** is the structural barrier that keeps the pass ho
 Four deterministic steps. Inside a coding agent, the model you already pay for fills the
 tests through a clean subagent, so there is no key and no account.
 
-1. **Plan** — build a spec and black-box generation requests from intent. No key.
-2. **Generate** — one clean subagent per request writes tests without reading the code.
-3. **Judge** — run the tests against the real code, reproduce, triage, emit findings.
-4. **Report** — confidence composes; only reproduced spec-violations can block a CI gate.
+1. **Plan**: build a spec and black-box generation requests from intent. No key.
+2. **Generate**: one clean subagent per request writes tests without reading the code.
+3. **Judge**: run the tests against the real code, reproduce, triage, emit findings.
+4. **Report**: confidence composes; only reproduced spec-violations can block a CI gate.
 
 ## Modes
 
 One spec-only stance, aimed at different surfaces:
 
-- **adversarial** — example-based tests probing what the code should and should not do.
-- **property** — seeded property and metamorphic tests (fast-check) that can't encode behavior.
-- **e2e-http** — authorization and negative invariants against a running app.
-- **e2e-browser** — UI-observable Playwright tests.
-- **e2e-cli** — command-line behavior, exit codes, and output contracts.
-- **benchmark --mutation** — mutation score on labeled variants (Stryker, with a built-in fallback).
+- **adversarial**: example-based tests probing what the code should and should not do.
+- **property**: seeded property and metamorphic tests (fast-check) that can't encode behavior.
+- **e2e-http**: authorization and negative invariants against a running app.
+- **e2e-browser**: UI-observable Playwright tests.
+- **e2e-cli**: command-line behavior, exit codes, and output contracts.
+- **benchmark --mutation**: mutation score on labeled variants (Stryker, with a built-in fallback).
 
 ## Proof
 
@@ -81,6 +81,6 @@ in the README (https://github.com/timothyjordan/testbotpro#readme) and SKILL.md.
 
 This page ships a machine-readable source of truth:
 
-- `/index.md` — this document
-- `/llms.txt` — canonical URLs and markdown endpoints
-- `/sitemap.md` and `/sitemap.xml` — full page listing
+- `/index.md`: this document
+- `/llms.txt`: canonical URLs and markdown endpoints
+- `/sitemap.md` and `/sitemap.xml`: full page listing

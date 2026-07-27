@@ -114,7 +114,7 @@ export function buildSitemapMd(site, pages) {
   for (const p of pages) {
     const url = absoluteUrl(site.url, p.path);
     const md = absoluteUrl(site.url, p.mdEndpoint);
-    const when = p.updated ? ` — updated ${p.updated}` : "";
+    const when = p.updated ? `, updated ${p.updated}` : "";
     lines.push(`- [${p.title}](${url}) ([markdown](${md}))${when}`);
   }
   return oneTrailingNewline(lines.join("\n"));
