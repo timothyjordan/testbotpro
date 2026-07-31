@@ -75,40 +75,27 @@ body { position: relative; }
 /* ============ Hero ============ */
 .hero {
   position: relative; overflow: clip;
-  padding: clamp(3rem, 7vw, 6rem) 0 clamp(3rem, 6vw, 5.5rem);
-  background: var(--grad-night);
+  display: flex; align-items: center;
+  min-height: min(92vh, 900px);
+  padding: clamp(4rem, 9vw, 7rem) 0 clamp(4rem, 8vw, 7rem);
+  background: var(--bg) url("/assets/background.webp") center 62% / cover no-repeat;
   border-bottom: 1px solid var(--line-soft);
 }
-.hero__sun, .hero__grid { position: absolute; inset-inline: 0; z-index: var(--z-grid); pointer-events: none; }
-.hero__sun {
-  top: 0; height: 66%;
+@media (max-width: 640px) {
+  .hero { background-image: url("/assets/background-mobile.webp"); min-height: 88vh; }
+}
+/* Animated scene replaces the static webp when JS + motion allow it */
+.hero__scene { position: absolute; inset: 0; width: 100%; height: 100%; z-index: var(--z-grid); display: none; }
+html.scene-live .hero__scene { display: block; }
+.hero__scrim {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
   background:
-    radial-gradient(46% 62% at 50% 96%, oklch(0.80 0.15 55 / 0.85), transparent 62%),
-    radial-gradient(70% 90% at 50% 104%, oklch(0.68 0.24 5 / 0.55), transparent 66%);
-  -webkit-mask-image: radial-gradient(64% 80% at 50% 90%, #000 55%, transparent 78%);
-          mask-image: radial-gradient(64% 80% at 50% 90%, #000 55%, transparent 78%);
-  opacity: 0.9;
+    radial-gradient(78% 50% at 50% 38%, oklch(0.10 0.05 300 / 0.62), transparent 70%),
+    radial-gradient(92% 42% at 50% 74%, oklch(0.10 0.05 300 / 0.45), transparent 76%),
+    linear-gradient(to bottom, oklch(0.14 0.05 290 / 0.4) 0%, transparent 22%, transparent 80%, var(--bg) 100%);
 }
-.hero__grid {
-  top: auto; bottom: 0; height: 52%;
-  background:
-    repeating-linear-gradient(to right, transparent 0 43px, oklch(0.84 0.14 205 / 0.40) 43px 44px),
-    repeating-linear-gradient(to bottom, transparent 0 43px, oklch(0.84 0.14 205 / 0.40) 43px 44px);
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 45%);
-          mask-image: linear-gradient(to bottom, transparent, #000 45%);
-  transform: perspective(320px) rotateX(64deg) scale(2.4);
-  transform-origin: 50% 100%;
-  animation: grid-drift 6s linear infinite;
-}
-/* horizon glow line where grid meets sky */
-.hero::after {
-  content: ""; position: absolute; left: 0; right: 0; bottom: 52%; height: 2px; z-index: var(--z-grid);
-  background: linear-gradient(90deg, transparent, var(--cyan) 30%, var(--magenta) 70%, transparent);
-  filter: blur(0.5px); opacity: 0.8; pointer-events: none;
-}
-@keyframes grid-drift { from { background-position: 0 0, 0 0; } to { background-position: 0 44px, 0 44px; } }
 
-.hero__inner { position: relative; z-index: var(--z-content); text-align: center; }
+.hero__inner { position: relative; z-index: var(--z-content); text-align: center; width: 100%; }
 .hero__emblem { width: clamp(72px, 12vw, 104px); height: auto; margin: 0 auto var(--space-md); filter: drop-shadow(0 0 18px oklch(0.66 0.28 356 / 0.45)); }
 .hero__badges { display: flex; gap: 0.6rem; justify-content: center; flex-wrap: wrap; margin-bottom: var(--space-md); }
 .hero h1 { margin-inline: auto; max-width: 15ch; letter-spacing: -0.02em; }

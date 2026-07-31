@@ -47,7 +47,7 @@ One spec-only stance, aimed at different surfaces:
 - **e2e-http**: authorization and negative invariants against a running app.
 - **e2e-browser**: UI-observable Playwright tests.
 - **e2e-cli**: command-line behavior, exit codes, and output contracts.
-- **benchmark --mutation**: mutation score on labeled variants (Stryker, with a built-in fallback).
+- **benchmark --mutation**: mutation score on labeled variants ([Stryker](https://stryker-mutator.io/), with a built-in fallback).
 
 ## Proof
 
