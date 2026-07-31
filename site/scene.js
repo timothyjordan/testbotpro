@@ -136,8 +136,9 @@
   // ---------- resize ----------
   function resize() {
     const rect = canvas.getBoundingClientRect();
-    W = Math.max(1, Math.round(rect.width));
-    H = Math.max(1, Math.round(rect.height));
+    if (rect.width < 2 || rect.height < 2) return; // not laid out yet; observer will refire
+    W = Math.round(rect.width);
+    H = Math.round(rect.height);
     DPR = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(W * DPR);
     canvas.height = Math.round(H * DPR);
@@ -360,7 +361,15 @@
   // Only animate while the hero is visible and the tab is active.
   document.documentElement.classList.add("scene-live");
   resize();
-  window.addEventListener("resize", resize, { passive: true });
+  // Re-measure whenever the hero's real size changes (late CSS/font layout, window
+  // resize, orientation). This is what keeps the scene filling the hero instead of
+  // freezing at whatever size it had at first paint.
+  if ("ResizeObserver" in window) {
+    new ResizeObserver(() => resize()).observe(canvas);
+  } else {
+    window.addEventListener("resize", resize, { passive: true });
+  }
+  window.addEventListener("load", resize);
   document.addEventListener("visibilitychange", () => (document.hidden ? stop() : start()));
   if ("IntersectionObserver" in window) {
     new IntersectionObserver(
