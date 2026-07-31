@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/site.css">
   <script src="/main.js" defer></script>
+  <script src="/scene.js" defer></script>
 </head>
 <body>
   <div class="atmos" aria-hidden="true"></div>
@@ -44,19 +45,19 @@
   <main id="main">
     <!-- HERO -->
     <section class="hero">
-      <div class="hero__sun" aria-hidden="true"></div>
-      <div class="hero__grid" aria-hidden="true"></div>
+      <canvas id="scene" class="hero__scene" aria-hidden="true"></canvas>
+      <div class="hero__scrim" aria-hidden="true"></div>
       <div class="container hero__inner">
         <img class="hero__emblem" src="/assets/emblem.svg" width="104" height="118" alt="testbotpro emblem: a neon shield over a synthwave sunset">
         <div class="hero__badges">
           <span class="badge-alpha">Alpha</span>
           <span class="badge-alpha badge-plain">Apache-2.0 · Node ≥ 22 · no key</span>
         </div>
-        <h1>Adversarial tests your agent can't fake.</h1>
+        <h1>Tests your agent can't fake.</h1>
         <p class="hero__lede">
           Your coding agent writes the code <strong>and</strong> the tests that pass, so the
           tests inherit its blind spots. <strong>testbotpro</strong> runs a separate,
-          spec-only pass that writes tests from the intended contract, never the
+          adversarial, spec-only pass that writes tests from the intended contract, never the
           implementation, so the oracle can't inherit the bug.
         </p>
         <div class="hero__cta">
@@ -147,7 +148,7 @@
               <div class="mode-row"><dt>e2e-http</dt><dd>Authorization and negative invariants against a running app.</dd></div>
               <div class="mode-row"><dt>e2e-browser</dt><dd>UI-observable Playwright tests from the user's perspective.</dd></div>
               <div class="mode-row"><dt>e2e-cli</dt><dd>Command-line behavior, exit codes, and output contracts.</dd></div>
-              <div class="mode-row"><dt>benchmark --mutation</dt><dd>Mutation score on labeled variants (Stryker, with a built-in fallback).</dd></div>
+              <div class="mode-row"><dt>benchmark --mutation</dt><dd>Mutation score on labeled variants (<a href="https://stryker-mutator.io/" target="_blank" rel="noopener">Stryker</a>, with a built-in fallback).</dd></div>
             </dl>
           </div>
         </div>
