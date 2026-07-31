@@ -125,7 +125,9 @@
     }
   }
   function spawnPalm(side, z) {
-    return { side, z, xoff: rnd(-0.5, 0.6), scale: rnd(0.85, 1.2) };
+    // z0 is the spawn depth, so we can fade the palm in over its first stretch of
+    // travel instead of popping it in at full opacity.
+    return { side, z, z0: z, xoff: rnd(-0.5, 0.6), scale: rnd(0.85, 1.2) };
   }
 
   // ---------- projection ----------
@@ -314,11 +316,12 @@
       const sx = projX(X, p.z);
       const sy = projY(p.z);
       const scale = ((FOCAL * PALM_H) / p.z / palmSpriteH) * p.scale;
-      const near = 1 - Math.min(1, (p.z - Z_NEAR) / 1.4);
-      const far = Math.min(1, (p.z - Z_NEAR) / 3.2);
-      const edge = Math.min(1, (W * 1.15 - Math.abs(sx - cx)) / (W * 0.25));
-      const alpha = Math.max(0, Math.min(1, far) * Math.min(1, edge) * (1 - near * 0.15));
-      if (sy > horizonY - 1) drawPalmAt(sx, sy, scale, -p.side, alpha);
+      // fade in over the first ~2.4 world units after spawn (no pop-in)
+      const fadeIn = Math.min(1, (p.z0 - p.z) / 2.4);
+      // fade out as it slides off the screen edge
+      const edge = Math.max(0, Math.min(1, (W * 1.18 - Math.abs(sx - cx)) / (W * 0.3)));
+      const alpha = Math.max(0, Math.min(1, fadeIn * edge));
+      if (alpha > 0.01 && sy > horizonY - 1) drawPalmAt(sx, sy, scale, -p.side, alpha);
     }
   }
 
