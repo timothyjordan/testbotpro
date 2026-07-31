@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="testbotpro emblem">
+  <title>testbotpro emblem</title>
+  <defs>
+    <linearGradient id="tbp-neon" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff2e9a"/>
+      <stop offset="0.55" stop-color="#9a5cf6"/>
+      <stop offset="1" stop-color="#37e8ff"/>
+    </linearGradient>
+    <linearGradient id="tbp-sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffab5c"/>
+      <stop offset="0.6" stop-color="#ff5b7e"/>
+      <stop offset="1" stop-color="#ff2e9a"/>
+    </linearGradient>
+    <clipPath id="tbp-shield">
+      <path d="M60 8 L104 24 V60 Q104 92 60 112 Q16 92 16 60 V24 Z"/>
+    </clipPath>
+    <filter id="tbp-glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="1.6" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <!-- night field inside the shield -->
+  <g clip-path="url(#tbp-shield)">
+    <rect x="16" y="8" width="88" height="104" fill="#160d2c"/>
+    <rect x="16" y="62" width="88" height="50" fill="#1c1440"/>
+    <!-- sun with scanline gaps -->
+    <g>
+      <circle cx="60" cy="52" r="20" fill="url(#tbp-sun)"/>
+      <g fill="#160d2c">
+        <rect x="40" y="52" width="40" height="2.4"/>
+        <rect x="40" y="58" width="40" height="2.8"/>
+        <rect x="40" y="64" width="40" height="3.4"/>
+      </g>
+    </g>
+    <!-- perspective grid floor -->
+    <g stroke="#37e8ff" stroke-width="0.9" opacity="0.85" fill="none">
+      <line x1="60" y1="72" x2="8"  y2="112"/>
+      <line x1="60" y1="72" x2="30" y2="112"/>
+      <line x1="60" y1="72" x2="60" y2="112"/>
+      <line x1="60" y1="72" x2="90" y2="112"/>
+      <line x1="60" y1="72" x2="112" y2="112"/>
+      <line x1="20" y1="84"  x2="100" y2="84"/>
+      <line x1="12" y1="96"  x2="108" y2="96"/>
+      <line x1="8"  y1="108" x2="112" y2="108"/>
+    </g>
+    <!-- visor slit -->
+    <rect x="34" y="46" width="52" height="7" rx="3.5" fill="#37e8ff" opacity="0.9" filter="url(#tbp-glow)"/>
+  </g>
+
+  <!-- shield border -->
+  <path d="M60 8 L104 24 V60 Q104 92 60 112 Q16 92 16 60 V24 Z"
+        fill="none" stroke="url(#tbp-neon)" stroke-width="3" stroke-linejoin="round" filter="url(#tbp-glow)"/>
+  <!-- corner bolts (cassette-futurism) -->
+  <g fill="#37e8ff">
+    <circle cx="26" cy="26" r="1.7"/><circle cx="94" cy="26" r="1.7"/>
+  </g>
+</svg>

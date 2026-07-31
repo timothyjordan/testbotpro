@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 220" role="img" aria-label="Test Bot Pro — adversarial testing agent">
+  <title>Test Bot Pro — adversarial testing agent</title>
+  <defs>
+    <linearGradient id="bn-neon" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff2e9a"/><stop offset="0.55" stop-color="#9a5cf6"/><stop offset="1" stop-color="#37e8ff"/>
+    </linearGradient>
+    <linearGradient id="bn-sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffab5c"/><stop offset="0.6" stop-color="#ff5b7e"/><stop offset="1" stop-color="#ff2e9a"/>
+    </linearGradient>
+    <linearGradient id="bn-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#140b28"/><stop offset="1" stop-color="#20103a"/>
+    </linearGradient>
+    <clipPath id="bn-shield"><path d="M115 44 L168 63 V108 Q168 146 115 170 Q62 146 62 108 V63 Z"/></clipPath>
+    <filter id="bn-glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="1.8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <!-- night panel -->
+  <rect x="1" y="1" width="678" height="218" rx="18" fill="url(#bn-bg)" stroke="#4a3a7a" stroke-width="1"/>
+
+  <!-- emblem -->
+  <g clip-path="url(#bn-shield)">
+    <rect x="62" y="44" width="106" height="126" fill="#160d2c"/>
+    <rect x="62" y="110" width="106" height="60" fill="#1c1440"/>
+    <circle cx="115" cy="96" r="24" fill="url(#bn-sun)"/>
+    <g fill="#160d2c"><rect x="91" y="96" width="48" height="3"/><rect x="91" y="103" width="48" height="3.4"/><rect x="91" y="110" width="48" height="4"/></g>
+    <g stroke="#37e8ff" stroke-width="1" opacity="0.85" fill="none">
+      <line x1="115" y1="120" x2="54" y2="170"/><line x1="115" y1="120" x2="84" y2="170"/><line x1="115" y1="120" x2="115" y2="170"/>
+      <line x1="115" y1="120" x2="146" y2="170"/><line x1="115" y1="120" x2="176" y2="170"/>
+      <line x1="70" y1="134" x2="160" y2="134"/><line x1="62" y1="148" x2="168" y2="148"/><line x1="56" y1="164" x2="174" y2="164"/>
+    </g>
+    <rect x="85" y="88" width="60" height="8" rx="4" fill="#37e8ff" opacity="0.9" filter="url(#bn-glow)"/>
+  </g>
+  <path d="M115 44 L168 63 V108 Q168 146 115 170 Q62 146 62 108 V63 Z" fill="none" stroke="url(#bn-neon)" stroke-width="3.5" stroke-linejoin="round" filter="url(#bn-glow)"/>
+  <g fill="#37e8ff"><circle cx="74" cy="65" r="2"/><circle cx="156" cy="65" r="2"/></g>
+
+  <!-- wordmark -->
+  <g font-family="'Chakra Petch','Bahnschrift',system-ui,sans-serif" font-weight="700">
+    <text x="212" y="116" font-size="58" letter-spacing="1" filter="url(#bn-glow)">
+      <tspan fill="#ff2e9a">TEST </tspan><tspan fill="#37e8ff">BOT </tspan><tspan fill="#ff2e9a">PRO</tspan>
+    </text>
+    <text x="214" y="150" font-family="'JetBrains Mono',ui-monospace,monospace" font-size="18" letter-spacing="3" fill="#c2bce0">adversarial testing agent</text>
+  </g>
+</svg>

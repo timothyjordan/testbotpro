@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 170" role="img" aria-label="Test Bot Pro — adversarial testing agent">
+  <title>Test Bot Pro — adversarial testing agent</title>
+  <defs>
+    <linearGradient id="lg-neon" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff2e9a"/><stop offset="0.55" stop-color="#9a5cf6"/><stop offset="1" stop-color="#37e8ff"/>
+    </linearGradient>
+    <linearGradient id="lg-sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffab5c"/><stop offset="0.6" stop-color="#ff5b7e"/><stop offset="1" stop-color="#ff2e9a"/>
+    </linearGradient>
+    <clipPath id="lg-shield"><path d="M75 14 L128 33 V78 Q128 116 75 140 Q22 116 22 78 V33 Z"/></clipPath>
+    <filter id="lg-glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="1.8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <!-- emblem -->
+  <g>
+    <g clip-path="url(#lg-shield)">
+      <rect x="22" y="14" width="106" height="126" fill="#160d2c"/>
+      <rect x="22" y="80" width="106" height="60" fill="#1c1440"/>
+      <circle cx="75" cy="66" r="24" fill="url(#lg-sun)"/>
+      <g fill="#160d2c">
+        <rect x="51" y="66" width="48" height="3"/><rect x="51" y="73" width="48" height="3.4"/><rect x="51" y="80" width="48" height="4"/>
+      </g>
+      <g stroke="#37e8ff" stroke-width="1" opacity="0.85" fill="none">
+        <line x1="75" y1="90" x2="14" y2="140"/><line x1="75" y1="90" x2="44" y2="140"/><line x1="75" y1="90" x2="75" y2="140"/>
+        <line x1="75" y1="90" x2="106" y2="140"/><line x1="75" y1="90" x2="136" y2="140"/>
+        <line x1="30" y1="104" x2="120" y2="104"/><line x1="22" y1="118" x2="128" y2="118"/><line x1="16" y1="134" x2="134" y2="134"/>
+      </g>
+      <rect x="45" y="58" width="60" height="8" rx="4" fill="#37e8ff" opacity="0.9" filter="url(#lg-glow)"/>
+    </g>
+    <path d="M75 14 L128 33 V78 Q128 116 75 140 Q22 116 22 78 V33 Z" fill="none" stroke="url(#lg-neon)" stroke-width="3.5" stroke-linejoin="round" filter="url(#lg-glow)"/>
+    <g fill="#37e8ff"><circle cx="34" cy="35" r="2"/><circle cx="116" cy="35" r="2"/></g>
+  </g>
+
+  <!-- wordmark -->
+  <g font-family="'Chakra Petch','Bahnschrift',system-ui,sans-serif" font-weight="700">
+    <text x="168" y="86" font-size="58" letter-spacing="1" filter="url(#lg-glow)">
+      <tspan fill="#ff2e9a">TEST </tspan><tspan fill="#37e8ff">BOT </tspan><tspan fill="#ff2e9a">PRO</tspan>
+    </text>
+    <text x="170" y="120" font-family="'JetBrains Mono',ui-monospace,monospace" font-size="18" letter-spacing="3" fill="#c2bce0">adversarial testing agent</text>
+  </g>
+</svg>

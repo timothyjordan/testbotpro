@@ -1,3 +1,13 @@
+<p align="center">
+  <img src="site/assets/banner.svg" alt="Test Bot Pro — adversarial testing agent" width="600">
+</p>
+
+<p align="center">
+  <strong>adversarial testing agent</strong><br>
+  <a href="https://www.npmjs.com/package/testbotpro">npm</a> ·
+  Apache-2.0 · Node ≥ 22 · <em>alpha</em>
+</p>
+
 # testbotpro (alpha)
 
 **An adversarial testing suite.** A separate pass, optionally on a separate model, that writes
