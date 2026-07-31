@@ -1,0 +1,8 @@
+[
+  { "unit": "isExternalRef", "impl": "scripts/site/agentReadableCheck.mjs", "types": "scripts/site/agentReadableCheck.d.mts", "spec": "test/site/specs/isExternalRef.md" },
+  { "unit": "findExternalRefs", "impl": "scripts/site/agentReadableCheck.mjs", "types": "scripts/site/agentReadableCheck.d.mts", "spec": "test/site/specs/findExternalRefs.md" },
+  { "unit": "parseLlmsUrls", "impl": "scripts/site/agentReadableCheck.mjs", "types": "scripts/site/agentReadableCheck.d.mts", "spec": "test/site/specs/parseLlmsUrls.md" },
+  { "unit": "missingRefs", "impl": "scripts/site/agentReadableCheck.mjs", "types": "scripts/site/agentReadableCheck.d.mts", "spec": "test/site/specs/missingRefs.md" },
+  { "unit": "checkHead", "impl": "scripts/site/agentReadableCheck.mjs", "types": "scripts/site/agentReadableCheck.d.mts", "spec": "test/site/specs/checkHead.md" },
+  { "unit": "robotsHasSitemap", "impl": "scripts/site/agentReadableCheck.mjs", "types": "scripts/site/agentReadableCheck.d.mts", "spec": "test/site/specs/robotsHasSitemap.md" }
+]
