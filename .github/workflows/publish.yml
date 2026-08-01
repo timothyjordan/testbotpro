@@ -1,0 +1,33 @@
+name: publish
+
+# Publishes testbotpro to npm when a version tag is pushed (e.g. v0.3.1).
+#
+# One-time setup (repo owner): add the NPM_TOKEN repo secret (an npm automation token
+# with publish rights). Then cut a release:
+#   git tag v0.3.1 && git push origin v0.3.1
+# The `prepare` / `prepublishOnly` script builds dist/ before publish; the package's
+# `files` allowlist and publishConfig.access=public are already set.
+
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      - run: pnpm install --frozen-lockfile
+      # Gate the publish on the same checks CI runs.
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test:unit
+      - run: pnpm publish --no-git-checks --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
