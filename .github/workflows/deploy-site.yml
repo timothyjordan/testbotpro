@@ -1,0 +1,40 @@
+name: deploy-site
+
+# Publishes the static site/ to Cloudflare Pages on every push to main that touches it.
+#
+# One-time setup (repo owner):
+#   1. Create a Cloudflare Pages project named "testbotpro" (Direct Upload / no framework).
+#   2. Add repo secrets: CLOUDFLARE_API_TOKEN (Pages:Edit) and CLOUDFLARE_ACCOUNT_ID.
+#   3. Point the custom domain testbotpro.dev at the project (the site's canonical URL),
+#      or update the canonical in site/ to the *.pages.dev URL if you keep the default.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "wrangler.toml"
+      - ".github/workflows/deploy-site.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  deployments: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Never publish a site that has regressed on agent-readability.
+      - name: Verify agent-readability
+        run: node scripts/check-agent-readability.mjs
+      - name: Publish to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy site --project-name=testbotpro

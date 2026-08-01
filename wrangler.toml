@@ -1,0 +1,6 @@
+# Cloudflare Pages config for the testbotpro marketing site.
+# `site/` is a prebuilt static directory (no build step); _headers and _redirects in it
+# set the CSP, the .md content types, and the /index.html -> / canonical redirect.
+name = "testbotpro"
+pages_build_output_dir = "site"
+compatibility_date = "2026-08-01"
