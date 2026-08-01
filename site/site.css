@@ -101,11 +101,9 @@ html.scene-live .hero__scene { display: block; }
 .hero__lede { margin: var(--space-md) auto 0; max-width: 56ch; font-size: var(--step-1); color: var(--ink-muted); line-height: 1.55; }
 .hero__lede strong { color: var(--ink); font-weight: 600; }
 .hero__install { max-width: 30rem; margin: var(--space-lg) auto 0; text-align: left; }
-/* Secondary section links under the install command; mirrors the header nav */
-.hero__nav { display: flex; align-items: center; justify-content: center; gap: clamp(0.75rem, 2.5vw, 1.6rem); flex-wrap: wrap; margin-top: var(--space-lg); }
-.hero__nav a { color: var(--ink); text-decoration: none; font-size: var(--step-0); transition: color var(--dur-fast) var(--ease-out); }
-.hero__nav a:hover { color: var(--cyan); }
-.hero__nav .btn { padding: 0.5em 1.1em; }
+/* Section buttons under the install command; Get started is the loud one, the rest muted */
+.hero__nav { display: flex; align-items: center; justify-content: center; gap: 0.7rem; flex-wrap: wrap; margin-top: var(--space-lg); }
+.hero__nav .btn { padding: 0.55em 1.15em; min-height: 40px; font-size: var(--step--1); }
 
 /* Hero entrance choreography */
 @media (prefers-reduced-motion: no-preference) {
@@ -214,10 +212,9 @@ html.js .bars.in .bar__fill { width: var(--w, 0%); }
 .btn:active { transform: translateY(0); }
 .btn--ghost { color: var(--ink); background: transparent; border: 1px solid var(--line); }
 .btn--ghost:hover { border-color: var(--cyan); box-shadow: var(--glow-cyan); background: transparent; }
-@media (prefers-reduced-motion: no-preference) {
-  html.js .hero .btn:first-child { animation: pulse-glow 3.4s var(--ease-out) 1.2s infinite; }
-}
-@keyframes pulse-glow { 0%,100% { box-shadow: 0 0 0 0 oklch(0.66 0.28 356 / 0); } 50% { box-shadow: var(--glow-magenta); } }
+/* Muted secondary button: calmer than the magenta primary */
+.btn--muted { color: var(--ink); background: color-mix(in oklch, var(--surface-2), transparent 10%); border: 1px solid var(--line); }
+.btn--muted:hover { background: color-mix(in oklch, var(--surface-2), transparent 0%); border-color: var(--cyan); box-shadow: var(--glow-cyan); transform: translateY(-1px); }
 
 /* Alpha badge */
 .badge-alpha { display: inline-flex; align-items: center; gap: 0.4em; font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: 0.08em; text-transform: uppercase; color: var(--cyan); padding: 0.25em 0.7em; border: 1px solid var(--line); border-radius: 999px; background: color-mix(in oklch, var(--surface), transparent 30%); }
