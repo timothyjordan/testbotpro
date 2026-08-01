@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Getting started · testbotpro</title>
+  <meta name="description" content="Install testbotpro and run the adversarial pass, in a coding agent with no key or in CI. How it activates, agent rules and hooks, the CLI reference, and how the pieces fit together.">
+
+  <link rel="canonical" href="https://testbotpro.dev/getting-started">
+  <meta name="last_updated" content="2026-08-01">
+  <meta name="robots" content="index,follow">
+  <link rel="alternate" type="text/markdown" href="/getting-started.md" title="Markdown source of truth">
+
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Getting started · testbotpro">
+  <meta property="og:description" content="Install testbotpro and run the adversarial pass, in a coding agent or in CI.">
+  <meta property="og:url" content="https://testbotpro.dev/getting-started">
+  <meta property="og:image" content="https://testbotpro.dev/assets/banner.svg">
+
+  <link rel="icon" href="/assets/emblem-2.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/fonts/fonts.css">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/site.css">
+  <script src="/main.js" defer></script>
+</head>
+<body>
+  <div class="atmos" aria-hidden="true"></div>
+  <a class="skip-link" href="#main" style="position:absolute;left:-999px">Skip to content</a>
+
+  <header class="nav">
+    <a class="nav__brand" href="/">
+      <img src="/assets/emblem-2.svg" alt="" aria-hidden="true">
+      <span class="nav__wordmark">testbotpro</span>
+      <span class="badge-alpha nav__alpha">Alpha</span>
+    </a>
+    <nav class="nav__links" aria-label="Primary">
+      <a class="nav__hideable" href="/#why">The Problem</a>
+      <a class="nav__hideable" href="/#how">How it works</a>
+      <a class="nav__hideable" href="/#modes">Modes</a>
+      <a class="nav__hideable" href="/#proof">Proof</a>
+      <a class="nav__hideable" href="https://github.com/timothyjordan/testbotpro">GitHub</a>
+      <a class="btn" href="/getting-started">Get started</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <!-- PAGE HEADER -->
+    <section class="page-header">
+      <div class="container">
+        <span class="kicker">Getting started</span>
+        <h1>Get testbotpro running.</h1>
+        <p class="page-header__lede">
+          Install the CLI and the agent skill, then let your coding agent write the
+          adversarial tests (no key), or run it headless in CI. Here is the whole flow.
+        </p>
+        <div class="cli page-header__install" data-copy>
+          <div class="cli__bar">
+            <span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span>
+          </div>
+          <pre class="cli__body"><code><span class="cli__prompt">$</span> npx testbotpro install</code></pre>
+        </div>
+        <div class="page-header__links">
+          <a class="btn btn--muted" href="#how">How it works</a>
+          <a class="btn btn--muted" href="#activate">How it activates</a>
+          <a class="btn btn--muted" href="#cli">CLI reference</a>
+          <a class="btn btn--muted" href="https://github.com/timothyjordan/testbotpro">GitHub</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- QUICKSTART -->
+    <section class="section" id="quickstart">
+      <div class="container">
+        <div class="section__head">
+          <h2>Quickstart</h2>
+          <p>Requires Node ≥ 22. Inside a coding agent the model you already pay for writes
+          the tests, so there is no key and no account.</p>
+        </div>
+        <div class="cli" data-copy style="max-width:52rem">
+          <div class="cli__bar">
+            <span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span>
+            <span class="terminal__title">no key, in a coding agent</span>
+          </div>
+          <pre class="cli__body"><code><span class="cli__prompt">$</span> testbotpro plan --unit clamp --impl src/clamp.ts --spec specs/clamp.md --modes adversarial,property
+<span class="cli__prompt">$</span> testbotpro requests   <span class="cli__c"># the agent fills one clean subagent per request</span>
+<span class="cli__prompt">$</span> testbotpro judge      <span class="cli__c"># run against the real code, triage</span>
+<span class="cli__prompt">$</span> testbotpro report</code></pre>
+        </div>
+        <p class="muted-note">Findings land in <code>.testbotpro/work/findings.{md,json,sarif}</code>.</p>
+      </div>
+    </section>
+
+    <div class="divider" aria-hidden="true"><span></span><b></b><span></span></div>
+
+    <!-- HOW IT WORKS -->
+    <section class="section" id="how">
+      <div class="container">
+        <div class="section__head">
+          <h2>How it works</h2>
+          <p>The oracle comes from the spec, never the code. The <strong>clean subagent</strong>
+          is the structural barrier that keeps the pass honest: it writes tests from the public
+          contract and never sees the implementation body.</p>
+        </div>
+
+        <h3 class="flow-title">In a coding agent <span class="flow-title__tag">no key</span></h3>
+        <div class="flow" role="list" aria-label="Coding-agent flow">
+          <div class="flow__node" role="listitem"><span class="flow__k">nudge</span><span class="flow__t">Rules + hooks</span><span class="flow__d">Rules file and an optional Stop hook tell the agent to run the pass.</span></div>
+          <span class="flow__arrow" aria-hidden="true">&rarr;</span>
+          <div class="flow__node" role="listitem"><span class="flow__k">host</span><span class="flow__t">Coding agent</span><span class="flow__d">Claude Code, Cursor, Copilot, and more.</span></div>
+          <span class="flow__arrow" aria-hidden="true">&rarr;</span>
+          <div class="flow__node" role="listitem"><span class="flow__k">skill</span><span class="flow__t">testbotpro skill</span><span class="flow__d">Plans the pass and dispatches clean subagents.</span></div>
+          <span class="flow__arrow" aria-hidden="true">&rarr;</span>
+          <div class="flow__node" role="listitem"><span class="flow__k">cli</span><span class="flow__t">CLI · plan</span><span class="flow__d">Builds a spec and black-box requests. No key.</span></div>
+          <span class="flow__arrow" aria-hidden="true">&rarr;</span>
+          <div class="flow__node is-barrier" role="listitem"><span class="flow__k">barrier</span><span class="flow__t">Clean subagent</span><span class="flow__d">Writes tests from the spec only, never the code.</span></div>
+          <span class="flow__arrow" aria-hidden="true">&rarr;</span>
+          <div class="flow__node" role="listitem"><span class="flow__k">cli</span><span class="flow__t">CLI · judge</span><span class="flow__d">Runs against the real code, reproduces, triages.</span></div>
+          <span class="flow__arrow" aria-hidden="true">&rarr;</span>
+          <div class="flow__node" role="listitem"><span class="flow__k">output</span><span class="flow__t">Findings</span><span class="flow__d">Reproduced spec-violations, ranked by confidence.</span></div>
+        </div>
+
+        <h3 class="flow-title">In CI <span class="flow-title__tag flow-title__tag--key">one key</span></h3>
+        <div class="flow" role="list" aria-label="CI flow">
+          <div class="flow__node" role="listitem"><span class="flow__k">trigger</span><span class="flow__t">CI</span><span class="flow__d">push / pull request</span></div>
+          <span class="flow__arrow" aria-hidden="true">&rarr;</span>
+          <div class="flow__node" role="listitem"><span class="flow__k">one shot</span><span class="flow__t">testbotpro run</span><span class="flow__d">plan &rarr; generate &rarr; judge</span></div>
+          <span class="flow__arrow" aria-hidden="true">&rarr;</span>
+          <div class="flow__node" role="listitem"><span class="flow__k">model</span><span class="flow__t">Provider</span><span class="flow__d">anthropic / openai / command fills the tests.</span></div>
+          <span class="flow__arrow" aria-hidden="true">&rarr;</span>
+          <div class="flow__node" role="listitem"><span class="flow__k">triage</span><span class="flow__t">Judge</span><span class="flow__d">Reproduce, classify, compose confidence.</span></div>
+          <span class="flow__arrow" aria-hidden="true">&rarr;</span>
+          <div class="flow__node is-barrier" role="listitem"><span class="flow__k">gate</span><span class="flow__t">CI gate</span><span class="flow__d">Blocks only on reproduced spec-violations.</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HOW IT ACTIVATES -->
+    <section class="section section--tint" id="activate">
+      <div class="container">
+        <div class="section__head">
+          <h2>How it activates</h2>
+          <p>Installing the skill does not start a daemon. Authoring the tests is the part an
+          agent chooses to do; running the generated Vitest/Playwright files is already
+          deterministic. To make the authoring pass reliable, layer these on.</p>
+        </div>
+
+        <h3 class="sub">1. Agent rules</h3>
+        <p class="muted-note">Drop these into <code>CLAUDE.md</code>, <code>AGENTS.md</code>, <code>.cursorrules</code>, or the equivalent.</p>
+        <div class="cli" data-copy style="max-width:60rem">
+          <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span><span class="terminal__title">rules file</span></div>
+          <pre class="cli__body"><code>## Testing rules
+- Author and update tests with testbotpro, never by hand. Derive the oracle from the
+  spec/intent (task, plan, PR/issue, docstrings, types, README), never the implementation.
+- Per change: pick the changed units, write a spec.md per unit, then run
+  testbotpro plan -&gt; requests -&gt; judge -&gt; classify -&gt; report. One clean subagent per request.
+- Treat a failing generated test as a candidate bug to triage, not noise to delete.</code></pre>
+        </div>
+
+        <h3 class="sub">2. Opt-in Stop hook</h3>
+        <p class="muted-note">A deterministic nudge after every change. Wire it into Claude Code's <code>settings.json</code>.</p>
+        <div class="cli" data-copy style="max-width:60rem">
+          <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span><span class="terminal__title">settings.json</span></div>
+          <pre class="cli__body"><code>{
+  "hooks": {
+    "Stop": [
+      { "hooks": [ { "type": "command",
+        "command": "node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs" } ] }
+    ]
+  }
+}</code></pre>
+        </div>
+
+        <h3 class="sub">3. Install the skill everywhere</h3>
+        <p class="muted-note">Claude Code, Cursor, GitHub Copilot, Gemini CLI, Codex, Windsurf, Antigravity, Cline, OpenCode, Roo Code, and Zed. No network; idempotent.</p>
+        <div class="cli" data-copy style="max-width:60rem">
+          <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span></div>
+          <pre class="cli__body"><code><span class="cli__prompt">$</span> npx -y testbotpro skill            <span class="cli__c"># interactive picker</span>
+<span class="cli__prompt">$</span> npx -y testbotpro skill --project  <span class="cli__c"># install into the current repo</span>
+<span class="cli__prompt">$</span> npx -y testbotpro skill --check    <span class="cli__c"># is your copy out of date?</span></code></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- CI -->
+    <section class="section" id="ci">
+      <div class="container">
+        <div class="section__head">
+          <h2>CI</h2>
+          <p>In CI there is no agent, so a provider fills the tests (the one place a key is
+          needed). The build blocks only on reproduced, high-confidence spec-violations.</p>
+        </div>
+        <div class="cli" data-copy style="max-width:60rem">
+          <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span></div>
+          <pre class="cli__body"><code><span class="cli__prompt">$</span> testbotpro run --targets testbotpro.targets.json --provider anthropic --gate-confidence 0.8</code></pre>
+        </div>
+        <p class="muted-note">The provider is model-agnostic: <code>anthropic</code>, an OpenAI-compatible endpoint (<code>openai</code>), or a shell-out to any model CLI (<code>command</code>). The key lives only here.</p>
+      </div>
+    </section>
+
+    <div class="divider" aria-hidden="true"><span></span><b></b><span></span></div>
+
+    <!-- CLI REFERENCE -->
+    <section class="section" id="cli">
+      <div class="container">
+        <div class="section__head">
+          <h2>CLI reference</h2>
+          <p>Everything the CLI does. Most of it needs no key.</p>
+        </div>
+        <div class="doc-table__wrap">
+          <table class="doc-table">
+            <thead><tr><th>command</th><th>needs a key</th><th>what it does</th></tr></thead>
+            <tbody>
+              <tr><td><code>plan</code></td><td>no</td><td>Build spec + façade generation requests. <code>--modes adversarial,property,e2e-http,e2e-browser,e2e-cli</code>.</td></tr>
+              <tr><td><code>requests</code></td><td>no</td><td>List planned generation requests for an agent/subagent to fill.</td></tr>
+              <tr><td><code>generate</code></td><td>providers only</td><td>Fill the planned tests with a model provider.</td></tr>
+              <tr><td><code>judge</code></td><td>no</td><td>Run the tests against the implementation, triage, emit findings.</td></tr>
+              <tr><td><code>classify</code></td><td>no with <code>--list</code></td><td>List classification requests, or run a provider classifier.</td></tr>
+              <tr><td><code>report</code></td><td>no</td><td>Merge verdicts, recompose confidence, rewrite the reports.</td></tr>
+              <tr><td><code>run</code></td><td>yes</td><td><code>plan &rarr; generate &rarr; judge</code> in one shot, for CI/headless.</td></tr>
+              <tr><td><code>benchmark</code></td><td>yes</td><td>Adversarial-vs-baseline benchmark and leaderboard. <code>--mutation</code>, <code>--engine</code>.</td></tr>
+              <tr><td><code>capabilities</code></td><td>no</td><td>Print harness capabilities used to choose the generation path.</td></tr>
+              <tr><td><code>install</code></td><td>no</td><td>Install the CLI globally and the agent skill, in one step.</td></tr>
+              <tr><td><code>skill</code></td><td>no</td><td>Install, update, or uninstall the agent skill (idempotent).</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer__row">
+      <div>
+        <span class="nav__wordmark" style="font-size:1rem">testbotpro</span>
+        <span style="color:var(--ink-faint)"> · adversarial testing agent · alpha</span>
+      </div>
+      <nav class="footer__links" aria-label="Footer">
+        <a href="/">Home</a>
+        <a href="https://www.npmjs.com/package/testbotpro">npm</a>
+        <a href="https://github.com/timothyjordan/testbotpro">GitHub</a>
+        <a href="https://github.com/timothyjordan/testbotpro/blob/main/LICENSE">Apache-2.0</a>
+        <a href="/llms.txt">llms.txt</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
