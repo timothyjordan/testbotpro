@@ -98,8 +98,8 @@ html.scene-live .hero__scene { display: block; }
 
 .hero__inner { position: relative; z-index: var(--z-content); text-align: center; width: 100%; }
 .hero h1 { margin-inline: auto; max-width: 15ch; letter-spacing: -0.02em; }
-.hero__lede { margin: var(--space-md) auto 0; max-width: 56ch; font-size: var(--step-1); color: var(--ink-muted); line-height: 1.55; }
-.hero__lede strong { color: var(--ink); font-weight: 600; }
+.hero__lede { margin: var(--space-md) auto 0; max-width: 56ch; font-size: var(--step-1); color: oklch(0.94 0.015 288); line-height: 1.55; text-shadow: 0 1px 10px oklch(0.12 0.05 300 / 0.65); }
+.hero__lede strong { color: #fff; font-weight: 600; }
 .hero__install { max-width: 30rem; margin: var(--space-lg) auto 0; text-align: left; }
 /* Section buttons under the install command; Get started is the loud one, the rest muted */
 .hero__nav { display: flex; align-items: center; justify-content: center; gap: 0.7rem; flex-wrap: wrap; margin-top: var(--space-lg); }
