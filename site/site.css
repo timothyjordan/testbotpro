@@ -66,6 +66,7 @@ body { position: relative; }
 .nav__brand { display: inline-flex; align-items: center; gap: 0.6rem; text-decoration: none; }
 .nav__brand img { width: 28px; height: 32px; }
 .nav__wordmark { font-family: var(--font-display); font-weight: 700; font-size: 1.1rem; letter-spacing: 0.02em; color: var(--ink); }
+.nav__alpha { padding: 0.12em 0.5em; font-size: 0.66rem; }
 .nav__links { display: flex; align-items: center; gap: clamp(0.75rem, 2vw, 1.5rem); }
 .nav__links a { color: var(--ink-muted); text-decoration: none; font-size: var(--step--1); transition: color var(--dur-fast) var(--ease-out); }
 .nav__links a:hover { color: var(--cyan); }
@@ -96,26 +97,24 @@ html.scene-live .hero__scene { display: block; }
 }
 
 .hero__inner { position: relative; z-index: var(--z-content); text-align: center; width: 100%; }
-.hero__emblem { width: clamp(72px, 12vw, 104px); height: auto; margin: 0 auto var(--space-md); filter: drop-shadow(0 0 18px oklch(0.66 0.28 356 / 0.45)); }
-.hero__badges { display: flex; gap: 0.6rem; justify-content: center; flex-wrap: wrap; margin-bottom: var(--space-md); }
 .hero h1 { margin-inline: auto; max-width: 15ch; letter-spacing: -0.02em; }
 .hero__lede { margin: var(--space-md) auto 0; max-width: 56ch; font-size: var(--step-1); color: var(--ink-muted); line-height: 1.55; }
 .hero__lede strong { color: var(--ink); font-weight: 600; }
-.hero__cta { display: flex; gap: 0.8rem; justify-content: center; flex-wrap: wrap; margin-top: var(--space-lg); }
 .hero__install { max-width: 30rem; margin: var(--space-lg) auto 0; text-align: left; }
+/* Secondary section links under the install command; mirrors the header nav */
+.hero__nav { display: flex; align-items: center; justify-content: center; gap: clamp(0.75rem, 2.5vw, 1.6rem); flex-wrap: wrap; margin-top: var(--space-lg); }
+.hero__nav a { color: var(--ink); text-decoration: none; font-size: var(--step-0); transition: color var(--dur-fast) var(--ease-out); }
+.hero__nav a:hover { color: var(--cyan); }
+.hero__nav .btn { padding: 0.5em 1.1em; }
 
 /* Hero entrance choreography */
 @media (prefers-reduced-motion: no-preference) {
-  html.js .hero__emblem { animation: rise-in 0.8s var(--ease-expo) both; }
-  html.js .hero__badges { animation: rise-in 0.7s var(--ease-expo) 0.08s both; }
-  html.js .hero h1 { animation: rise-in 0.8s var(--ease-expo) 0.16s both; }
-  html.js .hero__lede { animation: rise-in 0.8s var(--ease-expo) 0.26s both; }
-  html.js .hero__cta { animation: rise-in 0.8s var(--ease-expo) 0.36s both; }
-  html.js .hero__install { animation: rise-in 0.8s var(--ease-expo) 0.46s both; }
-  html.js .hero__emblem { animation-name: emblem-in; }
+  html.js .hero h1 { animation: rise-in 0.8s var(--ease-expo) 0.05s both; }
+  html.js .hero__lede { animation: rise-in 0.8s var(--ease-expo) 0.16s both; }
+  html.js .hero__install { animation: rise-in 0.8s var(--ease-expo) 0.28s both; }
+  html.js .hero__nav { animation: rise-in 0.8s var(--ease-expo) 0.4s both; }
 }
 @keyframes rise-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
-@keyframes emblem-in { from { opacity: 0; transform: translateY(10px) scale(0.9); } to { opacity: 1; transform: none; } }
 
 /* ============ Sections ============ */
 .section { padding: var(--space-2xl) 0; }

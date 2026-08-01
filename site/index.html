@@ -17,7 +17,7 @@
   <meta property="og:url" content="https://testbotpro.dev/">
   <meta property="og:image" content="https://testbotpro.dev/assets/banner.svg">
 
-  <link rel="icon" href="/assets/emblem.svg" type="image/svg+xml">
+  <link rel="icon" href="/assets/emblem-2.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/fonts/fonts.css">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/site.css">
@@ -30,13 +30,15 @@
 
   <header class="nav">
     <a class="nav__brand" href="/">
-      <img src="/assets/emblem.svg" alt="" aria-hidden="true">
+      <img src="/assets/emblem-2.svg" alt="" aria-hidden="true">
       <span class="nav__wordmark">testbotpro</span>
+      <span class="badge-alpha nav__alpha">Alpha</span>
     </a>
     <nav class="nav__links" aria-label="Primary">
+      <a class="nav__hideable" href="#why">The Problem</a>
       <a class="nav__hideable" href="#how">How it works</a>
       <a class="nav__hideable" href="#modes">Modes</a>
-      <a href="#proof">Proof</a>
+      <a class="nav__hideable" href="#proof">Proof</a>
       <a class="nav__hideable" href="https://github.com/timothyjordan/testbotpro">GitHub</a>
       <a class="btn" href="#install">Get started</a>
     </nav>
@@ -48,11 +50,6 @@
       <canvas id="scene" class="hero__scene" aria-hidden="true"></canvas>
       <div class="hero__scrim" aria-hidden="true"></div>
       <div class="container hero__inner">
-        <img class="hero__emblem" src="/assets/emblem.svg" width="104" height="118" alt="testbotpro emblem: a neon shield over a synthwave sunset">
-        <div class="hero__badges">
-          <span class="badge-alpha">Alpha</span>
-          <span class="badge-alpha badge-plain">Apache-2.0 · Node ≥ 22 · no key</span>
-        </div>
         <h1>Tests your agent can't fake.</h1>
         <p class="hero__lede">
           Your coding agent writes the code <strong>and</strong> the tests that pass, so the
@@ -60,10 +57,6 @@
           adversarial, spec-only pass that writes tests from the intended contract, never the
           implementation, so the oracle can't inherit the bug.
         </p>
-        <div class="hero__cta">
-          <a class="btn" href="#install">Install the agent</a>
-          <a class="btn btn--ghost" href="#proof">See the proof</a>
-        </div>
         <div class="cli hero__install" data-copy>
           <div class="cli__bar">
             <span class="cli__dot cli__dot--m"></span>
@@ -72,6 +65,14 @@
           </div>
           <pre class="cli__body"><code><span class="cli__prompt">$</span> npx testbotpro install</code></pre>
         </div>
+        <nav class="hero__nav" aria-label="Jump to a section">
+          <a href="#why">The Problem</a>
+          <a href="#how">How it works</a>
+          <a href="#modes">Modes</a>
+          <a href="#proof">Proof</a>
+          <a href="https://github.com/timothyjordan/testbotpro">GitHub</a>
+          <a class="btn" href="#install">Get started</a>
+        </nav>
       </div>
     </section>
 
