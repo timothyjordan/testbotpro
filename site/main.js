@@ -10,26 +10,51 @@
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // --- Copy buttons on CLI blocks ---
+  // Copy `text`, using the async Clipboard API when available (secure contexts) and a
+  // textarea + execCommand fallback otherwise (e.g. plain http on a LAN IP).
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {
+      /* fall through to the legacy path */
+    }
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "-9999px";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+
   document.querySelectorAll(".cli[data-copy] .cli__bar").forEach((bar) => {
     const source = bar.closest(".cli").querySelector(".cli__body");
-    if (!source || !navigator.clipboard) return;
+    if (!source) return;
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "copy";
     btn.textContent = "copy";
     btn.setAttribute("aria-label", "Copy command to clipboard");
     btn.addEventListener("click", async () => {
-      try {
-        await navigator.clipboard.writeText(source.innerText.trim());
-        btn.textContent = "copied";
-        btn.dataset.copied = "1";
-        setTimeout(() => {
-          btn.textContent = "copy";
-          delete btn.dataset.copied;
-        }, 1600);
-      } catch {
-        /* clipboard blocked; the command stays selectable */
-      }
+      // Copy the command itself, without the leading "$ " shell prompt.
+      const text = source.innerText.replace(/^[ \t]*\$[ \t]?/gm, "").trim();
+      const ok = await copyText(text);
+      btn.textContent = ok ? "copied" : "copy failed";
+      if (ok) btn.dataset.copied = "1";
+      setTimeout(() => {
+        btn.textContent = "copy";
+        delete btn.dataset.copied;
+      }, 1600);
     });
     bar.appendChild(btn);
   });
