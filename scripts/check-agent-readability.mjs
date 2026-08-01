@@ -87,7 +87,8 @@ function main() {
       if (!u.startsWith(SITE_ORIGIN)) { fail(`llms.txt: off-site URL ${u}`); continue; }
       let path = u.slice(SITE_ORIGIN.length) || "/";
       if (path === "/") path = "/index.html";
-      if (!files.has(path)) fail(`llms.txt: ${u} does not resolve (${path})`);
+      // A clean URL (e.g. /getting-started) resolves to the .html file Cloudflare Pages serves.
+      if (!files.has(path) && !files.has(path + ".html")) fail(`llms.txt: ${u} does not resolve (${path})`);
     }
   }
 
