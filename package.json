@@ -1,6 +1,6 @@
 {
   "name": "testbotpro",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Adversarial testing suite: a separate pass that writes unit + E2E tests from an independent, spec-only perspective to catch bugs the author/planner missed.",
   "license": "Apache-2.0",
   "type": "module",
