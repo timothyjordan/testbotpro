@@ -70,7 +70,10 @@ function addTargetOptions(cmd: Command): Command {
     .option('--types <file>', 'single target: file the façade is built from (.d.ts); defaults to --impl')
     .option('--package <name>', 'single target: resolve impl+types from an installed package in node_modules')
     .option('--spec <file>', 'single target: spec markdown file')
-    .option('--modes <csv>', 'generation modes (adversarial, property)', 'adversarial')
+    // Derived from PLANNABLE_MODES so the help can never drift from what
+    // resolveModes actually accepts: the hardcoded list went stale and hid
+    // e2e-http, e2e-browser, and e2e-cli from `--help` through 0.4.0.
+    .option('--modes <csv>', `generation modes (${PLANNABLE_MODES.join(', ')})`, 'adversarial')
     .option('-w, --work <dir>', 'work directory', DEFAULT_WORK);
 }
 
