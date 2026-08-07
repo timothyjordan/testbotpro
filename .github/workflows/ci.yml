@@ -4,6 +4,12 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Manual trigger, so CI can be run on demand against any ref. Needed to
+  # recover from an Actions outage: when runs stop queueing (an exhausted
+  # spending limit does this silently), the pushes that should have been
+  # checked are already in the past, and there is otherwise no way to ask CI
+  # to verify a ref without pushing a throwaway commit to force a trigger.
+  workflow_dispatch:
 
 jobs:
   build:
