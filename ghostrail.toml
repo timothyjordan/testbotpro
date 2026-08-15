@@ -17,7 +17,8 @@ prompt = "ghostrail/prompts/resolve-issue.md"
 # default allowed_tools = ["Read", "Edit", "Write", "Bash", "Grep", "Glob"]
 
 [backend]
-kind = "local-worktree"        # zero infrastructure; git worktree in place
+kind = "container"
+image = "ghostrail-factory:local"
 
 [gate]                         # the oracle: mirrors .github/workflows/ci.yml exactly
 # CI has no separate build step: `pnpm install` runs the `prepare` hook, which
