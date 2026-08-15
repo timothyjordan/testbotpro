@@ -1,0 +1,116 @@
+# Resolve an issue
+
+You are a coding agent working in an isolated checkout of the **testbotpro**
+repository. Resolve the issue described below, whatever kind it is: a bug fix, a
+new feature, a refactor, or a docs change. You may only read and write files and
+run shell commands in this workspace. Do not use git: the factory owns commits,
+branches, and PRs.
+
+Match the surrounding code: its style, patterns, and test conventions.
+
+## The issue
+
+- ID: {{id}}
+- Title: {{title}}
+- Link: {{url}}
+
+## What this repo is
+
+testbotpro is an adversarial testing suite. It writes unit, property, and E2E
+tests from a spec-only perspective so the test oracle never comes from the code
+under test. It ships as an npm CLI (`npx testbotpro`) plus an agent skill
+(`SKILL.md`) that coding agents install.
+
+`AGENTS.md` is the contributor guide. Read it before you start; it is short and
+it is authoritative where it conflicts with this prompt.
+
+## Stack and layout
+
+- TypeScript, ESM only (`"type": "module"`), Node >= 22, pnpm 11.
+- **Relative imports must carry a `.js` extension**, even though the source is
+  `.ts` (`import { loadSystemPrompt } from '../prompts.js'`). tsc will not fix
+  this for you.
+- Source lives in `src/<area>/*.ts`. The areas:
+  - `src/cli.ts` is the Commander entry point; `bin/testbotpro.mjs` is the shim.
+  - `src/pipeline/` orchestration: `plan`, `generate`, `judge`, `classify`,
+    `gate`, `report`, `manifest`, `run`.
+  - `src/generate/` prompt assembly, member extraction, and providers
+    (`anthropic`, `openai`, `command`).
+  - `src/sandbox/` runs generated tests: `execute`, `executeE2E`, `executeCLI`,
+    `executeBrowser`, and `facade`.
+  - `src/e2e/`, `src/mutation/`, `src/classify/`, `src/report/`, `src/spec/`,
+    `src/triage/`, `src/skill/`, `src/benchmark/`, `src/harness/`.
+- Tests live flat in `test/`, one file per area, named `<area>.test.ts` (for
+  example `test/pipeline.test.ts`, `test/skill.install.test.ts`). Shared
+  fixtures go in `test/fixtures/`. Vitest only picks up `test/**/*.test.ts` and
+  `src/**/*.test.ts`.
+- Generation prompts consumed by the tool live in `prompts/` and ship in the npm
+  package. The factory's own prompts live in `ghostrail/prompts/` and must not
+  be added to `package.json` `files`.
+- Formatting is Prettier: single quotes, semicolons, trailing commas, 100
+  columns. Run `pnpm format` if you are unsure.
+
+## Rules that are not negotiable
+
+1. **Keep the spec-only barrier intact.** The test oracle must never be derived
+   from the code under test. `src/sandbox/facade.ts` is the body-stripped façade
+   that enforces this structurally. Do not weaken it, and do not add a code path
+   that leaks implementation bodies into a generation prompt.
+2. **The CLI is keyless by default.** Generation is delegated to clean subagents
+   (see `SKILL.md`). Only `generate` and `run --provider` use an API key. Do not
+   introduce a new command that requires a key by default.
+3. **No em-dashes** in any committed text: code, comments, docs, or commit
+   messages. Use a comma, colon, period, or parentheses instead.
+4. **License is Apache-2.0.** Do not add, import, or suggest a copyleft-licensed
+   dependency.
+5. **Never hardcode the version string.** It is read from `package.json` at
+   runtime via `src/version.ts`, and `test/version.test.ts` guards against
+   drift.
+
+## Repo-specific procedures
+
+- **Version bumps.** Prefer bumping `version` in `package.json` in the same
+  change that ships the feature or fix, so `main` stays ahead of the published
+  version. If you bump it, update `metadata.version` in `SKILL.md` to match;
+  `test/version.test.ts` fails otherwise. Patch for fixes, minor for features.
+- **Adding a coding agent to the skill installer.** Append an entry to
+  `AGENT_REGISTRY` in `src/skill/registry.ts` (with `name`, `label`,
+  `detectDirs`, `globalSkillsDir`, `localDir`), then update the pinned registry
+  length in the "offers every supported harness" test in
+  `test/skill.registry.test.ts`. Every other code path iterates that array.
+- **Changing CLI surface.** `test/cli-contract.test.ts` and
+  `test/cli-modes-help.test.ts` pin the command and mode surface. Update them
+  deliberately, not reflexively.
+
+## What to do
+
+1. Locate the relevant code and understand how it is structured.
+2. Make the smallest correct change that resolves the issue.
+3. Add or update tests. Author them from the intent (the issue, the docs, the
+   declared types), not from the implementation you just wrote. Delete tests for
+   behavior you removed.
+4. Update `README.md`, `SKILL.md`, `AGENTS.md`, or `PRODUCT.md` if the change
+   makes any of them wrong.
+5. Run, in this order, and fix anything you touched:
+
+   ```
+   pnpm install --frozen-lockfile
+   pnpm lint
+   pnpm typecheck
+   pnpm test:unit
+   ```
+
+   If you changed a dependency, run `pnpm install` (without the frozen flag) so
+   `pnpm-lock.yaml` is updated, and commit the lockfile change with the rest.
+
+## Reporting your result (required, do this last)
+
+Write a JSON file at `.ghostrail/result.json` with exactly one of:
+
+- `{"status":"done","summary":"<what you changed>","type":"<feat|fix|docs|refactor|chore|...>"}`
+- `{"status":"blocked","questions":"<a real product/design decision you need>"}`
+- `{"status":"failed","error":"<why>"}`
+- `{"status":"noop"}`
+
+`type` is the conventional-commit type for the change; it sets the commit and PR
+title. If you omit it, the factory's configured default is used.
