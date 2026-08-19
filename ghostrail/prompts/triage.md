@@ -12,6 +12,10 @@ two output files below.
 - Title: {{title}}
 - Link: {{url}}
 
+### Description
+
+{{description}}
+
 ## Repo context for judging scope
 
 testbotpro is a single-package TypeScript CLI (ESM, Node >= 22, pnpm, Vitest).
