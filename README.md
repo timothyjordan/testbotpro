@@ -206,7 +206,7 @@ for the exact subagent dispatch.
 | `catches` | no | Print the persistent catch log: gate-worthy bugs found across every past `report`, the ones your regular test suite never ran. `--json` for the raw log. |
 | `run` | yes | `plan -> generate(provider) -> judge` in one shot, for CI/headless. |
 | `capabilities` | no | Print harness capabilities used to choose the generation path. |
-| `benchmark` | yes | Run the adversarial-vs-baseline benchmark and render a leaderboard. `--mutation`, `--engine`, `--max-mutants`. |
+| `benchmark` | yes | Run the adversarial-vs-baseline benchmark and render a leaderboard. `--mutation`, `--engine`, `--max-mutants`, `--classify`, `--gate-confidence`. |
 | `install` | no | Install testbotpro globally (`npm install -g`) and then install the agent skill, in one step. Accepts the `skill` flags. |
 | `skill` | no | Install, update, or uninstall the agent skill for your coding agents (idempotent). `--link`, `--project`, `--check`, `--agent`, `uninstall`. |
 
@@ -249,6 +249,14 @@ that matters in practice, catching a real bug the author already shipped.
 Reproduce with `testbotpro benchmark --corpus ts-mini` (add `--mutation` for the second table) and an
 `ANTHROPIC_API_KEY` (about $2 to $3 per view at the Opus tier). The run records the provider and model in
 `benchmark/results/*-results.json`.
+
+**Classifier precision** (`testbotpro benchmark --corpus ts-mini --classify`): the corpus gives ground
+truth for free (a candidate-bug finding that fails on the buggy implementation and passes on the correct
+one is a true spec-violation; one that fails on both encodes a wrong test). This mode runs the real
+stage-2 classifier over every candidate-bug finding and scores precision (fraction of true violations it
+labels `spec-violation`) plus the false-block rate (wrong tests whose composed confidence would still
+clear the CI gate). Needs an `ANTHROPIC_API_KEY`; results land in
+`benchmark/results/*-classifier-precision.{md,json}`.
 
 ## CI (the one keyed path)
 

@@ -4,7 +4,7 @@ description: Use whenever you author or update unit, property, or E2E tests in a
 license: Apache-2.0
 compatibility: Requires Node.js 22+ and npx. The CLI runs as `npx testbotpro`; it bundles its own vitest and fast-check, so the target project does not need them installed. Needs a host agent that can spawn a clean subagent with isolated context (Claude Code reports cleanSubagent:true); other harnesses fall back to advisory mode.
 metadata:
-  version: "0.5.0"
+  version: "0.6.0"
   homepage: https://github.com/timothyjordan/testbotpro
   source: https://github.com/timothyjordan/testbotpro
   package: https://www.npmjs.com/package/testbotpro

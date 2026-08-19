@@ -283,6 +283,13 @@ program
   .option('--mutation', 'mutation mode: score each suite by mutants killed (the eval spine)')
   .option('--engine <id>', 'mutation engine (stryker | builtin); default stryker')
   .option('--max-mutants <n>', 'cap mutants scored per source', (v) => Number(v))
+  .option(
+    '--classify',
+    'classifier-precision mode: score the stage-2 classifier against corpus ground truth (needs a real provider key)',
+  )
+  .option('--gate-confidence <n>', 'confidence a wrong test must clear to count as a false block (classify mode)', (v) =>
+    Number(v),
+  )
   .action(
     async (opts: {
       corpus: string;
@@ -291,6 +298,8 @@ program
       mutation?: boolean;
       engine?: string;
       maxMutants?: number;
+      classify?: boolean;
+      gateConfidence?: number;
     }) => {
       const { runBenchmark } = await import('./benchmark/run.js');
       await runBenchmark({
@@ -300,6 +309,8 @@ program
         mutation: opts.mutation,
         engine: opts.engine as 'stryker' | 'builtin' | undefined,
         maxMutants: opts.maxMutants,
+        classify: opts.classify,
+        gateConfidence: opts.gateConfidence,
       });
     },
   );
