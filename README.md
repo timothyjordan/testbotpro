@@ -187,8 +187,11 @@ testbotpro classify --list
 testbotpro report
 ```
 
-Findings land in `.testbotpro/work/findings.{md,json,sarif}`. See [`SKILL.md`](SKILL.md) for the full
-agent flow and [`harness/claude/README.md`](harness/claude/README.md) for the exact subagent dispatch.
+Findings land in `.testbotpro/work/findings.{md,json,sarif}`. Every gate-worthy finding `report`
+confirms also lands in `.testbotpro/work/catches.{json,md}`, a persistent, append-only log across runs,
+so `testbotpro catches` always shows the running tally of bugs your regular test suite never ran. See
+[`SKILL.md`](SKILL.md) for the full agent flow and [`harness/claude/README.md`](harness/claude/README.md)
+for the exact subagent dispatch.
 
 ## CLI reference
 
@@ -200,6 +203,7 @@ agent flow and [`harness/claude/README.md`](harness/claude/README.md) for the ex
 | `judge` | no | Run the tests against the implementation, triage, emit findings. |
 | `classify` | no with `--list` | List classification requests for the agent (`--list`), or run a provider classifier. |
 | `report` | no | Merge verdicts, recompose confidence, rewrite the reports. |
+| `catches` | no | Print the persistent catch log: gate-worthy bugs found across every past `report`, the ones your regular test suite never ran. `--json` for the raw log. |
 | `run` | yes | `plan -> generate(provider) -> judge` in one shot, for CI/headless. |
 | `capabilities` | no | Print harness capabilities used to choose the generation path. |
 | `benchmark` | yes | Run the adversarial-vs-baseline benchmark and render a leaderboard. `--mutation`, `--engine`, `--max-mutants`. |

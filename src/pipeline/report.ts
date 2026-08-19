@@ -11,6 +11,7 @@ import {
 import { renderFindingsMarkdown } from '../report/markdown.js';
 import { renderSarif } from '../report/sarif.js';
 import type { ClassifierResult, Finding } from '../triage/types.js';
+import { recordCatches } from './catches.js';
 import type { JudgeResult, JudgeUnitResult } from './types.js';
 
 export interface ReportOptions {
@@ -48,6 +49,17 @@ export async function runReport(opts: ReportOptions): Promise<JudgeResult> {
     JSON.stringify(renderSarif(units), null, 2),
     'utf8',
   );
+
+  // Track gate-worthy findings (post-classification, so a later demotion to
+  // spec-ambiguity/test-wrong never gets logged as a catch) in the persistent
+  // catch log, keyed so re-running report never double-counts.
+  const newCatches = await recordCatches(opts.work, findings);
+  if (newCatches.length > 0) {
+    console.log(
+      `${newCatches.length} new catch(es) your regular test suite never ran; ` +
+        `see ${join(opts.work, 'catches.md')}`,
+    );
+  }
 
   console.log(markdown);
   return { units, findings };

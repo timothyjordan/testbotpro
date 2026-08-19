@@ -4,7 +4,7 @@ description: Use whenever you author or update unit, property, or E2E tests in a
 license: Apache-2.0
 compatibility: Requires Node.js 22+ and npx. The CLI runs as `npx testbotpro`; it bundles its own vitest and fast-check, so the target project does not need them installed. Needs a host agent that can spawn a clean subagent with isolated context (Claude Code reports cleanSubagent:true); other harnesses fall back to advisory mode.
 metadata:
-  version: "0.4.1"
+  version: "0.5.0"
   homepage: https://github.com/timothyjordan/testbotpro
   source: https://github.com/timothyjordan/testbotpro
   package: https://www.npmjs.com/package/testbotpro
@@ -178,6 +178,10 @@ npx testbotpro report --work <project>/.testbotpro/work
 Merges verdicts, composes confidence, rewrites the reports. Surface spec-violations
 (real bugs) and spec-ambiguities (questions for the user, never blocking)
 separately.
+
+Every gate-worthy finding `report` confirms is also appended to the persistent catch log
+(`<work>/catches.{json,md}`), so `npx testbotpro catches` always shows the running tally of bugs
+the project's own test suite never ran, across every past run, not just this one.
 
 ## Keep the barrier honest
 

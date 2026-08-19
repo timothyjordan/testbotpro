@@ -143,6 +143,16 @@ describe('classify handshake + report (offline, no key)', () => {
     // spec-violation + the invalid-capped candidate-bug appear; ambiguity does not.
     expect(sarifResults).toHaveLength(2);
     expect(sarifResults.some((r) => r.properties.classification === 'spec-violation')).toBe(true);
+
+    // Only the confirmed spec-violation is tracked as a catch: the ambiguity
+    // never blocked, and the garbage-classifier finding was capped below the
+    // gate, so neither pollutes the persistent log.
+    const { readCatchLog } = await import('../src/pipeline/catches.js');
+    const catchLog = await readCatchLog(WORK);
+    expect(catchLog.catches).toHaveLength(1);
+    expect(catchLog.catches[0]!.testName).toBe(violation.testName);
+    expect(catchLog.catches[0]!.classification).toBe('spec-violation');
+    expect(existsSync(join(WORK, 'catches.md'))).toBe(true);
   }, 60_000);
 
   it('skipping classification entirely leaves mechanical findings untouched', async () => {
@@ -160,5 +170,11 @@ describe('classify handshake + report (offline, no key)', () => {
       expect(f.classifier).toBeUndefined();
       expect(f.confidence).toBe(1); // clean fidelity, full reproduction, no cap
     }
+
+    // Mechanical candidate bugs at full confidence already clear the gate, so
+    // they land in the catch log even without ever being classified.
+    const { readCatchLog } = await import('../src/pipeline/catches.js');
+    const catchLog = await readCatchLog(work);
+    expect(catchLog.catches).toHaveLength(result.findings.length);
   }, 120_000);
 });

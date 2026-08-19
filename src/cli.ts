@@ -197,6 +197,19 @@ program
   });
 
 program
+  .command('catches')
+  .description(
+    "Print the persistent catch log: gate-worthy bugs testbotpro found that never ran in the project's own test suite (no key).",
+  )
+  .option('-w, --work <dir>', 'work directory', DEFAULT_WORK)
+  .option('--json', 'print the raw catch log as JSON instead of Markdown')
+  .action(async (opts: { work: string; json?: boolean }) => {
+    const { readCatchLog, renderCatchLogMarkdown } = await import('./pipeline/catches.js');
+    const log = await readCatchLog(opts.work);
+    console.log(opts.json ? JSON.stringify(log, null, 2) : renderCatchLogMarkdown(log.catches));
+  });
+
+program
   .command('capabilities')
   .description('Print harness capabilities used to choose the in-agent generation path.')
   .option('--harness <id>', 'harness id (claude-code | codex | cursor)')
