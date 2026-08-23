@@ -1,0 +1,9 @@
+{
+  "template": "code-local",
+  "version": "0.9.0",
+  "files": {
+    "prompts/resolve-issue.md": "55c5ce84246586d3786bc3e76d015b59ad3f077779736f6ab30f3ff7b83ea334",
+    "prompts/respond.md": "ea38dc57a9641b30f5af2b98960a70f4b2ea1ec02502552eb26180ad83bee019",
+    "prompts/triage.md": "1f7155acb4c52207b77cf3096881cc16834b61fb32981ead6452f2f30c8878c6"
+  }
+}
