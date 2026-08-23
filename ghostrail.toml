@@ -2,7 +2,7 @@
 # Point it at a repo and a tracker queue; it resolves issues and opens PRs you merge.
 
 [factory]
-name = "code-local"
+name = "testbotpro"
 base_branch = "main"
 
 [source]
