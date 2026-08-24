@@ -6,8 +6,8 @@ large to fix in one pass and, if so, propose how to break it into smaller,
 ordered sub-issues. Do not use git and do not change any source files except the
 two output files below.
 
+<!-- ghostrail:managed id="item" -->
 ## The issue
-
 - ID: {{id}}
 - Title: {{title}}
 - Link: {{url}}
@@ -15,6 +15,16 @@ two output files below.
 ### Description
 
 {{description}}
+<!-- /ghostrail:managed -->
+
+<!-- ghostrail:managed id="prior-discussion" -->
+## Prior discussion
+
+If `.ghostrail/comments.md` exists, read it. It holds the comment thread on
+this issue, oldest first, and it can include a question a previous triage pass
+asked and a human's reply. Treat an already-answered question as settled and
+act on the answer; do not ask it again.
+<!-- /ghostrail:managed -->
 
 ## Repo context for judging scope
 
@@ -71,6 +81,7 @@ Never propose a sub-issue that weakens the spec-only barrier in
    when you produced a plan, or `{"status":"blocked","questions":"<what you need>"}`
    if you genuinely cannot decide without a human.
 
+<!-- ghostrail:managed id="triage-schema" -->
 ## `.ghostrail/triage.json` schema
 
 Atomic (no split):
@@ -94,8 +105,10 @@ Split into sub-issues:
 
 - `dependsOn` lists the indices of earlier sub-issues (0-based, all strictly
   less than the current one) that must be done first.
-- Keep titles imperative and specific. Each sub-issue should stand on its own,
-  and should name the `src/` area it lands in when that is knowable.
+- Keep titles imperative and specific. Each sub-issue should stand on its own.
+<!-- /ghostrail:managed -->
+
+Name the `src/` area each sub-issue lands in when that is knowable.
 
 The factory creates the sub-issues (unassigned) and a human assigns each to the
 bot to start work; the parent leaves the triage queue.
