@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" viewBox="0 0 146 171">
+  <!-- Generator: Adobe Illustrator 30.6.0, SVG Export Plug-In . SVG Version: 2.1.4 Build 109)  -->
+  <defs>
+    <style>
+      .st0, .st1, .st2 {
+        fill: none;
+      }
+
+      .st3 {
+        fill: #1c1440;
+      }
+
+      .st1 {
+        stroke: #37e8ff;
+        stroke-width: .9px;
+      }
+
+      .st4 {
+        fill: url(#linear-gradient);
+      }
+
+      .st5 {
+        fill: #37e8ff;
+      }
+
+      .st6 {
+        filter: url(#tbp-glow);
+      }
+
+      .st2 {
+        stroke: url(#linear-gradient1);
+        stroke-linejoin: round;
+        stroke-width: 3px;
+      }
+
+      .st7 {
+        opacity: .85;
+      }
+
+      .st8 {
+        fill: #160d2c;
+      }
+
+      .st9 {
+        clip-path: url(#clippath);
+      }
+    </style>
+    <clipPath id="clippath">
+      <path class="st0" d="M72.8,33.6l44,16v36c0,21.33-14.67,38.67-44,52-29.33-13.33-44-30.67-44-52v-36l44-16Z"/>
+    </clipPath>
+    <linearGradient id="linear-gradient" x1="-863.23" y1="614.62" x2="-863.23" y2="613.62" gradientTransform="translate(34601.8 24642.6) scale(40 -40)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffab5c"/>
+      <stop offset=".6" stop-color="#ff5b7e"/>
+      <stop offset="1" stop-color="#ff2e9a"/>
+    </linearGradient>
+    <filter id="tbp-glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur result="b" stdDeviation="1.6"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <linearGradient id="linear-gradient1" x1="-875.94" y1="622.04" x2="-874.94" y2="621.04" gradientTransform="translate(77115.4001 64720.9999) scale(88 -104)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ff2e9a"/>
+      <stop offset=".55" stop-color="#9a5cf6"/>
+      <stop offset="1" stop-color="#37e8ff"/>
+    </linearGradient>
+  </defs>
+  <g class="st9">
+    <g>
+      <rect class="st8" x="28.8" y="33.6" width="88" height="104"/>
+      <rect class="st3" x="28.8" y="87.6" width="88" height="50"/>
+      <g>
+        <circle class="st4" cx="72.8" cy="77.6" r="20"/>
+        <g>
+          <rect class="st8" x="52.8" y="77.6" width="40" height="2.4"/>
+          <rect class="st8" x="52.8" y="83.6" width="40" height="2.8"/>
+          <rect class="st8" x="52.8" y="89.6" width="40" height="3.4"/>
+        </g>
+      </g>
+      <g class="st7">
+        <line class="st1" x1="72.8" y1="97.6" x2="20.8" y2="137.6"/>
+        <line class="st1" x1="72.8" y1="97.6" x2="42.8" y2="137.6"/>
+        <line class="st1" x1="72.8" y1="97.6" x2="72.8" y2="137.6"/>
+        <line class="st1" x1="72.8" y1="97.6" x2="102.8" y2="137.6"/>
+        <line class="st1" x1="72.8" y1="97.6" x2="124.8" y2="137.6"/>
+        <line class="st1" x1="32.8" y1="109.6" x2="112.8" y2="109.6"/>
+        <line class="st1" x1="24.8" y1="117.6" x2="120.8" y2="117.6"/>
+        <line class="st1" x1="20.8" y1="130.16" x2="124.8" y2="130.16"/>
+        <line class="st1" x1="31.14" y1="97.6" x2="119.94" y2="97.6"/>
+        <line class="st1" x1="72.8" y1="97.6" x2="24.8" y2="121.6"/>
+        <line class="st1" x1="72.8" y1="97.6" x2="120.8" y2="121.6"/>
+        <line class="st1" x1="72.8" y1="97.6" x2="32.8" y2="109.6"/>
+        <line class="st1" x1="73.62" y1="97.58" x2="112.8" y2="109.6"/>
+        <line class="st1" x1="16.33" y1="103.59" x2="129.27" y2="103.59"/>
+        <line class="st1" x1="72.8" y1="97.58" x2="16.33" y2="103.59"/>
+        <line class="st1" x1="72.8" y1="97.6" x2="129.27" y2="103.59"/>
+      </g>
+    </g>
+  </g>
+  <g class="st6">
+    <path class="st2" d="M72.8,33.6l44,16v36c0,21.33-14.67,38.67-44,52-29.33-13.33-44-30.67-44-52v-36l44-16Z"/>
+  </g>
+  <g>
+    <circle class="st5" cx="38.8" cy="51.6" r="1.7"/>
+    <circle class="st5" cx="106.8" cy="51.6" r="1.7"/>
+  </g>
+</svg>

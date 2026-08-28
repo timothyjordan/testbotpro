@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Test Bot Pro: adversarial testing agent</title>
+  <meta name="description" content="testbotpro is an adversarial test-generation CLI. It writes unit, property, and E2E tests from the spec, never the code, so the test oracle can't inherit the bug your coding agent just shipped. Alpha, Apache-2.0, free with no key.">
+
+  <link rel="canonical" href="https://testbotpro.dev/">
+  <meta name="last_updated" content="2026-07-25">
+  <meta name="robots" content="index,follow">
+  <link rel="alternate" type="text/markdown" href="/index.md" title="Markdown source of truth">
+
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Test Bot Pro: adversarial testing agent">
+  <meta property="og:description" content="Adversarial test generation. The oracle comes from the spec, never the code under test.">
+  <meta property="og:url" content="https://testbotpro.dev/">
+  <meta property="og:image" content="https://testbotpro.dev/assets/banner.svg">
+
+  <link rel="icon" href="/assets/emblem-2.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/fonts/fonts.css">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/site.css">
+  <script src="/main.js" defer></script>
+  <script src="/scene.js" defer></script>
+</head>
+<body>
+  <div class="atmos" aria-hidden="true"></div>
+  <a class="skip-link" href="#main" style="position:absolute;left:-999px">Skip to content</a>
+
+  <header class="nav">
+    <a class="nav__brand" href="/">
+      <img src="/assets/emblem-2.svg" alt="" aria-hidden="true">
+      <span class="nav__wordmark">testbotpro</span>
+      <span class="badge-alpha nav__alpha">Alpha</span>
+    </a>
+    <nav class="nav__links" aria-label="Primary">
+      <a class="nav__hideable" href="#why">The Problem</a>
+      <a class="nav__hideable" href="#how">How it works</a>
+      <a class="nav__hideable" href="#modes">Modes</a>
+      <a class="nav__hideable" href="#proof">Proof</a>
+      <a class="nav__hideable" href="https://github.com/timothyjordan/testbotpro">GitHub</a>
+      <a class="btn" href="/getting-started">Get started</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <!-- HERO -->
+    <section class="hero">
+      <canvas id="scene" class="hero__scene" aria-hidden="true"></canvas>
+      <div class="hero__scrim" aria-hidden="true"></div>
+      <div class="container hero__inner">
+        <h1>Tests your agent can't fake.</h1>
+        <p class="hero__lede">
+          Your coding agent writes the code <strong>and</strong> the tests that pass, so the
+          tests inherit its blind spots. <strong>testbotpro</strong> runs a separate,
+          adversarial, spec-only pass that writes tests from the intended contract, never the
+          implementation, so the oracle can't inherit the bug.
+        </p>
+        <div class="cli hero__install" data-copy>
+          <div class="cli__bar">
+            <span class="cli__dot cli__dot--m"></span>
+            <span class="cli__dot cli__dot--c"></span>
+            <span class="cli__dot"></span>
+          </div>
+          <pre class="cli__body"><code><span class="cli__prompt">$</span> npx testbotpro install</code></pre>
+        </div>
+        <nav class="hero__nav" aria-label="Jump to a section">
+          <a class="btn btn--muted" href="#why">The Problem</a>
+          <a class="btn btn--muted" href="#how">How it works</a>
+          <a class="btn btn--muted" href="#modes">Modes</a>
+          <a class="btn btn--muted" href="#proof">Proof</a>
+          <a class="btn btn--muted" href="https://github.com/timothyjordan/testbotpro">GitHub</a>
+          <a class="btn" href="/getting-started">Get started</a>
+        </nav>
+      </div>
+    </section>
+
+    <!-- PROBLEM -->
+    <section class="section" id="why">
+      <div class="container">
+        <div class="section__head" data-reveal>
+          <span class="kicker">The problem</span>
+          <h2>Same-agent tests bake in the bug.</h2>
+          <p>
+            Most LLM test generators write tests against the implementation and keep only
+            the ones that pass. That turns the author's behavior, bugs included, into the
+            oracle. A 2024 study found such filtered tools caught <strong>0%</strong> of
+            injected bugs while validating most of them into the suite as "correct."
+          </p>
+        </div>
+        <div class="contrast">
+          <div class="them" data-reveal>
+            <h3>Write-and-keep-passing</h3>
+            <p>The test reads the code, then asserts what the code already does. A wrong
+            implementation produces a green, wrong test.</p>
+            <span class="verdict">// bug shipped, test agrees</span>
+          </div>
+          <div class="us" data-reveal>
+            <h3>Spec-only adversary</h3>
+            <p>The writer never sees the implementation body, only public signatures, types,
+            and a normalized spec. A test that <em>fails</em> is the signal.</p>
+            <span class="verdict">// bug shipped, test catches it</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="divider" aria-hidden="true"><span></span><b></b><span></span></div>
+
+    <!-- HOW / PIPELINE -->
+    <section class="section" id="how">
+      <div class="container">
+        <div class="section__head" data-reveal>
+          <h2>The oracle comes from the spec, never the code.</h2>
+          <p>Four deterministic steps. In a coding agent, the model you already pay for fills
+          the tests through a clean subagent, so there is no key and no account.</p>
+        </div>
+        <div class="pipeline">
+          <div class="pipe" data-reveal><div class="pipe__bar"></div><h3>Plan</h3><p>Build a spec and black-box requests from intent.</p></div>
+          <div class="pipe" data-reveal><div class="pipe__bar"></div><h3>Generate</h3><p>A clean subagent writes tests without reading the code.</p></div>
+          <div class="pipe" data-reveal><div class="pipe__bar"></div><h3>Judge</h3><p>Run against the real code, reproduce, triage findings.</p></div>
+          <div class="pipe" data-reveal><div class="pipe__bar"></div><h3>Report</h3><p>Confidence composes; only real violations gate CI.</p></div>
+        </div>
+        <p class="note-strong" data-reveal>
+          The <strong>clean subagent</strong> is the structural barrier that keeps the pass
+          honest. It cannot be contaminated by the implementation it is testing.
+        </p>
+      </div>
+    </section>
+
+    <!-- MODES -->
+    <section class="section section--tint" id="modes">
+      <div class="container">
+        <div class="section__head" data-reveal>
+          <h2>One spec, many adversaries.</h2>
+          <p>Every mode writes from the same spec-only stance, aimed at a different surface.</p>
+        </div>
+        <div class="terminal" data-reveal>
+          <div class="terminal__bar">
+            <span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span>
+            <span class="terminal__title">testbotpro plan --modes</span>
+          </div>
+          <div class="terminal__body">
+            <div class="cmd"><span class="cli__prompt">$</span> testbotpro plan --modes adversarial,property,e2e-http,e2e-browser,e2e-cli</div>
+            <dl>
+              <div class="mode-row"><dt>adversarial</dt><dd>Example-based tests probing what the code should and should not do.</dd></div>
+              <div class="mode-row"><dt>property</dt><dd>Seeded property and metamorphic tests (fast-check) that can't encode behavior.</dd></div>
+              <div class="mode-row"><dt>e2e-http</dt><dd>Authorization and negative invariants against a running app.</dd></div>
+              <div class="mode-row"><dt>e2e-browser</dt><dd>UI-observable Playwright tests from the user's perspective.</dd></div>
+              <div class="mode-row"><dt>e2e-cli</dt><dd>Command-line behavior, exit codes, and output contracts.</dd></div>
+              <div class="mode-row"><dt>benchmark --mutation</dt><dd>Mutation score on labeled variants (<a href="https://stryker-mutator.io/" target="_blank" rel="noopener">Stryker</a>, with a built-in fallback).</dd></div>
+            </dl>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="divider" aria-hidden="true"><span></span><b></b><span></span></div>
+
+    <!-- PROOF -->
+    <section class="section" id="proof">
+      <div class="container">
+        <div class="section__head" data-reveal>
+          <span class="kicker">The proof</span>
+          <h2>Measured on known-buggy code.</h2>
+          <p>Pinned run on the 13-unit <code>ts-mini</code> corpus, <code>claude-opus-4-8</code>,
+          measured 2026-06-11. Generation never sees the implementation.</p>
+        </div>
+
+        <div class="bars" data-reveal>
+          <div class="bar">
+            <div class="bar__label">spec-only adversarial<b>bug-catch rate</b></div>
+            <div class="bar__track"><div class="bar__fill win" style="--w:100%">100%</div></div>
+          </div>
+          <div class="bar">
+            <div class="bar__label">write-and-keep-passing<b>baseline</b></div>
+            <div class="bar__track"><div class="bar__fill lose" style="--w:2%">0%</div></div>
+          </div>
+          <p class="bars__foot">
+            And it stays honest on correct code: <b>99% spec-fidelity</b>, versus 62% for the
+            baseline, which fails on the correct implementation more than a third of the time
+            because it baked the bug into the oracle.
+          </p>
+        </div>
+
+        <div class="finding" data-reveal>
+          <div class="finding__top">
+            <span class="finding__tag">spec-violation</span>
+            <span class="finding__where">radash · trim() · confidence 0.85</span>
+          </div>
+          <div class="finding__body">
+            <p style="margin-bottom:var(--space-sm)">Caught in the wild. The docs say
+            <em>"like the builtin trim function"</em>, but the default only strips spaces,
+            not tabs or newlines. The maintained suite never tested it.</p>
+            <div class="cli" data-copy>
+              <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span></div>
+              <pre class="cli__body"><code>trim('\thello\t')   // =&gt; '\thello\t'   (builtin .trim() =&gt; 'hello')
+trim('  hello  ')   // =&gt; 'hello'        (spaces only)</code></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- AGENT-READABLE -->
+    <section class="section" id="agents">
+      <div class="container">
+        <div class="agentnote" data-reveal>
+          <h2>Agents read this page too.</h2>
+          <p style="margin-top:var(--space-sm);color:var(--ink-muted)">Humans get the neon;
+          agents get the source of truth. This page ships a clean markdown twin and a
+          machine index, so a coding agent can read it without reverse-engineering the DOM.</p>
+          <div class="endpoints">
+            <a href="/index.md"><code>/index.md</code></a>
+            <a href="/llms.txt"><code>/llms.txt</code></a>
+            <a href="/sitemap.md"><code>/sitemap.md</code></a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer__row">
+      <div>
+        <span class="nav__wordmark" style="font-size:1rem">testbotpro</span>
+        <span style="color:var(--ink-faint)"> · adversarial testing agent · alpha</span>
+      </div>
+      <nav class="footer__links" aria-label="Footer">
+        <a href="https://www.npmjs.com/package/testbotpro">npm</a>
+        <a href="https://github.com/timothyjordan/testbotpro">GitHub</a>
+        <a href="https://github.com/timothyjordan/testbotpro/blob/main/LICENSE">Apache-2.0</a>
+        <a href="/llms.txt">llms.txt</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

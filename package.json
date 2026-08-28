@@ -40,6 +40,8 @@
     "format": "prettier --write .",
     "test:unit": "vitest run",
     "test:watch": "vitest",
+    "site:agents": "node scripts/site/build-agent-readable.mjs",
+    "site:agents:check": "node scripts/site/build-agent-readable.mjs --check",
     "benchmark": "tsx src/cli.ts benchmark",
     "benchmark:leaderboard": "tsx src/cli.ts benchmark --corpus ts-mini --out benchmark/results/bugcatch && tsx src/cli.ts benchmark --corpus ts-mini --mutation --out benchmark/results/mutation"
   },
