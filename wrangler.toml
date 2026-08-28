@@ -1,0 +1,16 @@
+# Cloudflare Workers (static assets) config for the testbotpro marketing site.
+#
+# The site/ directory is prebuilt static HTML, so there is no build step, and the site
+# is public (no gate), so there is no Worker entrypoint: this is an assets-only Worker.
+# The _headers and _redirects in site/ set the CSP, the .md content types, and the
+# /index.html -> / and /getting-started.html -> /getting-started canonical redirects.
+#
+# Deploy is handled by Cloudflare Workers Builds: connect the repo in the dashboard
+# (Workers & Pages -> Create -> Workers -> Import a repository), production branch main,
+# empty build command, deploy command `npx wrangler deploy`. No GitHub secrets required.
+# Then attach the custom domain testbotpro.dev to the Worker.
+name = "testbotpro"
+compatibility_date = "2026-08-28"
+
+[assets]
+directory = "./site"
