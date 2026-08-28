@@ -1,0 +1,35 @@
+name: publish
+
+# Publishes testbotpro to npm when a version tag is pushed (e.g. v0.6.0).
+#
+# Release flow (see AGENTS.md): bump `version` in package.json (and SKILL.md's
+# metadata.version) inside the PR that ships the change, so main stays ahead of the
+# published version. To release, tag the merged commit and push the tag:
+#   git tag v0.6.0 && git push origin v0.6.0
+# One-time setup: add the NPM_TOKEN repo secret (an npm automation token with publish
+# rights). `prepublishOnly` builds dist/; the files allowlist and publishConfig.access are
+# already set.
+
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      - run: pnpm install --frozen-lockfile
+      # Same gates as CI; test:unit also guards package.json/SKILL.md version drift.
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test:unit
+      - run: pnpm publish --no-git-checks --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
