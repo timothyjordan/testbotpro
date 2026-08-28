@@ -15,8 +15,10 @@ export function parseFrontMatter(md) {
   const text = String(md).replace(/\r\n/g, "\n");
   // The `\n?` before the closing fence lets an empty block (`---\n---\n`) match too.
   const m = /^---\n([\s\S]*?)\n?---[ \t]*\n?/.exec(text);
-  if (!m) return { data: {}, body: text };
-  const data = {};
+  if (!m) return { data: Object.create(null), body: text };
+  // Null-prototype object so keys like `__proto__`, `constructor`, and `prototype` are
+  // stored as ordinary own properties instead of mutating the prototype chain.
+  const data = Object.create(null);
   for (const line of m[1].split("\n")) {
     if (!line.trim() || line.trimStart().startsWith("#")) continue;
     const idx = line.indexOf(":");
