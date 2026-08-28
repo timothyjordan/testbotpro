@@ -25,6 +25,7 @@
     "harness",
     "SKILL.md",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "engines": {

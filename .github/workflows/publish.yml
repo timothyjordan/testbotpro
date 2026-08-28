@@ -1,0 +1,45 @@
+name: publish
+
+# Publishes testbotpro to npm when a version tag is pushed (e.g. v0.6.0), using npm
+# Trusted Publishing (OIDC): no NPM_TOKEN, and provenance is attached automatically.
+#
+# One-time setup (repo owner), in the testbotpro package settings on npmjs.com:
+#   Package -> Settings -> Trusted Publisher -> add:
+#     Provider: GitHub Actions
+#     Repository: timothyjordan/testbotpro
+#     Workflow filename: publish.yml
+#     (leave Environment blank, to match this workflow)
+#
+# Release flow (see AGENTS.md): bump `version` in package.json (and SKILL.md's
+# metadata.version) inside the PR that ships the change, so main stays ahead of the
+# published version. To release, tag the merged commit and push it:
+#   git tag v0.6.0 && git push origin v0.6.0
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  id-token: write # required for OIDC trusted publishing
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Same gates as CI; test:unit also guards package.json/SKILL.md version drift.
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test:unit
+      # Trusted Publishing needs a recent npm (>= 11.5.1); Node 22 ships npm 10. Publish
+      # with the npm CLI so it performs the OIDC exchange (no token). prepublishOnly builds
+      # dist/; publishConfig.access=public and the files allowlist are already set.
+      - run: npm install -g npm@latest
+      - run: npm publish
