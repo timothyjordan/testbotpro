@@ -1,0 +1,130 @@
+import { randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir, platform } from 'node:os';
+import { join } from 'node:path';
+import { NAME, VERSION } from './version.js';
+
+/**
+ * Anonymous CLI usage analytics via the GA4 Measurement Protocol.
+ *
+ * Privacy posture: we send only the command name, its mode(s), success/failure, the
+ * testbotpro and Node versions, and the OS platform. Never source code, spec/test
+ * content, file paths, or repository identifiers. It is opt-out (see analyticsDisabled),
+ * off in CI, and completely inert until a GA destination is configured.
+ */
+
+// GA4 destination. Empty by default, so everything below is a no-op until these are
+// provided, either baked in at build time (replace the constants) or via the env vars.
+const MEASUREMENT_ID = process.env.TESTBOTPRO_GA_MEASUREMENT_ID ?? '';
+const API_SECRET = process.env.TESTBOTPRO_GA_API_SECRET ?? '';
+
+const INFO_URL = 'https://github.com/timothyjordan/testbotpro#analytics';
+const SEND_TIMEOUT_MS = 1500;
+
+/** A value is "on" unless it is absent, empty, "0", "false", or "off". */
+export function isTruthyFlag(value: string | undefined): boolean {
+  if (value === undefined) return false;
+  const v = value.trim().toLowerCase();
+  return v !== '' && v !== '0' && v !== 'false' && v !== 'off' && v !== 'no';
+}
+
+/**
+ * Whether analytics is switched off. Honors TESTBOTPRO_NO_ANALYTICS and the community
+ * DO_NOT_TRACK standard, and is always off in CI (we never phone home from automation).
+ */
+export function analyticsDisabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return (
+    isTruthyFlag(env.TESTBOTPRO_NO_ANALYTICS) ||
+    isTruthyFlag(env.DO_NOT_TRACK) ||
+    isTruthyFlag(env.CI)
+  );
+}
+
+/** Whether a GA destination is configured. When false, nothing is sent. */
+export function isConfigured(): boolean {
+  return MEASUREMENT_ID !== '' && API_SECRET !== '';
+}
+
+/** Build the GA4 Measurement Protocol request body for one event. Pure. */
+export function buildEvent(
+  clientId: string,
+  name: string,
+  params: Record<string, string | number | boolean>,
+): { client_id: string; events: Array<{ name: string; params: Record<string, string | number | boolean> }> } {
+  return { client_id: clientId, events: [{ name, params }] };
+}
+
+function configDir(): string {
+  const xdg = process.env.XDG_CONFIG_HOME;
+  const base = xdg && xdg.trim() !== '' ? xdg : join(homedir(), '.config');
+  return join(base, 'testbotpro');
+}
+
+/** A stable, anonymous per-install id (random UUID), created once and cached on disk. */
+export function clientId(): string {
+  const file = join(configDir(), 'client-id');
+  try {
+    if (existsSync(file)) {
+      const cached = readFileSync(file, 'utf8').trim();
+      if (cached) return cached;
+    }
+    const id = randomUUID();
+    mkdirSync(configDir(), { recursive: true });
+    writeFileSync(file, `${id}\n`);
+    return id;
+  } catch {
+    // Home not writable (sandbox, read-only fs): use an ephemeral id for this run only.
+    return randomUUID();
+  }
+}
+
+/** Print the one-time analytics notice (once per install) when analytics is active. */
+export function maybeFirstRunNotice(): void {
+  if (analyticsDisabled() || !isConfigured()) return;
+  const marker = join(configDir(), 'analytics-notice-shown');
+  try {
+    if (existsSync(marker)) return;
+    mkdirSync(configDir(), { recursive: true });
+    process.stderr.write(
+      `\n${NAME} collects anonymous usage analytics (which commands run, success/failure, ` +
+        `${NAME} + Node version, OS) to improve the tool. No code, file paths, or content are sent.\n` +
+        `Opt out any time with TESTBOTPRO_NO_ANALYTICS=1 (or DO_NOT_TRACK=1). Details: ${INFO_URL}\n\n`,
+    );
+    writeFileSync(marker, 'shown\n');
+  } catch {
+    // Non-fatal: a missing notice must never block the CLI.
+  }
+}
+
+/**
+ * Report a CLI command to GA4. Fire-and-forget with a short timeout; any failure
+ * (offline, blocked, timeout) is swallowed so analytics can never slow or break a run.
+ * A no-op when opted out or unconfigured.
+ */
+export async function trackCommand(
+  command: string,
+  extra: Record<string, string | number | boolean> = {},
+): Promise<void> {
+  if (analyticsDisabled() || !isConfigured()) return;
+  const body = JSON.stringify(
+    buildEvent(clientId(), 'cli_command', {
+      command,
+      version: VERSION,
+      node: process.versions.node,
+      os: platform(),
+      ...extra,
+    }),
+  );
+  const url =
+    `https://www.google-analytics.com/mp/collect` +
+    `?measurement_id=${encodeURIComponent(MEASUREMENT_ID)}&api_secret=${encodeURIComponent(API_SECRET)}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
+  try {
+    await fetch(url, { method: 'POST', body, signal: controller.signal });
+  } catch {
+    // fire-and-forget
+  } finally {
+    clearTimeout(timer);
+  }
+}

@@ -19,3 +19,6 @@ benchmark/results/
 # Playwright artifacts (emitted into work dirs; never the repo root)
 test-results/
 playwright-report/
+
+# Partytown lib copied in at deploy time by the analytics injector
+site/~partytown/

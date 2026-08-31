@@ -7,6 +7,7 @@ import { resolveProvider } from './generate/providers/resolve.js';
 import { resolvePackageTarget } from './pipeline/resolvePackage.js';
 import type { TargetInput } from './pipeline/types.js';
 import { loadDotenv } from './env.js';
+import { maybeFirstRunNotice, trackCommand } from './telemetry.js';
 
 // Pick up a local .env / .env.local (e.g. ANTHROPIC_API_KEY) before any command
 // resolves a provider. The real environment always wins; this only fills gaps.
@@ -416,7 +417,21 @@ addSkillFlags(
   if (result.exitCode !== 0) process.exitCode = result.exitCode;
 });
 
-program.parseAsync(process.argv).catch((err: unknown) => {
-  console.error(err instanceof Error ? err.message : err);
-  process.exit(1);
+// Anonymous usage analytics (opt-out, off in CI, inert until a GA destination is set).
+let invokedCommand = 'unknown';
+program.hook('preAction', (_thisCommand, actionCommand) => {
+  invokedCommand = actionCommand.name();
 });
+
+maybeFirstRunNotice();
+
+program
+  .parseAsync(process.argv)
+  .then(async () => {
+    await trackCommand(invokedCommand, { outcome: 'success' });
+  })
+  .catch(async (err: unknown) => {
+    await trackCommand(invokedCommand, { outcome: 'error' });
+    console.error(err instanceof Error ? err.message : err);
+    process.exit(1);
+  });

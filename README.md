@@ -284,6 +284,35 @@ pnpm lint
 pnpm benchmark      # the adversarial-vs-baseline thesis demo (needs ANTHROPIC_API_KEY)
 ```
 
+## Analytics
+
+testbotpro collects **anonymous usage analytics** so we can see how it is used and improve
+it. It is opt-out, off in CI, and completely inert unless a Google Analytics destination is
+configured.
+
+**What is collected:** which command ran, its mode(s), success or failure, the testbotpro
+and Node versions, and the OS platform. **Never** your source code, spec or test content,
+file paths, or repository identifiers.
+
+**Opt out** any time, honored on the CLI and the website:
+
+```bash
+export TESTBOTPRO_NO_ANALYTICS=1   # or the community standard:
+export DO_NOT_TRACK=1
+```
+
+Analytics is also disabled automatically when `CI` is set. A one-time notice is printed on
+first use when analytics is active.
+
+**Configuring the destination (maintainers).** Nothing is sent until these are set, so the
+published package ships inert:
+
+- CLI (GA4 Measurement Protocol): `TESTBOTPRO_GA_MEASUREMENT_ID` and `TESTBOTPRO_GA_API_SECRET`.
+- Website (GA4 via Partytown): set `PUBLIC_GA_ID` as a Cloudflare Workers Builds environment
+  variable and set the build command to `node scripts/site/inject-analytics.mjs`. The
+  snippet is injected at deploy time only, so the committed source stays clean and
+  agent-readable.
+
 ## License
 
 Apache-2.0, with an all-permissive dependency graph. Mutation testing uses **Stryker (Apache-2.0)**

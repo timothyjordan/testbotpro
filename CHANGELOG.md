@@ -8,6 +8,14 @@ of the published npm version.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-08-31
+### Added
+- Anonymous, opt-out usage analytics via Google Analytics (TJ-1279): CLI events (command,
+  mode, success/failure, testbotpro and Node versions, OS) through the GA4 Measurement
+  Protocol, and website analytics via Partytown. Gated by a GA destination and inert until
+  configured; opt out with `TESTBOTPRO_NO_ANALYTICS` or `DO_NOT_TRACK`, and off in CI. No
+  code, paths, or content are ever sent.
+
 ## [0.6.0] - 2026-08-28
 ### Added
 - M1: property/metamorphic plugin with a staged classifier, confidence triage, and SARIF
