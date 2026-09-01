@@ -249,16 +249,58 @@ the request.
 ## 3. Plan: the request file is the writer's entire universe
 
 The `plan` step is deterministic and keyless. For every unit and every mode, it writes one
-request file (`src/pipeline/plan.ts`) holding exactly four fields:
+request file (`src/pipeline/plan.ts`) with five fields:
 
 ```json
 { "unit": "...", "mode": "...", "specText": "...", "facade": "...", "importSpecifier": "@subject" }
 ```
 
-That is the full payload. No implementation path, no source, no diff. The path to your
-code lives only in a separate manifest that the judge step reads later, after the tests
-are already written. Whoever writes the tests next, a clean subagent or a paid provider,
-only ever sees these requests.
+Here is a real one, produced by running `plan` against the `clamp` example that ships in
+this repo:
+
+```json
+{
+  "unit": "clamp",
+  "mode": "adversarial",
+  "specText": "# clamp\n\n> Constrain a number to the inclusive range [min, max].\n\n## Should\n- return the value unchanged when it is within [min, max]\n- return min when the value is below min\n- return max when the value is above max\n\n## Should not\n- never return a value greater than max\n- never return a value less than min\n",
+  "facade": "/** Constrain a number to the inclusive range [min, max]. */\nexport declare function clamp(value: number, min: number, max: number): number;",
+  "importSpecifier": "@subject"
+}
+```
+
+Two of those fields hold whole documents, so they are hard to read with the newlines
+escaped. `specText` is the spec, exactly as written:
+
+```markdown
+# clamp
+
+> Constrain a number to the inclusive range [min, max].
+
+## Should
+
+- return the value unchanged when it is within [min, max]
+- return min when the value is below min
+- return max when the value is above max
+
+## Should not
+
+- never return a value greater than max
+- never return a value less than min
+```
+
+And `facade` is the signature and the docstring:
+
+```ts
+/** Constrain a number to the inclusive range [min, max]. */
+export declare function clamp(value: number, min: number, max: number): number;
+```
+
+That is the whole payload. The writer gets the intended behavior, the shape of the thing,
+and a name to import it by. It does not get the path to your file, your source, or the
+diff. Your implementation path lives in a separate manifest that the judge step reads
+later, after the tests are written, and for E2E targets the app or CLI configuration lives
+there too. Whoever writes the tests next, a clean subagent or a paid provider, only ever
+sees these requests.
 
 ## 4. Isolation in the subagent
 
