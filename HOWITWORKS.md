@@ -15,7 +15,7 @@ All of that value depends on where the claim came from.
 Ask a coding agent to test the code it just wrote and the cheapest path is to run the
 function, look at what comes out, and assert that. Nothing about this is malicious. It is
 the shortest route to a green suite, and a green suite is what it was asked for. But a
-test written that way passes by construction. It encodes the current behavior, bugs
+test written that way is guaranteed to pass. It records the current behavior, bugs
 included, and then guards the bug. If the function forgets to reject a malformed input,
 the test records that malformed input is accepted, and every future run confirms it. The
 bug becomes the oracle.
@@ -45,7 +45,7 @@ fail a build.
   - [The one invariant](#the-one-invariant)
   - [Who does what](#who-does-what)
   - [1. Spec generation (the oracle)](#1-spec-generation-the-oracle)
-    - [What the generated draft can and cannot give you](#what-the-generated-draft-can-and-cannot-give-you)
+    - [Limitations of generated drafts](#limitations-of-generated-drafts)
     - [Headings decide how much a claim can matter](#headings-decide-how-much-a-claim-can-matter)
     - [Negative claims](#negative-claims)
   - [2. The façade (the structural barrier)](#2-the-façade-the-structural-barrier)
@@ -133,11 +133,12 @@ spec per unit, in the spec grammar, with your acceptance criteria landing under
 `## Acceptance criteria`. You review the result. What cannot be automated is deciding what
 the code is supposed to do, not typing it out.
 
-### What the generated draft can and cannot give you
+### Limitations of generated drafts
 
 The `spec` command proposes only the claims it can derive from what it can see, which is
-the type signature and the docstring: type postconditions, totality, immutability, and
-some proposed algebraic properties. It cannot know the acceptance criteria in your issue,
+the type signature and the docstring: what the return type guarantees, whether the
+function always returns a value, whether it leaves its inputs unchanged, and a few
+proposed properties such as round-trips and idempotence. It cannot know the acceptance criteria in your issue,
 and it cannot know anything your types do not encode. It also files everything it proposes
 under the weakest headings, so nothing it writes can fail a build on its own.
 
@@ -149,8 +150,8 @@ self-check (`src/spec/scaffold.ts`, `src/spec/invariants.ts`).
 
 ### Headings decide how much a claim can matter
 
-The heading a bullet sits under is a typed field. The parser reads it, maps it to a
-source, and assigns an authority number from 1 to 5 (`src/spec/load.ts`,
+The parser reads the heading above each bullet and turns it into a number from 1 to 5,
+the claim's authority (`src/spec/load.ts`,
 `src/spec/schema.ts`). That number is multiplied into the confidence of any failure of
 that claim (section 8).
 
@@ -164,9 +165,10 @@ that claim (section 8).
 
 Authority is fixed in the spec before any test exists, so nothing downstream can raise it.
 The agent that writes a test cannot make its own claim count for more, and neither can the
-one that later classifies the failure. The same reproduced, fidelity-clean failure
-composes to 0.85 under `## Acceptance criteria`, which fails the build, and 0.72 under
-`## Notes`, which only reports. Same bug, same test, different heading.
+one that later classifies the failure. One failure, reproduced in every run and asserting only values the
+spec mentions, scores 0.85 under `## Acceptance criteria` and fails the build. The same
+failure scores 0.72 under `## Notes` and only gets reported. Same bug, same test,
+different heading.
 
 This is why promoting claims matters. A scaffolded draft sits at authority 3 or weaker, so
 a spec left exactly as generated can report findings but can never block a build. Moving a
@@ -185,9 +187,8 @@ nothing to observe. If the code forgets to reject a malformed input, a code-deri
 writes down that the input is accepted and passes forever. Only stated intent can say it
 should have been rejected.
 
-"First class" is concrete here. The negative kind travels with the claim into the test
-request, and every generator prompt instructs the writer to cover negative claims as tests
-in their own right rather than as afterthoughts (`prompts/adversarial-spec-only.md`,
+Negative claims carry their kind with them into the test request, and every generator
+prompt tells the writer to cover them as tests in their own right (`prompts/adversarial-spec-only.md`,
 `prompts/property-spec-only.md`, and the E2E prompts).
 
 ## 2. The façade (the structural barrier)
@@ -218,12 +219,15 @@ export declare function clamp(value: number, min: number, max: number): number;
 Names, parameter types, return type, and the docstring survive. The three lines that
 decide the answer are gone.
 
-Using the compiler rather than a regex is the load-bearing choice. Stripping bodies by
-pattern is a best-effort text hack: nested braces, a `}` inside a string or a template
-literal, a decorator, an arrow function in a default parameter, and the strip leaks. One
-leak hands the writer the implementation, silently, and the barrier is gone for that unit.
-The emitter cannot leak a body because it never copies one. It re-emits declarations from
-the type graph it built. Bodies are absent by construction, not by pattern matching.
+The compiler is what makes this reliable. It rebuilds each declaration from the types it
+already resolved, so the output contains signatures and nothing else. There is no step
+where a body could survive.
+
+The obvious shortcut, deleting bodies with a search-and-replace pattern, has to find where
+each function ends by counting braces. Braces also appear inside strings, template
+literals, regular expressions, and default parameter values, so the count goes wrong on
+ordinary code. When it goes wrong the façade ships with a body in it, quietly, and the
+test writer is reading your implementation.
 
 Two more details worth knowing:
 
@@ -258,8 +262,7 @@ only ever sees these requests.
 
 ## 4. Isolation in the subagent
 
-Not every coding agent can isolate a subagent, so testbotpro asks the one it is running
-under. `npx testbotpro capabilities --harness claude-code` reads a declared capability
+Whether the barrier is structural depends on the agent driving it, so testbotpro asks. `npx testbotpro capabilities --harness claude-code` reads a declared capability
 table (`harness/common/capabilities.json`, `src/harness/capabilities.ts`):
 
 ```json
@@ -268,9 +271,9 @@ table (`harness/common/capabilities.json`, `src/harness/capabilities.ts`):
 "unknown":           { "cleanSubagent": false, "fileDeny": false, "confidenceCap": 0.6 }
 ```
 
-An unrecognized agent falls back to `unknown` and is treated as advisory rather than
-quietly assumed safe. The confidence cap is what makes that real: on a harness that cannot
-isolate, every finding is ceilinged below the gate, so the run reports but cannot block.
+An unrecognized agent falls back to `unknown`, the most cautious row. The confidence cap
+is what gives that row teeth. On an agent that cannot isolate a subagent, every finding is
+capped below the gate, so the run still reports what it found but cannot fail a build.
 
 The dispatch itself is one fresh subagent per request, handed nothing but that request
 file's path. The instructions in `SKILL.md` are blunt about it: "Read ONLY this file", "Do
@@ -303,9 +306,9 @@ mechanical triage (`src/pipeline/judge.ts`).
 
 ## 6. How it detects that the writer cheated or misfired
 
-Nothing here asks a model to grade the subagent's honesty. These are behavioral checks on
-the artifact the subagent produced, and they all live in one place
-(`src/triage/mechanical.ts`).
+These are mechanical checks on the test file the subagent produced, all in one place
+(`src/triage/mechanical.ts`). Each one looks at what the test did and what the runner
+printed. No model is asked to grade anyone's honesty.
 
 **Spec-fidelity lint** is the cheat detector. It collects every literal value the test
 asserts on and flags any that appears nowhere in the spec. The reasoning is simple: a test
@@ -325,18 +328,18 @@ render identically, the test built a fresh object inside the matcher and compare
 reference. Such a test can never pass against any implementation, so it is demoted to
 test-wrong at 0.2.
 
-**Matcher crash.** A non-assertion error whose first stack frame sits inside chai or vitest
-means the matcher itself blew up and the subject was never compared, so the finding is
-demoted. A `TypeError` whose first frame is in the test or the subject is left alone,
+**Matcher crash.** Sometimes the error comes from the matcher instead of from a
+comparison. When the first stack frame sits inside chai or vitest, the matcher broke down
+before the subject was ever compared, so the finding is demoted. A `TypeError` whose first frame is in the test or the subject is left alone,
 because that is the code under test crashing, which is a real finding.
 
 **Environment error.** Module resolution failures (a missing module, a CJS and ESM
 mismatch, an unexported subpath) drop to 0.1, so a broken install never masquerades as a
 bug.
 
-**Seed lint.** A property-based assertion with no fixed seed is not reproducible by
-construction, so the finding carries a note explaining why the flake demotion probably hit
-it (`src/pipeline/judge.ts`).
+**Seed lint.** A property-based assertion with no fixed seed draws different inputs every
+run, so it can fail once and pass the next time. The finding carries a note explaining why
+the flake demotion probably hit it (`src/pipeline/judge.ts`).
 
 ## 7. Stage 2 classifier, also blind
 
@@ -362,14 +365,14 @@ never gates, because an ambiguity is a question for you, not a defect. A classif
 response that fails validation caps at 0.75, just under the gate, so an unparseable model
 answer can never block a build.
 
-Two ratchets that only turn downward:
+Two rules that can only lower a number, never raise it:
 
 - The report step keeps the lower of the composed value and the confidence the finding
   already carried, so composition can refine a number down but never up, and any advisory
   cap survives.
 - The harness cap is applied back at judge time. Run without a clean subagent and every
-  finding is ceilinged at 0.7 or 0.6, below the gate, so a run with no structural barrier
-  can report but cannot block.
+  finding is capped at 0.7 or 0.6, below the gate, so a run with no structural barrier can
+  report but cannot fail a build.
 
 The gate itself (`src/pipeline/gate.ts`) lets through only reproduced candidate bugs and
 classified spec violations at 0.8 or above. Everything else reports and stays out of the
@@ -400,30 +403,33 @@ step does, so the false-block count reflects what would actually reach a gate. T
 needs a provider key, which is why it sits behind its own flag instead of in the offline
 matrix.
 
-If a spec-only mode were quietly peeking at the implementation, it would score like the
-baseline. It does not, and that gap is the measurement.
+A spec-only mode that was quietly peeking at the implementation would score like the
+baseline. It scores better, and the size of that difference is the evidence.
 
 ## 10. The honest gaps
 
-Three things are enforcement by construction rather than by check, worth knowing before trusting
-the barrier blindly:
+Three parts of the barrier hold because of how the system is built, and nothing checks
+them. Know these before you trust it blindly:
 
-1. **Nothing lints the generated test for an absolute-path import of the implementation.** Relative
-   imports break naturally, since the test runs from a random UUID temp dir, but an absolute path
-   would resolve. The defense today is that the subagent was never told the path. Tracked as
+1. **A generated test could reach the implementation by absolute path.** Relative imports
+   break on their own, since the test runs from a temp directory with a random name, but an
+   absolute path would resolve and no check looks for one. The defense today is that the
+   subagent was never told the path. Tracked as
    [TJ-1601](https://linear.app/timothyjordan/issue/TJ-1601/lint-generated-tests-for-absolute-path-imports-that-bypass-the-subject).
-2. **`fileDeny: true` for claude-code is declared in `capabilities.json`, not verified at runtime.**
-   The real isolation is the empty subagent context plus the request-only prompt.
-3. **The host agent authors the spec while holding the implementation in context.** `SKILL.md` names
-   this as barrier honesty: every claim must trace to stated intent, and the spec is shown to the
-   user before proceeding so the oracle is visible.
+2. **`fileDeny: true` for claude-code is a declared value.** The capability table says the
+   harness can deny file reads; a run never verifies it. The isolation that actually holds
+   is the empty subagent context and the request-only prompt.
+3. **The host agent writes the spec with your implementation in its context.** `SKILL.md`
+   calls this barrier honesty: every claim has to trace to stated intent, and the spec is
+   shown to you before anything runs, so you can see the oracle.
 
 ## The short version
 
-The façade removes bodies with the compiler, the request file limits the subagent to spec plus
-façade, the clean subagent starts with no context, judge mounts the real code only at run time in a
-separate process, and the fidelity lint plus reproduction plus authority weighting turn "did it
-cheat" into a confidence number that decides whether it can block CI.
+The compiler strips the bodies. The request file gives the test writer the spec and the
+signature and nothing else. The subagent starts with an empty context. The real code runs
+only after the test is written, in a separate process. Then the fidelity lint,
+reproduction, and claim authority turn "did it cheat" into a number, and that number
+decides whether it can fail a build.
 
 ## Glossary
 
@@ -439,7 +445,7 @@ file** is the JSON array of those, and it is what `plan` consumes.
 
 **Mode.** Which kind of test to generate: `adversarial` (spec-only unit tests),
 `property` (invariants via fast-check), `e2e-http`, `e2e-browser`, `e2e-cli`, and
-`baseline` (the impl-aware control used only in the benchmark).
+`baseline` (the implementation-aware control used only in the benchmark).
 
 **Claim.** One bullet in a spec. Carries a kind (positive or negative), a source, and an
 authority number.
@@ -460,9 +466,9 @@ the TypeScript compiler. What the test writer is allowed to see.
 **Contract.** The E2E equivalent of a façade: a rendered description of the HTTP or CLI
 surface, with no app source.
 
-**Barrier (black-box barrier).** The whole set of mechanisms keeping the implementation
-out of the test writer's view: façade, request file, clean subagent, run-time-only
-mounting.
+**Barrier (black-box barrier).** Everything that keeps the implementation out of the test
+writer's view: the façade, the request file, the clean subagent, and running the real code
+only after the test is written.
 
 **Request file.** The four-field JSON handed to the test writer (`unit`, `mode`,
 `specText`, `facade`, plus the import specifier). Its entire universe.
