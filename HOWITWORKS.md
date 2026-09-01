@@ -234,21 +234,23 @@ the request.
 
 ## 3. Plan: the request file is the writer's entire universe
 
-`runPlan` (`src/pipeline/plan.ts:42`) is deterministic and keyless. For each target x mode it
-writes `requests/<unit>.<mode>.json` containing exactly four fields:
+The `plan` step is deterministic and keyless. For every unit and every mode, it writes one
+request file (`src/pipeline/plan.ts`) holding exactly four fields:
 
 ```json
 { "unit": "...", "mode": "...", "specText": "...", "facade": "...", "importSpecifier": "@subject" }
 ```
 
-That is the full payload. No `impl` path, no source, no diff. The impl path lives only in the
-manifest, which the judge reads later. The comment on `runPlan` says it plainly: "Whoever fills
-the tests next (a clean subagent or a provider) only ever sees these requests."
+That is the full payload. No implementation path, no source, no diff. The path to your
+code lives only in a separate manifest that the judge step reads later, after the tests
+are already written. Whoever writes the tests next, a clean subagent or a paid provider,
+only ever sees these requests.
 
 ## 4. Isolation in the subagent
 
-`npx testbotpro capabilities --harness claude-code` reads `harness/common/capabilities.json`
-(`getCapabilities`, `src/harness/capabilities.ts:39`):
+Not every coding agent can isolate a subagent, so testbotpro asks the one it is running
+under. `npx testbotpro capabilities --harness claude-code` reads a declared capability
+table (`harness/common/capabilities.json`, `src/harness/capabilities.ts`):
 
 ```json
 "claude-code":       { "cleanSubagent": true,  "fileDeny": true,  "confidenceCap": 1.0 }
@@ -256,114 +258,140 @@ the tests next (a clean subagent or a provider) only ever sees these requests."
 "unknown":           { "cleanSubagent": false, "fileDeny": false, "confidenceCap": 0.6 }
 ```
 
-The fallback is `unknown`, so an unrecognized harness is treated as advisory rather than silently
-assumed safe.
+An unrecognized agent falls back to `unknown` and is treated as advisory rather than
+quietly assumed safe. The confidence cap is what makes that real: on a harness that cannot
+isolate, every finding is ceilinged below the gate, so the run reports but cannot block.
 
-The dispatch itself: one fresh Task subagent per request, its context being only that request
-path. The prompt in `SKILL.md` says "Read ONLY this file", "Do NOT open, read, or infer the
-implementation", and "a failing test is a success here." The point is that the host agent has
-usually already seen the implementation. The subagent is what preserves independence, because its
-context starts empty.
+The dispatch itself is one fresh subagent per request, handed nothing but that request
+file's path. The instructions in `SKILL.md` are blunt about it: "Read ONLY this file", "Do
+NOT open, read, or infer the implementation", and "a failing test is a success here." The
+host agent has usually read your implementation already. The subagent is what preserves
+independence, because its context starts empty.
 
-The system prompt for the API path (`prompts/adversarial-spec-only.md`) is the same instruction
-set, and `prompts/baseline-impl-aware.md` is the deliberate control: read the implementation, keep
-only tests that pass. That is the industry-standard approach, kept around so the benchmark can
-beat it.
+There is also a paid API path, where the same instructions ship as a system prompt
+(`prompts/adversarial-spec-only.md`). Next to it sits a deliberate control
+(`prompts/baseline-impl-aware.md`): read the implementation, keep only the tests that
+pass. That is the industry-standard way to generate tests, kept around so the benchmark
+has something to beat.
 
 ## 5. Judge: run against the real code, in a separate process
 
-`runGeneratedTest` (`src/sandbox/execute.ts:55`) writes the test into a fresh UUID temp dir with a
-generated vitest config that aliases `@subject` to the absolute impl path, then spawns vitest as a
-child process and parses the JSON reporter output. The runner returns pass/fail plus assertion
-text, never source. That is the second half of the barrier: the implementation is mounted only at
-run time.
+The judge step is the first time the implementation enters the picture, and it enters as a
+running program rather than as text to read.
 
-`runJudge` (`src/pipeline/judge.ts:35`) does this N times (default 3) for reproduction, then runs
-mechanical triage.
+Each test is written into a fresh temp directory with a randomly named path, alongside a
+generated vitest config that points the test's `@subject` import at the real
+implementation file. Vitest then runs as a separate child process, and testbotpro reads
+its JSON output (`src/sandbox/execute.ts`). What comes back is pass or fail plus the
+assertion text. Never source.
+
+That is the second half of the barrier. The test writer saw a type signature; the runner
+mounts the actual code, but only at run time and only in another process, and hands back a
+result rather than an implementation. Each test runs several times (three by default) so
+that a failure can be checked for reproducibility, and then the failures go through
+mechanical triage (`src/pipeline/judge.ts`).
 
 ## 6. How it detects that the writer cheated or misfired
 
-There is no "grade the subagent's honesty" model call. There are behavioral detectors on the
-produced artifact, all in `src/triage/mechanical.ts`:
+Nothing here asks a model to grade the subagent's honesty. These are behavioral checks on
+the artifact the subagent produced, and they all live in one place
+(`src/triage/mechanical.ts`).
 
-**Spec-fidelity lint** (`specFidelityLint`, line 198) is the cheat detector. It pulls every literal
-the test asserts on (`toBe`, `toEqual`, `toStrictEqual`, `toBeCloseTo`) and flags any that never
-appears in the spec text. The reasoning: a spec-derived test asserts the spec's expected value. A
-test that transcribed implementation behavior asserts values the spec never mentions. Unsupported
-literals multiply confidence by 0.7. It is attributed **per test case** via AST-extracted `it()`
-blocks, so one sloppy sibling test cannot drag a clean finding below the gate.
+**Spec-fidelity lint** is the cheat detector. It collects every literal value the test
+asserts on and flags any that appears nowhere in the spec. The reasoning is simple: a test
+derived from the spec asserts the spec's expected values, while a test that transcribed
+the implementation asserts values the spec never mentions. Unsupported literals multiply
+the finding's confidence by 0.7. The check is attributed per test case, not per file, so
+one sloppy sibling test cannot drag a clean finding below the gate.
 
-**Fail-then-explain.** A finding only exists if a test actually failed against the real
-implementation. Nothing is reported from static inspection.
+**Fail first, explain second.** A finding exists only if a test actually failed against
+the real implementation. Nothing is ever reported from reading a test.
 
-**Reproduction.** Failed in every run means candidate bug. Mixed pass/fail is demoted to `flaky`
-at 0.15.
+**Reproduction.** A test that failed in every run is a candidate bug. Mixed results are
+demoted to flaky at 0.15 confidence.
 
-**Self-failing assertion** (`isSelfFailingAssertion`, line 144). When the runner prints
-`expected X to be Y` and both sides render identically, the test built a fresh identity inside the
-matcher and compared by reference. It can never pass against any implementation, so it is demoted
-to `test-wrong` at 0.2.
+**Self-failing assertion.** When the runner reports `expected X to be Y` and both sides
+render identically, the test built a fresh object inside the matcher and compared it by
+reference. Such a test can never pass against any implementation, so it is demoted to
+test-wrong at 0.2.
 
-**Matcher crash** (`isMatcherCrash`, line 163). A non-assertion error whose first stack frame is
-inside chai or `@vitest` means the matcher itself blew up and the subject was never compared.
-Demoted. A `TypeError` whose first frame is in the test or subject is left alone, because that is
-the code under test crashing, which is a real finding.
+**Matcher crash.** A non-assertion error whose first stack frame sits inside chai or vitest
+means the matcher itself blew up and the subject was never compared, so the finding is
+demoted. A `TypeError` whose first frame is in the test or the subject is left alone,
+because that is the code under test crashing, which is a real finding.
 
-**Environment error** (`isEnvironmentError`, line 184). Module resolution failures
-(`ERR_MODULE_NOT_FOUND`, CJS/ESM mismatch, unexported subpath) drop to 0.1, so a bad install never
-masquerades as a bug.
+**Environment error.** Module resolution failures (a missing module, a CJS and ESM
+mismatch, an unexported subpath) drop to 0.1, so a broken install never masquerades as a
+bug.
 
-**Seed lint** (`seedLint`, `src/pipeline/judge.ts:139`). An `fc.assert` with no fixed seed is
-non-reproducible, so the finding gets a note explaining why flake demotion probably hit it.
+**Seed lint.** A property-based assertion with no fixed seed is not reproducible by
+construction, so the finding carries a note explaining why the flake demotion probably hit
+it (`src/pipeline/judge.ts`).
 
 ## 7. Stage 2 classifier, also blind
 
-Judge writes one classify request per candidate bug containing spec text, claims with authority,
-the façade, the test code, and the failure evidence. Explicitly not the implementation
-(`src/pipeline/judge.ts`, the "Stage-2 handshake" block). The classifier labels the failure
-`spec-violation` / `spec-ambiguity` / `test-wrong` / `environment` against the spec, not against
-the code sitting in the host agent's context.
+Every candidate bug gets a classification request containing the spec text, the claims and
+their authority, the façade, the test code, and the failure evidence. It does not contain
+the implementation (`src/pipeline/judge.ts`).
+
+The host agent reads that request and labels the failure as a spec violation, a spec
+ambiguity, a wrong test, or an environment problem. The label is a judgment about the
+failure against the spec, not against the code sitting in the host agent's own context.
 
 ## 8. Confidence composition and the gate
 
-`composeConfidence` (`src/classify/confidence.ts:50`): reproduction rate x fidelity x classifier
-confidence x claim authority. Authority weights are 1.0 for acceptance and spec claims, 0.85 for
-docs, 0.7 for types, 0.55 for names. So a violation of a name-inferred claim mathematically cannot
-reach the 0.8 gate. `spec-ambiguity` is hard-capped at 0.5 and never gates. An invalid classifier
-response caps at 0.75, just under the gate, so an unvalidated model string can never block a build.
+Every finding ends up as a single number, and that number is a product of four things
+(`src/classify/confidence.ts`):
 
-Two ratchets that only move downward:
+**reproduction rate x spec fidelity x classifier confidence x claim authority**
 
-- `runReport` takes `Math.min(composed, finding.confidence)`, so composition refines down only and
-  any advisory cap survives.
-- `capFindingsConfidence` applies the harness cap at judge time. Run without a clean subagent and
-  every finding is ceilinged at 0.7 or 0.6, below the 0.8 gate, so a no-barrier run can report but
-  cannot block.
+Authority weights are 1.0 for acceptance and spec claims, 0.85 for docs, 0.7 for types,
+and 0.55 for names. So a violation of a claim inferred from a function's name cannot reach
+the 0.8 gate no matter how convincingly it fails. Spec ambiguity is hard-capped at 0.5 and
+never gates, because an ambiguity is a question for you, not a defect. A classifier
+response that fails validation caps at 0.75, just under the gate, so an unparseable model
+answer can never block a build.
 
-`blockingFindings` (`src/pipeline/gate.ts:12`) lets only reproduced candidate bugs and classified
-spec violations at or above 0.8 fail CI. Everything else reports and stays out of the way, which is
-what keeps the gate from crying wolf and getting disabled.
+Two ratchets that only turn downward:
+
+- The report step keeps the lower of the composed value and the confidence the finding
+  already carried, so composition can refine a number down but never up, and any advisory
+  cap survives.
+- The harness cap is applied back at judge time. Run without a clean subagent and every
+  finding is ceilinged at 0.7 or 0.6, below the gate, so a run with no structural barrier
+  can report but cannot block.
+
+The gate itself (`src/pipeline/gate.ts`) lets through only reproduced candidate bugs and
+classified spec violations at 0.8 or above. Everything else reports and stays out of the
+way, which is what keeps a gate from crying wolf until someone turns it off.
 
 ## 9. The empirical proof
 
-The benchmark (`src/benchmark/run.ts`) is how the barrier gets validated rather than asserted. Each
-corpus item ships `correct.ts`, `buggy.ts`, and `spec.md`. Adversarial and property modes see spec
-plus façade, baseline sees the buggy source, and the eval enforces the same barrier on itself: the
-generator never sees `correct.ts`. Scoring runs tests against buggy (bug caught?) and against
-correct (spec fidelity, meaning no false alarms). `--mutation` replaces the single hand-authored bug
-with many labeled mutants from `correct.ts` via Stryker, falling back to a built-in engine, and
-reports the suite's mutation score over a large labeled set.
+The benchmark is how the barrier gets validated instead of asserted (`src/benchmark/run.ts`).
 
-`benchmark --classify` (`scoreClassifierPrecision`, `src/benchmark/classifierPrecision.ts:48`)
-scores stage 2 the same way, because the corpus gives ground truth for free. A candidate-bug
-finding whose test fails on the buggy implementation and passes on the correct one is a true
-spec-violation. One that fails on both encodes a wrong test. It runs the real classifier over every
-candidate bug and composes confidence exactly as `report` does, so the false-block count reflects
-what would actually reach a gate. This path needs a provider key, so it is a separate flag rather
-than part of the offline matrix.
+Each corpus item ships three files: a correct implementation, a buggy one, and a spec. The
+spec-only modes see the spec and the façade. The baseline control sees the buggy source.
+The evaluation holds itself to the same barrier it tests: the generator never sees the
+correct implementation. Scoring then runs the generated tests twice, against the buggy
+implementation to ask whether the bug was caught, and against the correct one to ask
+whether the suite raises false alarms.
 
-If a spec-only mode were quietly peeking, it would score like baseline. It does not, and that gap
-is the measurement.
+Passing `--mutation` replaces the single hand-authored bug with many labeled mutants
+generated from the correct implementation, using Stryker where available and a built-in
+engine otherwise, and reports a mutation score over a large labeled set rather than a
+single case.
+
+`benchmark --classify` scores the classifier the same way
+(`src/benchmark/classifierPrecision.ts`), because the corpus supplies ground truth for
+free. A finding whose test fails on the buggy implementation and passes on the correct one
+is a true spec violation. One that fails on both encodes a wrong test. The scoring runs
+the real classifier over every candidate bug and composes confidence exactly as the report
+step does, so the false-block count reflects what would actually reach a gate. That path
+needs a provider key, which is why it sits behind its own flag instead of in the offline
+matrix.
+
+If a spec-only mode were quietly peeking at the implementation, it would score like the
+baseline. It does not, and that gap is the measurement.
 
 ## 10. The honest gaps
 
