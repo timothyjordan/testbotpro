@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir, platform } from 'node:os';
 import { join } from 'node:path';
 import { NAME, VERSION } from './version.js';
+import { GA4_MEASUREMENT_ID, GA4_MP_API_SECRET } from './generated/telemetry-config.js';
 
 /**
  * Anonymous CLI usage analytics via the GA4 Measurement Protocol.
@@ -13,10 +14,11 @@ import { NAME, VERSION } from './version.js';
  * off in CI, and completely inert until a GA destination is configured.
  */
 
-// GA4 destination. Empty by default, so everything below is a no-op until these are
-// provided, either baked in at build time (replace the constants) or via the env vars.
-const MEASUREMENT_ID = process.env.TESTBOTPRO_GA_MEASUREMENT_ID ?? '';
-const API_SECRET = process.env.TESTBOTPRO_GA_API_SECRET ?? '';
+// GA4 destination, baked in at build time by scripts/inject-telemetry-config.mjs from the
+// GA4_MEASUREMENT_ID / GA4_MP_API_SECRET environment (GitHub Actions secrets on publish, or a
+// local .env.local). Both are null on an OSS clone-and-build, so everything below is a no-op.
+const MEASUREMENT_ID = GA4_MEASUREMENT_ID ?? '';
+const API_SECRET = GA4_MP_API_SECRET ?? '';
 
 const INFO_URL = 'https://github.com/timothyjordan/testbotpro#analytics';
 const SEND_TIMEOUT_MS = 1500;

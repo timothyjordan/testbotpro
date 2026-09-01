@@ -42,4 +42,13 @@ jobs:
       # with the npm CLI so it performs the OIDC exchange (no token). prepublishOnly builds
       # dist/; publishConfig.access=public and the files allowlist are already set.
       - run: npm install -g npm@latest
+      # GA4 analytics config is baked into dist/ at publish time only: prepublishOnly runs
+      # scripts/inject-telemetry-config.mjs, which reads these two secrets from the step env.
+      # They live only in GitHub Actions secrets, never in the repo. Set them once with:
+      #   gh secret set GA4_MEASUREMENT_ID   (value: G-XXXXXXXXXX)
+      #   gh secret set GA4_MP_API_SECRET    (GA4 -> Admin -> Data streams -> Measurement Protocol API secrets)
+      # When unset, the injector writes nulls and the published CLI ships inert.
       - run: npm publish
+        env:
+          GA4_MEASUREMENT_ID: ${{ secrets.GA4_MEASUREMENT_ID }}
+          GA4_MP_API_SECRET: ${{ secrets.GA4_MP_API_SECRET }}

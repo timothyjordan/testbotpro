@@ -22,3 +22,7 @@ playwright-report/
 
 # Partytown lib copied in at deploy time by the analytics injector
 site/~partytown/
+
+# Generated at build time by scripts/inject-telemetry-config.mjs; carries GA4 secrets
+# baked from the environment, so it must never be committed.
+src/generated/
