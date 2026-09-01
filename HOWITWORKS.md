@@ -39,20 +39,26 @@ fail a build.
 
 ## Contents
 
-- [The one invariant](#the-one-invariant)
-- [Who does what](#who-does-what)
-- [1. Spec generation (the oracle)](#1-spec-generation-the-oracle)
-- [2. The façade (the structural barrier)](#2-the-façade-the-structural-barrier)
-- [3. Plan: the request file is the writer's entire universe](#3-plan-the-request-file-is-the-writers-entire-universe)
-- [4. Isolation in the subagent](#4-isolation-in-the-subagent)
-- [5. Judge: run against the real code, in a separate process](#5-judge-run-against-the-real-code-in-a-separate-process)
-- [6. How it detects that the writer cheated or misfired](#6-how-it-detects-that-the-writer-cheated-or-misfired)
-- [7. Stage 2 classifier, also blind](#7-stage-2-classifier-also-blind)
-- [8. Confidence composition and the gate](#8-confidence-composition-and-the-gate)
-- [9. The empirical proof](#9-the-empirical-proof)
-- [10. The honest gaps](#10-the-honest-gaps)
-- [The short version](#the-short-version)
-- [Glossary](#glossary)
+- [How testbotpro works](#how-testbotpro-works)
+  - [Why this exists](#why-this-exists)
+  - [Contents](#contents)
+  - [The one invariant](#the-one-invariant)
+  - [Who does what](#who-does-what)
+  - [1. Spec generation (the oracle)](#1-spec-generation-the-oracle)
+    - [What the generated draft can and cannot give you](#what-the-generated-draft-can-and-cannot-give-you)
+    - [Headings decide how much a claim can matter](#headings-decide-how-much-a-claim-can-matter)
+    - [Negative claims](#negative-claims)
+  - [2. The façade (the structural barrier)](#2-the-façade-the-structural-barrier)
+  - [3. Plan: the request file is the writer's entire universe](#3-plan-the-request-file-is-the-writers-entire-universe)
+  - [4. Isolation in the subagent](#4-isolation-in-the-subagent)
+  - [5. Judge: run against the real code, in a separate process](#5-judge-run-against-the-real-code-in-a-separate-process)
+  - [6. How it detects that the writer cheated or misfired](#6-how-it-detects-that-the-writer-cheated-or-misfired)
+  - [7. Stage 2 classifier, also blind](#7-stage-2-classifier-also-blind)
+  - [8. Confidence composition and the gate](#8-confidence-composition-and-the-gate)
+  - [9. The empirical proof](#9-the-empirical-proof)
+  - [10. The honest gaps](#10-the-honest-gaps)
+  - [The short version](#the-short-version)
+  - [Glossary](#glossary)
 
 ## The one invariant
 
@@ -63,17 +69,17 @@ intact.
 
 ## Who does what
 
-Three parties are involved, and the split between them is the design.
+When using testbotpro, three parties are involved. The split between them is the primary
+design.
 
 **You, the developer.** You supply the intent: the task, the plan, the issue, whatever
 says what this code is for. You review the spec before any test is written, and you decide
-what to do with the findings. If the intent is missing, you get asked rather than guessed
-at.
+what to do with the findings. If the intent is missing, you get asked for it.
 
 **The host agent.** Claude Code, or whatever coding agent is driving. It picks the units,
 writes the spec from your intent, runs the CLI, spawns the test writers, and later acts as
 the classifier that labels each failure. It has already read your implementation, which is
-exactly why it never writes the tests itself.
+exactly why it isn't allowed to write the tests itself.
 
 **The clean subagent.** One per test request, spawned fresh with an empty context. It
 writes a test file and does nothing else. It is the only thing that ever authors a test,
@@ -120,8 +126,12 @@ continues. Here is the whole sequence:
    `[{ "unit": "clamp", "impl": "/abs/path/src/clamp.ts", "spec": "/abs/path/.testbotpro/specs/clamp.md" }]`
 6. **Run `plan`** against that targets file.
 
-Step 2 is the step no tool can do for you, because the intended behavior exists only in
-your head and in what you wrote down. Everything after it is mechanical.
+The intended behavior captured in step 2 can't be done by testbotpro on your behalf
+because it must come from somewhere outside the code. If you already wrote a plan with
+Claude Code, that plan is the intent, and the host agent's job here is translation: one
+spec per unit, in the spec grammar, with your acceptance criteria landing under
+`## Acceptance criteria`. You review the result. What cannot be automated is deciding what
+the code is supposed to do, not typing it out.
 
 ### What the generated draft can and cannot give you
 
