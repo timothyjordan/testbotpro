@@ -40,6 +40,7 @@ fail a build.
 ## Contents
 
 - [The one invariant](#the-one-invariant)
+- [Who does what](#who-does-what)
 - [1. Spec generation (the oracle)](#1-spec-generation-the-oracle)
 - [2. The façade (the structural barrier)](#2-the-façade-the-structural-barrier)
 - [3. Plan: the request file is the writer's entire universe](#3-plan-the-request-file-is-the-writers-entire-universe)
@@ -56,46 +57,92 @@ fail a build.
 ## The one invariant
 
 The test oracle never comes from the code under test. Everything below is machinery to
-enforce that and then to prove it held. `AGENTS.md` states it as a hard convention:
-"`src/sandbox/facade.ts` (the body-stripped façade) is the structural barrier; keep it
-intact."
+enforce that and then to prove it held. `AGENTS.md` states it as a hard convention: the
+body-stripped façade (`src/sandbox/facade.ts`) is the structural barrier, and it stays
+intact.
+
+## Who does what
+
+Three parties are involved, and the split between them is the design.
+
+**You, the developer.** You supply the intent: the task, the plan, the issue, whatever
+says what this code is for. You review the spec before any test is written, and you decide
+what to do with the findings. If the intent is missing, you get asked rather than guessed
+at.
+
+**The host agent.** Claude Code, or whatever coding agent is driving. It picks the units,
+writes the spec from your intent, runs the CLI, spawns the test writers, and later acts as
+the classifier that labels each failure. It has already read your implementation, which is
+exactly why it never writes the tests itself.
+
+**The clean subagent.** One per test request, spawned fresh with an empty context. It
+writes a test file and does nothing else. It is the only thing that ever authors a test,
+and it cannot see your code.
+
+The CLI itself never calls a model. `spec`, `plan`, `judge`, and `report` are
+deterministic and keyless: they assemble files, run vitest in a child process, and do
+arithmetic. Every step that needs judgment is done by the host agent or by a subagent it
+spawns, billed to your existing Claude Code subscription rather than to an API key.
+
+| Step                  | Who                  | What happens                                            |
+| --------------------- | -------------------- | ------------------------------------------------------- |
+| Pick the units        | host agent           | from your ask, the diff, or the issue                    |
+| Write `spec.md`       | host agent           | from your intent, then shown to you before anything runs |
+| `spec` (optional)     | CLI                  | scaffolds a draft spec from the type signature           |
+| `plan`                | CLI                  | writes one request file per unit and mode                |
+| Write the tests       | one subagent each    | spec plus signature in, a test file out                  |
+| `judge`               | CLI                  | runs the tests against the real code, triages failures   |
+| `classify` (optional) | host agent           | labels each failure against the spec                     |
+| `report`              | CLI                  | composes confidence, writes the findings                 |
 
 ## 1. Spec generation (the oracle)
 
-The spec is the oracle. It is the one artifact you write yourself, and everything
-downstream inherits its quality.
+The spec is the oracle: a written statement of what the code is supposed to do, and the
+only thing the tests are allowed to check against. It is the one artifact in this pipeline
+that comes from human intent, so everything downstream inherits its quality.
 
-The flow, start to finish:
+The host agent writes it, one spec per unit, and shows it to you before the pipeline
+continues. Here is the whole sequence:
 
 1. **Pick the units.** A unit is one exported function, the thing under test. In the E2E
-   modes a unit is a running app or a published CLI instead, driven through `@target` or
-   `@cli`.
+   modes a unit is a running app or a published CLI instead.
 2. **Write one `spec.md` per unit, from intent only.** Allowed sources: the task, the
    plan, the PR or issue, docstrings, declared types, the README. Never the implementation
-   body. Specs live at `<project>/.testbotpro/specs/<unit>.md`.
-3. **Optionally start from a draft.** `npx testbotpro spec --impl <file> --unit <name>`
-   scaffolds one. This step is a head start, not a requirement.
-4. **Promote the claims that matter** into `## Should` or `## Acceptance criteria`. This is
-   what gives a claim the authority to fail a build. See below.
+   body. If the intent cannot be recovered from any of those, the host agent asks you
+   rather than reverse-engineering it from the code. Specs are written to
+   `<project>/.testbotpro/specs/<unit>.md`.
+3. **Optionally start from a generated draft.** `npx testbotpro spec --impl <file> --unit <name>`
+   scaffolds one. This is a head start, not a required step.
+4. **Promote the claims that matter.** Promoting means moving a claim under a stronger
+   heading. The heading sets how much a claim counts, so this is the step that decides
+   which claims are allowed to fail a build.
 5. **List the targets**, pairing each unit with its implementation and its spec:
    `[{ "unit": "clamp", "impl": "/abs/path/src/clamp.ts", "spec": "/abs/path/.testbotpro/specs/clamp.md" }]`
 6. **Run `plan`** against that targets file.
 
-The host agent hand-authors step 2. That is the point of the whole design, and it is the
-step no tool can do for you, because only you know what the code was meant to do.
+Step 2 is the step no tool can do for you, because the intended behavior exists only in
+your head and in what you wrote down. Everything after it is mechanical.
 
-About step 3: `npx testbotpro spec` gives you a **draft**, not a finished oracle.
-`scaffoldSpec` (`src/spec/scaffold.ts:37`) calls `generateFacade` first, so even the
-scaffolder only ever reads the body-stripped declaration. It proposes claims from types
-and JSDoc (`src/spec/invariants.ts`), renders markdown, then round-trips it through
-`parseSpecMarkdown` as a self-check. The draft carries a `DRAFT:` HTML comment telling you
-to promote claims before relying on them.
+### What the generated draft can and cannot give you
+
+The `spec` command proposes only the claims it can derive from what it can see, which is
+the type signature and the docstring: type postconditions, totality, immutability, and
+some proposed algebraic properties. It cannot know the acceptance criteria in your issue,
+and it cannot know anything your types do not encode. It also files everything it proposes
+under the weakest headings, so nothing it writes can fail a build on its own.
+
+So treat the draft as a checklist to edit. Keep the claims that match what you actually
+meant, delete the ones that do not, add the ones only you know, and move the important
+ones up. Even the drafting command reads only the body-stripped declaration, never the
+implementation body, and it round-trips its own output through the spec parser as a
+self-check (`src/spec/scaffold.ts`, `src/spec/invariants.ts`).
 
 ### Headings decide how much a claim can matter
 
-The heading a bullet sits under is not decoration. `parseSpecMarkdown` (`src/spec/load.ts:28`,
-`src/spec/schema.ts`) reads it as a typed field and turns it into an authority number, and
-that number is multiplied into the confidence of any failure of that claim (section 8).
+The heading a bullet sits under is a typed field. The parser reads it, maps it to a
+source, and assigns an authority number from 1 to 5 (`src/spec/load.ts`,
+`src/spec/schema.ts`). That number is multiplied into the confidence of any failure of
+that claim (section 8).
 
 | Heading                                          | Source     | Authority     |
 | ------------------------------------------------ | ---------- | ------------- |
@@ -105,22 +152,21 @@ that number is multiplied into the confidence of any failure of that claim (sect
 | inferred from types                              | types      | 4             |
 | inferred from names                              | names      | 5             |
 
-So you decide, in the spec and before any test exists, how much each claim is allowed to
-matter. A test cannot promote itself, and neither can the model that wrote it. The same
-reproduced, fidelity-clean failure composes to 0.85 under `## Acceptance criteria`, which
-fails the build, and 0.72 under `## Notes`, which only reports. Same bug, same test,
-different heading.
+Authority is fixed in the spec before any test exists, so nothing downstream can raise it.
+The agent that writes a test cannot make its own claim count for more, and neither can the
+one that later classifies the failure. The same reproduced, fidelity-clean failure
+composes to 0.85 under `## Acceptance criteria`, which fails the build, and 0.72 under
+`## Notes`, which only reports. Same bug, same test, different heading.
 
-This is also why step 4 above is not optional busywork. `scaffoldSpec` only ever emits
-`## Notes` and `## Properties (proposed)`, both authority 3 or weaker. A spec left as a
-draft can report findings but can never block a build. Promoting a claim is the act that
-gives it teeth.
+This is why promoting claims matters. A scaffolded draft sits at authority 3 or weaker, so
+a spec left exactly as generated can report findings but can never block a build. Moving a
+claim into `## Should` or `## Acceptance criteria` is what gives it teeth.
 
 ### Negative claims
 
 A bullet counts as negative if its heading says so (`## Must not`, `## Should not`) or if
 its own text signals prohibition: "must not", "never", "reject", "cannot". Text wins over
-heading, so you cannot lose a negative claim by filing it in the wrong section.
+heading, so a negative claim survives being filed in the wrong section.
 
 They get their own handling because they are the claims an implementation-derived test can
 never produce. A test written by reading the code can only describe what the code does. A
@@ -129,9 +175,9 @@ nothing to observe. If the code forgets to reject a malformed input, a code-deri
 writes down that the input is accepted and passes forever. Only stated intent can say it
 should have been rejected.
 
-"First class" is concrete here. The negative kind travels with the claim into the request,
-and every generator prompt instructs the writer to cover negative claims as tests in their
-own right rather than as afterthoughts (`prompts/adversarial-spec-only.md`,
+"First class" is concrete here. The negative kind travels with the claim into the test
+request, and every generator prompt instructs the writer to cover negative claims as tests
+in their own right rather than as afterthoughts (`prompts/adversarial-spec-only.md`,
 `prompts/property-spec-only.md`, and the E2E prompts).
 
 ## 2. The façade (the structural barrier)
@@ -139,10 +185,9 @@ own right rather than as afterthoughts (`prompts/adversarial-spec-only.md`,
 The façade is what the test writer sees instead of your code: the unit's public type
 signature with every function body deleted.
 
-`generateFacade` (`src/sandbox/facade.ts:25`) produces it by running the TypeScript
-declaration emitter with `emitDeclarationOnly`. That is the same compiler step that
-generates the `.d.ts` files shipped alongside a published package. Here is a real corpus
-unit and the façade it produces:
+It is produced by running the TypeScript declaration emitter with `emitDeclarationOnly`
+(`src/sandbox/facade.ts`), the same compiler step that generates the `.d.ts` files shipped
+alongside a published package. Here is a real corpus unit and the façade it produces:
 
 ```ts
 // benchmark/corpus/ts-mini/clamp/correct.ts (never leaves the repo)
@@ -173,18 +218,19 @@ the type graph it built. Bodies are absent by construction, not by pattern match
 Two more details worth knowing:
 
 - **Scoping.** A naive concat of every emitted `.d.ts` hands the writer a whole package's
-  public API. So it keeps the entry module's own declarations plus only the types those
-  signatures transitively reference, inlined. Unrelated sibling runtime exports get
+  public API. So the façade keeps the entry module's own declarations plus only the types
+  those signatures transitively reference, inlined. Unrelated sibling runtime exports get
   dropped.
-- **JSDoc is preserved deliberately** (`withLeadingJsDoc`), because a docstring is intent,
-  not implementation.
+- **JSDoc survives deliberately.** A docstring is intent, not implementation, so it stays.
 
-It also handles `.d.ts` entries, `allowJs` for JSDoc-typed JS, and named re-export barrels
-up to depth 5. `export *` renames are dropped rather than guessed.
+The façade also handles `.d.ts` entries, JSDoc-typed JavaScript, and named re-export
+barrels up to depth 5. `export *` renames are dropped rather than guessed.
 
-For the E2E modes the equivalent barrier is a rendered contract instead of a façade:
-`renderContract` for HTTP (`src/e2e/contract.ts`), `renderCliContract` for CLI
-(`src/e2e/cliContract.ts`). Same property, no app or CLI source in the request.
+For the E2E modes the equivalent barrier is a rendered contract instead of a façade: the
+observable HTTP surface (routes, auth scheme, which seeded user owns what) or the
+documented CLI surface (what it does, its flags, its exit codes), authored as data
+(`src/e2e/contract.ts`, `src/e2e/cliContract.ts`). Same property, no app or CLI source in
+the request.
 
 ## 3. Plan: the request file is the writer's entire universe
 
@@ -382,6 +428,10 @@ mounting.
 
 **Request file.** The four-field JSON handed to the test writer (`unit`, `mode`,
 `specText`, `facade`, plus the import specifier). Its entire universe.
+
+**Host agent.** The coding agent driving testbotpro (Claude Code, for example). It writes
+the spec, runs the CLI, spawns the test writers, and classifies failures. It has read your
+implementation, so it never writes a test itself.
 
 **Clean subagent.** A fresh agent whose context starts empty and contains only one request
 file. What makes independence real, given the host agent has usually already read the
