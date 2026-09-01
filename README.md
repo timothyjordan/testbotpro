@@ -284,6 +284,48 @@ pnpm lint
 pnpm benchmark      # the adversarial-vs-baseline thesis demo (needs ANTHROPIC_API_KEY)
 ```
 
+## Analytics
+
+testbotpro collects **anonymous usage analytics** so we can see how it is used and improve
+it. It is opt-out, off in CI, and completely inert unless a Google Analytics destination is
+configured.
+
+**What is collected:** which command ran, its mode(s), success or failure, the testbotpro
+and Node versions, and the OS platform. **Never** your source code, spec or test content,
+file paths, or repository identifiers.
+
+**Opt out** any time, honored on the CLI and the website:
+
+```bash
+export TESTBOTPRO_NO_ANALYTICS=1   # or the community standard:
+export DO_NOT_TRACK=1
+```
+
+Analytics is also disabled automatically when `CI` is set. A one-time notice is printed on
+first use when analytics is active.
+
+**Configuring the destination (maintainers).** Nothing is sent until these are set, so the
+published package ships inert. Secrets are never committed: they live only in GitHub Actions
+secrets and a local, gitignored `.env.local`.
+
+- CLI (GA4 Measurement Protocol): the GA4 measurement id and Measurement Protocol API secret
+  are baked into `dist/` at publish time by `scripts/inject-telemetry-config.mjs`, which reads
+  `GA4_MEASUREMENT_ID` and `GA4_MP_API_SECRET` from the environment. Set them once as repo
+  secrets so the publish workflow can bake them:
+
+  ```bash
+  gh secret set GA4_MEASUREMENT_ID   # value: G-XXXXXXXXXX
+  gh secret set GA4_MP_API_SECRET    # GA4 -> Admin -> Data streams -> Measurement Protocol API secrets
+  ```
+
+  To exercise it locally, put the same two keys in `.env.local` at the repo root; the injector
+  reads it (real env vars win). When both are absent, the generated config is null and the CLI
+  stays inert.
+- Website (GA4 via Partytown): set `PUBLIC_GA_ID` as a Cloudflare Workers Builds environment
+  variable and set the build command to `node scripts/site/inject-analytics.mjs`. The
+  snippet is injected at deploy time only, so the committed source stays clean and
+  agent-readable.
+
 ## License
 
 Apache-2.0, with an all-permissive dependency graph. Mutation testing uses **Stryker (Apache-2.0)**

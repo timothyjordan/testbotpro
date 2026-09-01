@@ -7,6 +7,8 @@ export default tseslint.config(
     ignores: [
       'dist',
       'node_modules',
+      // Generated at build time (baked GA4 config); see inject-telemetry-config.mjs.
+      'src/generated/**',
       'benchmark/corpus/**',
       'coverage',
       // Gitignored run artifacts (generated tests, installed packages, work dirs).
