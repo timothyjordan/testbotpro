@@ -189,9 +189,11 @@ and judge in one shot. See [`harness/claude/README.md`](harness/claude/README.md
 ## Quickstart (no key, in-agent)
 
 Inside a coding agent (Claude Code and similar), the model that writes the tests is the agent you
-already pay for, so no key is needed. The CLI never calls a model. It builds the requests, runs the
-tests, and does the arithmetic; every step that needs judgment belongs to the agent, and the tests
-themselves are written by a fresh subagent that has never seen your code.
+already pay for, so no key is needed. In this flow no model runs inside the CLI: it builds the
+requests, runs the tests, and does the arithmetic, while every step that needs judgment belongs to
+the agent. The tests themselves are written by a fresh subagent that has never seen your code. (In
+CI there is no agent to hand that work to, so `generate` and `run` call a provider instead. That is
+the one path that needs a key, and it sees the same request file a subagent would.)
 
 **Start with the spec, because the spec is the oracle.** Write one `spec.md` per unit from intent:
 the task, the plan you already worked out with your agent, the PR or issue, docstrings, declared

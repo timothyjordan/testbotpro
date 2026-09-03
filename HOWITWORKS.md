@@ -85,10 +85,16 @@ exactly why it isn't allowed to write the tests itself.
 writes a test file and does nothing else. It is the only thing that ever authors a test,
 and it cannot see your code.
 
-The CLI itself never calls a model. `spec`, `plan`, `judge`, and `report` are
-deterministic and keyless: they assemble files, run vitest in a child process, and do
-arithmetic. Every step that needs judgment is done by the host agent or by a subagent it
-spawns, billed to your existing Claude Code subscription rather than to an API key.
+Writing a test needs a model. The question is which one, and who pays for it. In the
+in-agent flow, no model runs inside the CLI at all: `spec`, `plan`, `judge`, and `report`
+assemble files, run vitest in a child process, and do arithmetic, and every step that
+needs judgment is handed to the host agent or to a subagent it spawns, billed to your
+existing Claude Code subscription.
+
+There is a second path for CI, where no agent exists to hand the work to. There `generate`
+and `run` call a model provider directly, and that is the one place an API key is needed.
+The barrier is identical either way, because the provider receives the same request file a
+subagent would.
 
 | Step                  | Who                  | What happens                                            |
 | --------------------- | -------------------- | ------------------------------------------------------- |
