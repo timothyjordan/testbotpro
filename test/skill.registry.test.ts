@@ -15,7 +15,7 @@ describe('AGENT_REGISTRY', () => {
   it('offers every supported harness (pinned count)', () => {
     // This count is intentionally pinned: adding an agent updates it here, which
     // is the signal that detection/picker/uninstall all flow through the registry.
-    expect(AGENT_REGISTRY).toHaveLength(11);
+    expect(AGENT_REGISTRY).toHaveLength(12);
     expect(AGENT_REGISTRY.map((a) => a.name)).toEqual([
       'claude',
       'cursor',
@@ -28,6 +28,7 @@ describe('AGENT_REGISTRY', () => {
       'opencode',
       'roo',
       'zed',
+      'pi',
     ]);
   });
 
@@ -57,6 +58,13 @@ describe('AGENT_REGISTRY', () => {
   it('maps the cross-agent harnesses onto the shared .agents/skills dir', () => {
     expect(agentByName('codex')!.localDir).toBe('.agents/skills');
     expect(agentByName('cline')!.globalSkillsDir(ctx)).toBe(sharedSkillsDir(ctx, 'global'));
+    expect(agentByName('pi')!.localDir).toBe('.agents/skills');
+  });
+
+  it('resolves Pi global + local skills dirs', () => {
+    const pi = agentByName('pi')!;
+    expect(pi.globalSkillsDir(ctx)).toBe('/home/u/.pi/agent/skills');
+    expect(localSkillsDir(pi, ctx)).toBe('/proj/.agents/skills');
   });
 
   it('DEFAULT_AGENT and SKILL_NAME are wired', () => {

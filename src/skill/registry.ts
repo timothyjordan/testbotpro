@@ -125,6 +125,13 @@ export const AGENT_REGISTRY: AgentEntry[] = [
     globalSkillsDir: (c) => inHome(c, '.agents', 'skills'),
     localDir: '.agents/skills',
   },
+  {
+    name: 'pi',
+    label: 'Pi',
+    detectDirs: (c) => [inHome(c, '.pi', 'agent')],
+    globalSkillsDir: (c) => inHome(c, '.pi', 'agent', 'skills'),
+    localDir: '.agents/skills',
+  },
 ];
 
 /** Absolute project-local skills dir for an agent. */

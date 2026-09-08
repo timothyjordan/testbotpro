@@ -94,7 +94,7 @@ npx -y testbotpro skill uninstall    # remove it from every agent and the shared
 ```
 
 Supported agents: Claude Code, Cursor, GitHub Copilot, Gemini CLI, Codex, Windsurf, Antigravity, Cline,
-OpenCode, Roo Code, and Zed. Use `--agent <name>` to target one, `-y` to skip the picker, or
+OpenCode, Roo Code, Zed, and Pi. Use `--agent <name>` to target one, `-y` to skip the picker, or
 `--target <dir>` to write to an explicit directory. Run `testbotpro skill --help` for the full flag
 list.
 
