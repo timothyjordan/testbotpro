@@ -6,9 +6,9 @@ updated: 2026-07-25
 
 # Test Bot Pro
 
-**Adversarial testing agent.** testbotpro writes unit, property, and E2E tests from the
-intended contract, never the implementation, so the test oracle can't inherit the bug your
-coding agent just shipped.
+**Adversarial testing agent.** Your coding agent is cheating and writing tests that pass,
+not tests that protect your functionality. testbotpro runs a separate, adversarial,
+spec-only pass that writes tests that give you confidence in your agentic workflow.
 
 - Status: **alpha**
 - License: Apache-2.0
