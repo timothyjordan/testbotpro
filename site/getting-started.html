@@ -35,7 +35,7 @@
     </a>
     <nav class="nav__links" aria-label="Primary">
       <a class="nav__hideable" href="/#why">The Problem</a>
-      <a class="nav__hideable" href="/#how">How it works</a>
+      <a class="nav__hideable" href="/how-it-works">How it works</a>
       <a class="nav__hideable" href="/#modes">Modes</a>
       <a class="nav__hideable" href="/#proof">Proof</a>
       <a class="nav__hideable" href="https://github.com/timothyjordan/testbotpro">GitHub</a>
@@ -60,6 +60,7 @@
           <pre class="cli__body"><code><span class="cli__prompt">$</span> npx testbotpro install</code></pre>
         </div>
         <div class="page-header__links">
+          <a class="btn btn--muted" href="#works-on">What it works on</a>
           <a class="btn btn--muted" href="#how">How it works</a>
           <a class="btn btn--muted" href="#activate">How it activates</a>
           <a class="btn btn--muted" href="#cli">CLI reference</a>
@@ -76,6 +77,26 @@
           <p>Requires Node ≥ 22. Inside a coding agent the model you already pay for writes
           the tests, so there is no key and no account.</p>
         </div>
+
+        <h3 class="sub">Start with the spec, because the spec is the oracle</h3>
+        <p>Write one <code>spec.md</code> per unit from intent: the task, the plan you already
+        worked out with your agent, the PR or issue, docstrings, declared types, the README.
+        Never from the implementation body. Your agent can do this for you, and should show
+        you the result before going further.</p>
+        <div class="cli" data-copy style="max-width:52rem">
+          <div class="cli__bar">
+            <span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span>
+            <span class="terminal__title">optional: scaffold a draft</span>
+          </div>
+          <pre class="cli__body"><code><span class="cli__prompt">$</span> testbotpro spec --impl src/clamp.ts --unit clamp --out specs/clamp.md</code></pre>
+        </div>
+        <p class="muted-note">The draft proposes only what the signature and the docstring
+        reveal, and it files everything under the weakest headings. <strong>Promote</strong>
+        the claims that matter to <code>## Should</code> or <code>## Acceptance criteria</code>,
+        since only those carry enough authority to fail a build, and add the acceptance
+        criteria from your plan or issue.</p>
+
+        <h3 class="sub">Then run the pass</h3>
         <div class="cli" data-copy style="max-width:52rem">
           <div class="cli__bar">
             <span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span>
@@ -86,7 +107,51 @@
 <span class="cli__prompt">$</span> testbotpro judge      <span class="cli__c"># run against the real code, triage</span>
 <span class="cli__prompt">$</span> testbotpro report</code></pre>
         </div>
-        <p class="muted-note">Findings land in <code>.testbotpro/work/findings.{md,json,sarif}</code>.</p>
+        <p class="muted-note">Findings land in <code>.testbotpro/work/findings.{md,json,sarif}</code>.
+        What lands in your repo is ordinary Vitest and Playwright files: commit them and they
+        run in your normal test command, whether or not testbotpro is installed.</p>
+      </div>
+    </section>
+
+    <div class="divider" aria-hidden="true"><span></span><b></b><span></span></div>
+
+    <!-- WHAT IT WORKS ON -->
+    <section class="section" id="works-on">
+      <div class="container">
+        <div class="section__head">
+          <h2>What it works on</h2>
+          <p>Unit-level work is JavaScript and TypeScript. The end-to-end modes do not care
+          what your app is written in.</p>
+        </div>
+        <div class="doc-table__wrap">
+          <table class="doc-table">
+            <thead><tr><th>surface</th><th>languages</th><th>what it needs</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><code>adversarial</code>, <code>property</code></td>
+                <td>TypeScript or JavaScript</td>
+                <td>An exported function. A JSDoc-typed <code>.js</code> file works as well as a <code>.ts</code> one; an untyped file still works, with a thinner signature, so the spec carries more of the oracle.</td>
+              </tr>
+              <tr>
+                <td><code>e2e-http</code></td>
+                <td>Any language</td>
+                <td>A start command you supply. The app prints <code>TESTBOTPRO_PORT=&lt;n&gt;</code> when it listens, serves a health route, and serves a reset route that re-seeds state between runs.</td>
+              </tr>
+              <tr>
+                <td><code>e2e-cli</code></td>
+                <td>Any language</td>
+                <td>A binary to run. The contract is written from <code>--help</code> and your README.</td>
+              </tr>
+              <tr>
+                <td><code>e2e-browser</code></td>
+                <td>Any backend</td>
+                <td>A running app and a URL.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted-note">Running the generated tests needs Node 22 or newer, whatever the
+        subject is written in.</p>
       </div>
     </section>
 
@@ -99,7 +164,9 @@
           <h2>How it works</h2>
           <p>The oracle comes from the spec, never the code. The <strong>clean subagent</strong>
           is the structural barrier that keeps the pass honest: it writes tests from the public
-          contract and never sees the implementation body.</p>
+          contract and never sees the implementation body. For the full mechanism, including
+          which layers of that barrier are enforced and which are honest gaps, read
+          <a href="/how-it-works">How it works</a>.</p>
         </div>
 
         <h3 class="flow-title">In a coding agent <span class="flow-title__tag">no key</span></h3>
@@ -139,9 +206,9 @@
       <div class="container">
         <div class="section__head">
           <h2>How it activates</h2>
-          <p>Installing the skill does not start a daemon. Authoring the tests is the part an
-          agent chooses to do; running the generated Vitest/Playwright files is already
-          deterministic. To make the authoring pass reliable, layer these on.</p>
+          <p>Two layers matter here, and only one is up to the agent. Authoring the tests is
+          the part an agent chooses to do; running the generated Vitest/Playwright files is
+          already deterministic. To make the authoring pass reliable, layer these on.</p>
         </div>
 
         <h3 class="sub">1. Agent rules</h3>
@@ -193,7 +260,7 @@
           <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span></div>
           <pre class="cli__body"><code><span class="cli__prompt">$</span> testbotpro run --targets testbotpro.targets.json --provider anthropic --gate-confidence 0.8</code></pre>
         </div>
-        <p class="muted-note">The provider is model-agnostic: <code>anthropic</code>, an OpenAI-compatible endpoint (<code>openai</code>), or a shell-out to any model CLI (<code>command</code>). The key lives only here.</p>
+        <p class="muted-note">The provider works with any model: <code>anthropic</code>, an OpenAI-compatible endpoint (<code>openai</code>), or a shell-out to any model CLI (<code>command</code>). The key lives only here.</p>
       </div>
     </section>
 
@@ -210,12 +277,14 @@
           <table class="doc-table">
             <thead><tr><th>command</th><th>needs a key</th><th>what it does</th></tr></thead>
             <tbody>
+              <tr><td><code>spec</code></td><td>no</td><td>Scaffold a DRAFT <code>spec.md</code> from a unit's public signature and JSDoc. The implementation body is never read.</td></tr>
               <tr><td><code>plan</code></td><td>no</td><td>Build spec + façade generation requests. <code>--modes adversarial,property,e2e-http,e2e-browser,e2e-cli</code>.</td></tr>
               <tr><td><code>requests</code></td><td>no</td><td>List planned generation requests for an agent/subagent to fill.</td></tr>
               <tr><td><code>generate</code></td><td>providers only</td><td>Fill the planned tests with a model provider.</td></tr>
               <tr><td><code>judge</code></td><td>no</td><td>Run the tests against the implementation, triage, emit findings.</td></tr>
               <tr><td><code>classify</code></td><td>no with <code>--list</code></td><td>List classification requests, or run a provider classifier.</td></tr>
               <tr><td><code>report</code></td><td>no</td><td>Merge verdicts, recompose confidence, rewrite the reports.</td></tr>
+              <tr><td><code>catches</code></td><td>no</td><td>Print the persistent catch log: gate-worthy bugs found across every past run, the ones your regular suite never ran.</td></tr>
               <tr><td><code>run</code></td><td>yes</td><td><code>plan &rarr; generate &rarr; judge</code> in one shot, for CI/headless.</td></tr>
               <tr><td><code>benchmark</code></td><td>yes</td><td>Adversarial-vs-baseline benchmark and leaderboard. <code>--mutation</code>, <code>--engine</code>.</td></tr>
               <tr><td><code>capabilities</code></td><td>no</td><td>Print harness capabilities used to choose the generation path.</td></tr>
@@ -236,6 +305,7 @@
       </div>
       <nav class="footer__links" aria-label="Footer">
         <a href="/">Home</a>
+        <a href="/how-it-works">How it works</a>
         <a href="https://www.npmjs.com/package/testbotpro">npm</a>
         <a href="https://github.com/timothyjordan/testbotpro">GitHub</a>
         <a href="https://github.com/timothyjordan/testbotpro/blob/main/LICENSE">Apache-2.0</a>

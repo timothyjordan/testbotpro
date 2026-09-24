@@ -6,8 +6,10 @@
 
 - [Test Bot Pro: adversarial testing agent](https://testbotpro.dev/): testbotpro is an adversarial test-generation CLI. It writes unit, property, and E2E tests from the spec, never the code, so the test oracle can't inherit the bug your coding agent just shipped. Alpha, Apache-2.0, free with no key.
 - [Getting started · testbotpro](https://testbotpro.dev/getting-started): Install testbotpro and run the adversarial pass, in a coding agent with no key or in CI. How it activates, agent rules and hooks, the CLI reference, and how the pieces fit together.
+- [How it works · testbotpro](https://testbotpro.dev/how-it-works): The chain from spec to CI gate: how testbotpro keeps the test oracle out of the code under test, how a test that cheated gets caught, and how a finding earns the right to fail a build.
 
 ## Markdown endpoints
 
 - https://testbotpro.dev/index.md
 - https://testbotpro.dev/getting-started.md
+- https://testbotpro.dev/how-it-works.md

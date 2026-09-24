@@ -20,7 +20,26 @@ npx testbotpro install
 
 Then just ask your coding agent to test something ("adversarially test this", "find the
 bugs my tests miss"), or drive the CLI yourself. Inside a coding agent the model you already
-pay for writes the tests, so there is **no key and no account**:
+pay for writes the tests, so there is **no key and no account**.
+
+### Start with the spec, because the spec is the oracle
+
+Write one `spec.md` per unit from intent: the task, the plan you already worked out with
+your agent, the PR or issue, docstrings, declared types, the README. Never from the
+implementation body. Your agent can do this for you, and should show you the result before
+going further.
+
+```bash
+# optional: scaffold a draft from the public signature (no key)
+testbotpro spec --impl src/clamp.ts --unit clamp --out specs/clamp.md
+```
+
+The draft proposes only what the signature and the docstring reveal, and it files everything
+under the weakest headings. **Promote** the claims that matter to `## Should` or
+`## Acceptance criteria`, since only those carry enough authority to fail a build, and add
+the acceptance criteria from your plan or issue.
+
+### Then run the pass
 
 ```bash
 # 1. Plan: build a spec + black-box requests (no key)
@@ -34,13 +53,28 @@ testbotpro classify --list
 testbotpro report
 ```
 
-Findings land in `.testbotpro/work/findings.{md,json,sarif}`.
+Findings land in `.testbotpro/work/findings.{md,json,sarif}`. What lands in your repo is
+ordinary Vitest and Playwright files: commit them and they run in your normal test command,
+whether or not testbotpro is installed.
+
+## What it works on
+
+| surface | languages | what it needs |
+|---|---|---|
+| `adversarial`, `property` | TypeScript or JavaScript | An exported function. A JSDoc-typed `.js` file works as well as a `.ts` one; an untyped file still works, with a thinner signature, so the spec carries more of the oracle. |
+| `e2e-http` | Any language | A start command you supply. The app prints `TESTBOTPRO_PORT=<n>` when it listens, serves a health route, and serves a reset route that re-seeds state between runs. |
+| `e2e-cli` | Any language | A binary to run. The contract is written from `--help` and your README. |
+| `e2e-browser` | Any backend | A running app and a URL. |
+
+Running the generated tests needs Node 22 or newer, whatever the subject is written in.
 
 ## How it works
 
 The oracle comes from the spec, never from the code under test. A **clean subagent** is the
 structural barrier that keeps the pass honest: it writes tests from the public signatures,
-types, and a normalized spec, and never sees the implementation body.
+types, and the spec, and never sees the implementation body. For the full mechanism,
+including which layers of that barrier are enforced and which are honest gaps, read
+https://testbotpro.dev/how-it-works
 
 **In a coding agent (no key):**
 
@@ -53,12 +87,12 @@ types, and a normalized spec, and never sees the implementation body.
 
 **In CI (headless, one key):** there is no agent to author the tests, so a provider fills
 them. `testbotpro run` does plan then generate then judge in one shot, and the build blocks
-only on reproduced, high-confidence spec-violations, so the gate does not cry wolf.
+only on reproduced, high-confidence spec-violations, so a red build means a real,
+reproduced disagreement with your spec.
 
 ## How it activates
 
-Installing the skill does not start a daemon. Two layers matter, and only one is decided by
-the agent:
+Two layers matter here, and only one is decided by the agent:
 
 - **Authoring** the tests (`plan` -> clean subagent -> `judge`) is the part an agent chooses
   to do. A skill description, an agent rules file, or a hook can drive that choice.
@@ -118,19 +152,21 @@ composite GitHub Action; the build blocks only on reproduced, high-confidence sp
 testbotpro run --targets testbotpro.targets.json --provider anthropic --gate-confidence 0.8
 ```
 
-The provider is model-agnostic: `anthropic`, an OpenAI-compatible endpoint (`openai`), or a
+The provider works with any model: `anthropic`, an OpenAI-compatible endpoint (`openai`), or a
 shell-out to any model CLI (`command`). The key lives only here.
 
 ## CLI reference
 
 | command | needs a key | what it does |
 |---|---|---|
+| `spec` | no | Scaffold a DRAFT `spec.md` from a unit's public signature and JSDoc. The implementation body is never read. |
 | `plan` | no | Build spec + façade generation requests. `--modes adversarial,property,e2e-http,e2e-browser,e2e-cli`. |
 | `requests` | no | List planned generation requests for an agent/subagent to fill. |
 | `generate` | providers only | Fill the planned tests with a model provider. |
 | `judge` | no | Run the tests against the implementation, triage, emit findings. |
 | `classify` | no with `--list` | List classification requests, or run a provider classifier. |
 | `report` | no | Merge verdicts, recompose confidence, rewrite the reports. |
+| `catches` | no | Print the persistent catch log: gate-worthy bugs found across every past run, the ones your regular suite never ran. |
 | `run` | yes | `plan -> generate -> judge` in one shot, for CI/headless. |
 | `benchmark` | yes | Adversarial-vs-baseline benchmark and leaderboard. `--mutation`, `--engine`. |
 | `capabilities` | no | Print harness capabilities used to choose the generation path. |

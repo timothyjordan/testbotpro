@@ -75,7 +75,18 @@ npx testbotpro --help
 ```
 
 Installs into Claude Code, Cursor, GitHub Copilot, Gemini CLI, Codex, and more. Full flow
-in the README (https://github.com/timothyjordan/testbotpro#readme) and SKILL.md.
+in Getting started (https://testbotpro.dev/getting-started). How the barrier is built,
+enforced, and measured, plus the honest gaps, in How it works
+(https://testbotpro.dev/how-it-works).
+
+## What it works on
+
+Unit and property modes generate tests for TypeScript or JavaScript: a JSDoc-typed `.js`
+file works as well as a `.ts` one, and an untyped file still works with a thinner signature.
+The end-to-end modes (`e2e-http`, `e2e-cli`, `e2e-browser`) do not care what your app is
+written in, because the app is started by a command you supply and driven over HTTP, the
+command line, or a browser. Running the generated tests needs Node 22 or newer, whatever the
+subject is written in.
 
 ## For agents
 
