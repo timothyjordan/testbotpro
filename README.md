@@ -5,6 +5,7 @@
 <p align="center">
   <strong>adversarial testing agent</strong><br>
   <a href="https://www.npmjs.com/package/testbotpro">npm</a> ·
+  <a href="HOWITWORKS.md">how it works</a> ·
   Apache-2.0 · Node ≥ 22 · <em>alpha</em>
 </p>
 
@@ -22,25 +23,49 @@ catching.
 
 ## Why this is different
 
-Many mainstream LLM test generators write tests against the implementation and **keep only the tests 
-that pass**. That bakes the author's (possibly buggy) behavior into the test oracle. A 2024 study found
-such filtered tools caught **0% of injected bugs** while validating 60 to 68% of them into the suite as
+Ask an agent to test the code it just wrote and the cheapest path is to run the function, look at
+what comes out, and assert that. The test passes, and it proves nothing. It recorded the current
+behavior, bugs included, and now guards them. Most LLM test generators work this way: they write
+tests against the implementation and **keep only the tests that pass**. A 2024 study found such
+filtered tools caught **0% of injected bugs** while validating 60 to 68% of them into the suite as
 "correct."
 
-testbotpro inverts that. **The oracle comes from the spec, never from the code under test.** The
-test-writer works black-box: it sees the public signatures, types, and a normalized spec, never the
-implementation bodies. A test that *fails* is the interesting signal, not garbage to be discarded.
+testbotpro turns the source of truth around. **The oracle comes from the spec, never from the code
+under test.** The test writer sees the public signatures, the types, and your spec. It never sees an
+implementation body, so a failing test means the code and your stated intent disagree. That failure
+is the signal you came for.
+
+The separation is built mechanically, not promised. The TypeScript compiler strips every function
+body before the request is assembled, your implementation path is kept out of what the test writer
+receives, and a test that asserts values your spec never mentions is flagged and loses confidence.
+
+For the full mechanism, read [**HOWITWORKS.md**](HOWITWORKS.md): how the barrier is built, which of
+its layers are enforced and which are honest gaps, and how a finding earns the right to fail a
+build.
+
+## What it works on
+
+- **Unit and property tests: TypeScript or JavaScript.** A JSDoc-typed `.js` file works as well as a
+  `.ts` one. An untyped file still works, with a thinner signature, so the spec carries more of the
+  oracle.
+- **E2E tests: any language.** For `e2e-http`, `e2e-cli`, and `e2e-browser`, your app is started by a
+  command you supply and driven over HTTP, the command line, or a browser, so a Python, Go, or Ruby
+  service qualifies. An HTTP target prints `TESTBOTPRO_PORT=<n>` when it listens and serves a health
+  route plus a reset route.
+- **Running the generated tests: Node 22 or newer**, whatever the subject is written in. testbotpro
+  emits standard Vitest and Playwright files, so they run in your normal test command.
 
 ## Core principles
 
-- **Spec-only black-box generation** is the foundation. The test-writer cannot read the implementation.
-- **The oracle is never derived from the code under test.** (See above, this is the whole point.)
+- **The test writer sees the spec and the public signature, and that is all.** Every function body is
+  removed by the TypeScript compiler before the request is built.
+- **The oracle comes from your stated intent.** (See above, this is the whole point.)
 - **Spec-only generation modes:** example-based adversarial tests, seeded property/metamorphic tests
-  (fast-check) whose invariants are structurally incapable of encoding implementation behavior, and
+  (fast-check) whose invariants cannot encode what the implementation happens to do, and
   end-to-end tests against a running app: HTTP-level authorization/negative invariants ("user A
   cannot read user B's data") and UI-observable Playwright tests.
 - **A failing test is a candidate bug**, surfaced with its assertion diff and the spec claim it violates.
-- **Triage is first-class and staged.** Stage 1 is mechanical: fail-then-explain, reproduction (kill
+- **Triage runs in two stages.** Stage 1 is mechanical: fail-then-explain, reproduction (kill
   flakes), spec-fidelity checks, and broken-test demotion. Stage 2 is a model classifier
   (spec-violation / spec-ambiguity / test-wrong / environment) that sees only spec-side evidence;
   confidence composes reproduction x fidelity x classifier x claim authority, and only reproduced
@@ -100,8 +125,7 @@ list.
 
 ## How it activates
 
-Installing the skill does not start a background daemon, but "you have to remember to ask" is not the
-only mode. Two layers matter, and only one is decided by the agent:
+Two layers matter here, and only one of them is up to the agent:
 
 - **Authoring** the tests (`plan -> clean subagent -> judge`) is the part an agent chooses to do. The
   skill description, an agent rules file, or a hook can drive that choice.
@@ -130,7 +154,8 @@ the agent treats testbotpro as the default way to write tests:
 ## Testing rules
 - Author and update tests with testbotpro, never by hand. Derive the oracle from the spec/intent
   (task, plan, PR/issue, docstrings, types, README), never from the implementation body.
-- Per change: pick the changed units, write a spec.md per unit from intent, then run
+- Per change: pick the changed units, write a spec.md per unit from intent (the plan you already
+  wrote is a valid source; the implementation body never is), then run
   testbotpro plan -> requests -> judge -> classify -> report. Dispatch one clean subagent per request.
 - Treat a failing generated test as a candidate bug to triage (spec-violation, spec-ambiguity, or
   test-wrong), not as noise to delete.
@@ -157,7 +182,7 @@ run the pass before wrapping up:
 Point the command at wherever testbotpro is installed: `node_modules/testbotpro/...` for a project
 dependency, or copy
 [`harness/claude/hooks/stop-testbotpro.mjs`](harness/claude/hooks/stop-testbotpro.mjs) into your repo
-and reference that path. The hook only nudges; the skill still does the no-key flow.
+and reference that path. The hook is a reminder; the skill still runs the no-key flow.
 
 ### 3. CI gate
 
@@ -169,8 +194,26 @@ and judge in one shot. See [`harness/claude/README.md`](harness/claude/README.md
 ## Quickstart (no key, in-agent)
 
 Inside a coding agent (Claude Code and similar), the model that writes the tests is the agent you
-already pay for, so no key is needed. The CLI does the deterministic work; the agent fills the tests
-in between.
+already pay for, so no key is needed. In this flow no model runs inside the CLI: it builds the
+requests, runs the tests, and does the arithmetic, while every step that needs judgment belongs to
+the agent. The tests themselves are written by a fresh subagent that has never seen your code. (In
+CI there is no agent to hand that work to, so `generate` and `run` call a provider instead. That is
+the one path that needs a key, and it sees the same request file a subagent would.)
+
+**Start with the spec, because the spec is the oracle.** Write one `spec.md` per unit from intent:
+the task, the plan you already worked out with your agent, the PR or issue, docstrings, declared
+types, the README. Never from the implementation body. Your agent can do this for you and should
+show you the result before going further.
+
+```bash
+# 0. Optional: scaffold a draft spec from the public signature (no key)
+testbotpro spec --impl src/clamp.ts --unit clamp --out specs/clamp.md
+```
+
+The draft proposes only what the signature and the docstring reveal, and it files everything under
+the weakest headings. Promote the claims that matter to `## Should` or `## Acceptance criteria`,
+since only those carry enough authority to fail a build, and add the acceptance criteria from your
+plan or issue. Then run the pipeline:
 
 ```bash
 # 1. Plan: build spec + façade requests (no key)
@@ -187,16 +230,24 @@ testbotpro classify --list
 testbotpro report
 ```
 
+**What you end up with.** testbotpro replaces hand-writing tests rather than adding a second suite
+on top of them: your agent writes the spec, a clean subagent writes the tests. The files it produces
+are standard Vitest and Playwright specs, so once you commit them they run in your normal test
+command and in CI like anything else you wrote, whether or not testbotpro is installed. If you
+already have a suite, these join it.
+
 Findings land in `.testbotpro/work/findings.{md,json,sarif}`. Every gate-worthy finding `report`
 confirms also lands in `.testbotpro/work/catches.{json,md}`, a persistent, append-only log across runs,
 so `testbotpro catches` always shows the running tally of bugs your regular test suite never ran. See
-[`SKILL.md`](SKILL.md) for the full agent flow and [`harness/claude/README.md`](harness/claude/README.md)
-for the exact subagent dispatch.
+[`SKILL.md`](SKILL.md) for the full agent flow, [`harness/claude/README.md`](harness/claude/README.md)
+for the exact subagent dispatch, and [`HOWITWORKS.md`](HOWITWORKS.md) for what each step is doing and
+why.
 
 ## CLI reference
 
 | command | needs a key | what it does |
 |---|---|---|
+| `spec` | no | Scaffold a DRAFT `spec.md` for a unit from its public signature and JSDoc. Deterministic; the implementation body is never read. `--impl`, `--unit`, `--out`. |
 | `plan` | no | Build spec + façade generation requests into the work dir. `--modes adversarial,property,e2e-http,e2e-browser,e2e-cli`. |
 | `requests` | no | List planned generation requests for an agent/subagent to fill. |
 | `generate` | API providers only | Fill the planned tests with a model provider (anthropic / openai / command). |
@@ -227,8 +278,8 @@ The benchmark measures every claim on known-buggy code; generation never sees th
 The story: spec-only adversarial and property tests caught the injected bug in **every** unit while
 staying faithful to the correct code (99% of their tests pass on the *correct* implementation). The
 baseline (the conventional "write tests against the code, keep the ones that pass" approach) caught
-**none** of the bugs, and its 62% spec-fidelity is that pathology made visible: more than a third of
-its tests fail on the correct code because they baked the bug into the oracle.
+**none** of the bugs, and its 62% spec-fidelity shows why: more than a third of its tests fail on the
+correct code, because they baked the bug into the oracle.
 
 **Mutation score** (`testbotpro benchmark --corpus ts-mini --mutation`):
 
@@ -261,7 +312,8 @@ clear the CI gate). Needs an `ANTHROPIC_API_KEY`; results land in
 ## CI (the one keyed path)
 
 In CI there is no agent, so a provider fills the tests. The build blocks only on reproduced,
-high-confidence spec-violations, so the gate does not cry wolf. See
+high-confidence spec-violations, so a red build means a real, reproduced disagreement with your
+spec. See
 [`harness/ci/README.md`](harness/ci/README.md) and the composite action in
 [`action.yml`](action.yml).
 
@@ -269,8 +321,8 @@ high-confidence spec-violations, so the gate does not cry wolf. See
 testbotpro run --targets testbotpro.targets.json --provider anthropic --gate-confidence 0.8
 ```
 
-The provider is model-agnostic: `anthropic`, an OpenAI-compatible endpoint (`openai`), or a shell-out
-to any model CLI (`command`). The key lives only here.
+The provider works with any model: `anthropic`, an OpenAI-compatible endpoint (`openai`), or a
+shell-out to any model CLI (`command`). The key lives only here.
 
 ## Development
 
