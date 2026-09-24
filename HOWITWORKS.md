@@ -30,7 +30,7 @@ means something specific: the code and the stated intent disagree.
 
 The rest of this file is how that separation gets built, enforced, and measured. If you
 want the evidence before the machinery, jump to [the benchmark](#9-the-empirical-proof)
-and [the honest gaps](#10-the-honest-gaps).
+and [how solid the barrier is](#10-how-solid-the-barrier-is).
 
 `README.md` states the thesis. `SKILL.md` tells the host agent what to run. This file
 explains the mechanism: how a spec becomes an oracle, what the test writer can and cannot
@@ -44,6 +44,7 @@ fail a build.
   - [Contents](#contents)
   - [The one invariant](#the-one-invariant)
   - [Who does what](#who-does-what)
+  - [What you end up with](#what-you-end-up-with)
   - [1. Spec generation (the oracle)](#1-spec-generation-the-oracle)
     - [Limitations of generated drafts](#limitations-of-generated-drafts)
     - [Headings decide how much a claim can matter](#headings-decide-how-much-a-claim-can-matter)
@@ -56,7 +57,8 @@ fail a build.
   - [7. Stage 2 classifier, also blind](#7-stage-2-classifier-also-blind)
   - [8. Confidence composition and the gate](#8-confidence-composition-and-the-gate)
   - [9. The empirical proof](#9-the-empirical-proof)
-  - [10. The honest gaps](#10-the-honest-gaps)
+  - [10. How solid the barrier is](#10-how-solid-the-barrier-is)
+    - [The honest gaps](#the-honest-gaps)
   - [The short version](#the-short-version)
   - [Glossary](#glossary)
 
@@ -106,6 +108,21 @@ subagent would.
 | `judge`               | CLI                  | runs the tests against the real code, triages failures   |
 | `classify` (optional) | host agent           | labels each failure against the spec                     |
 | `report`              | CLI                  | composes confidence, writes the findings                 |
+
+## What you end up with
+
+testbotpro replaces hand-writing tests. It does not add a second suite on top of one your
+agent wrote by hand, because under this flow the agent never writes those tests: it writes
+the spec, and the subagent writes the tests from it.
+
+What lands in your repo is ordinary test files. The generated specs are standard Vitest
+and Playwright, so once you commit them they run in your normal test command and in CI
+like anything else you wrote. They outlive the run that produced them, and nothing about
+them depends on testbotpro being installed.
+
+If you already have a test suite, these join it. That is the point of the catch log
+(`testbotpro catches`), which keeps a running tally of the bugs your existing suite never
+exercised.
 
 ## 1. Spec generation (the oracle)
 
@@ -454,10 +471,36 @@ matrix.
 A spec-only mode that was quietly peeking at the implementation would score like the
 baseline. It scores better, and the size of that difference is the evidence.
 
-## 10. The honest gaps
+## 10. How solid the barrier is
+
+The barrier is five layers, and they are not equally strong. Knowing which is which is the
+difference between trusting this and trusting it blindly.
+
+1. **The request is built mechanically.** The compiler strips the bodies, the request file
+   carries five fields, and your implementation path is written to a separate manifest that
+   the test writer never receives. No model takes part in deciding what the writer sees, so
+   the implementation is not in the artifact at all. This layer holds absolutely.
+2. **The subagent starts empty.** Its context contains one request file path and nothing
+   else, which is real isolation rather than a policy. What it does not do is prevent the
+   subagent from opening a file on its own initiative.
+3. **The prompt forbids looking.** "Read ONLY this file", "Do NOT open, read, or infer the
+   implementation." An instruction, with the weight an instruction carries.
+4. **Peeking leaves a trace.** The fidelity lint flags asserted values that appear nowhere
+   in the spec, which is what a test transcribed from the implementation looks like. This
+   is the backstop, and it works after the fact rather than preventing anything.
+5. **No isolation means no gate.** On an agent that cannot spawn a clean subagent, every
+   finding is capped below 0.8, so the run reports but cannot fail a build.
+
+Underneath all five sits something simpler. The subagent has no reason to cheat. Its
+prompt tells it that a failing test is a success, so the reward that makes reading the
+implementation attractive in an ordinary agent loop is not on offer. Most of the barrier's
+strength comes from removing the motive; the layers above are there for when that is not
+enough.
+
+### The honest gaps
 
 Three parts of the barrier hold because of how the system is built, and nothing checks
-them. Know these before you trust it blindly:
+them:
 
 1. **A generated test could reach the implementation by absolute path.** Relative imports
    break on their own, since the test runs from a temp directory with a random name, but an

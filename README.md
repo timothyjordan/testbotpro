@@ -35,8 +35,13 @@ under test.** The test writer sees the public signatures, the types, and your sp
 implementation body, so a failing test means the code and your stated intent disagree. That failure
 is the signal you came for.
 
-For the full mechanism, read [**HOWITWORKS.md**](HOWITWORKS.md): how the barrier is built and
-enforced, how a test that cheated gets caught, and how a finding earns the right to fail a build.
+The separation is built mechanically, not promised. The TypeScript compiler strips every function
+body before the request is assembled, your implementation path is kept out of what the test writer
+receives, and a test that asserts values your spec never mentions is flagged and loses confidence.
+
+For the full mechanism, read [**HOWITWORKS.md**](HOWITWORKS.md): how the barrier is built, which of
+its layers are enforced and which are honest gaps, and how a finding earns the right to fail a
+build.
 
 ## What it works on
 
@@ -224,6 +229,12 @@ testbotpro judge
 testbotpro classify --list
 testbotpro report
 ```
+
+**What you end up with.** testbotpro replaces hand-writing tests rather than adding a second suite
+on top of them: your agent writes the spec, a clean subagent writes the tests. The files it produces
+are standard Vitest and Playwright specs, so once you commit them they run in your normal test
+command and in CI like anything else you wrote, whether or not testbotpro is installed. If you
+already have a suite, these join it.
 
 Findings land in `.testbotpro/work/findings.{md,json,sarif}`. Every gate-worthy finding `report`
 confirms also lands in `.testbotpro/work/catches.{json,md}`, a persistent, append-only log across runs,
