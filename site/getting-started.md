@@ -6,9 +6,9 @@ updated: 2026-08-01
 
 # Getting started
 
-testbotpro is an adversarial testing agent. It runs a separate, spec-only pass that writes
-unit, property, and E2E tests from the intended contract, never the implementation, so the
-oracle can't inherit the bug your coding agent just shipped.
+Your coding agent is cheating to write tests that pass, not tests that protect your
+functionality. testbotpro runs a separate, adversarial, spec-only pass that writes tests
+that finally give you confidence in your agentic workflow.
 
 ## Quickstart
 
