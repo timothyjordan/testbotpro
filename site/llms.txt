@@ -4,7 +4,7 @@
 
 ## Pages
 
-- [Test Bot Pro: adversarial testing agent](https://testbotpro.dev/): Your coding agent is cheating to write tests that pass, not tests that protect your functionality. testbotpro runs a separate, adversarial, spec-only pass that writes tests that finally give you confidence in your agentic workflow. Alpha, Apache-2.0, free with no key.
+- [Test Bot Pro: adversarial testing agent](https://testbotpro.dev/): Your coding agent is cheating to write tests that pass, not tests that protect your functionality. testbotpro runs a separate, adversarial, spec-only pass to finally give you confidence in your agentic workflow. Alpha, Apache-2.0, free with no key.
 - [Getting started · testbotpro](https://testbotpro.dev/getting-started): Install testbotpro and run the adversarial pass, in a coding agent with no key or in CI. How it activates, agent rules and hooks, the CLI reference, and how the pieces fit together.
 - [How it works · testbotpro](https://testbotpro.dev/how-it-works): The chain from spec to CI gate: how testbotpro keeps the test oracle out of the code under test, how a test that cheated gets caught, and how a finding earns the right to fail a build.
 

@@ -7,8 +7,8 @@ updated: 2026-08-01
 # Getting started
 
 Your coding agent is cheating to write tests that pass, not tests that protect your
-functionality. testbotpro runs a separate, adversarial, spec-only pass that writes tests
-that finally give you confidence in your agentic workflow.
+functionality. testbotpro runs a separate, adversarial, spec-only pass to finally give you
+confidence in your agentic workflow.
 
 ## Quickstart
 

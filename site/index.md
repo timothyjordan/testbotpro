@@ -1,6 +1,6 @@
 ---
 title: Test Bot Pro: adversarial testing agent
-description: Your coding agent is cheating to write tests that pass, not tests that protect your functionality. testbotpro runs a separate, adversarial, spec-only pass that writes tests that finally give you confidence in your agentic workflow. Alpha, Apache-2.0, free with no key.
+description: Your coding agent is cheating to write tests that pass, not tests that protect your functionality. testbotpro runs a separate, adversarial, spec-only pass to finally give you confidence in your agentic workflow. Alpha, Apache-2.0, free with no key.
 updated: 2026-07-25
 ---
 
@@ -8,7 +8,7 @@ updated: 2026-07-25
 
 **Adversarial testing agent.** Your coding agent is cheating to write tests that pass, not
 tests that protect your functionality. testbotpro runs a separate, adversarial, spec-only
-pass that writes tests that finally give you confidence in your agentic workflow.
+pass to finally give you confidence in your agentic workflow.
 
 - Status: **alpha**
 - License: Apache-2.0
