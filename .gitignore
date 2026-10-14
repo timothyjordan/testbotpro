@@ -26,3 +26,8 @@ site/~partytown/
 # Generated at build time by scripts/inject-telemetry-config.mjs; carries GA4 secrets
 # baked from the environment, so it must never be committed.
 src/generated/
+
+# macOS cruft from editing over a network share: Finder directory state and
+# AppleDouble resource-fork sidecars (._<name> next to each real file).
+.DS_Store
+._*
