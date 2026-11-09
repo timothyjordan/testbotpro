@@ -8,6 +8,10 @@ of the published npm version.
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-11-09
+### Fixed
+- Antigravity global skill installer now writes to `~/.gemini/config/skills/` instead of `~/.gemini/antigravity/skills/` so installed skills are discovered and shown in Antigravity Customizations.
+
 ## [0.7.0] - 2026-08-31
 ### Added
 - Anonymous, opt-out usage analytics via Google Analytics (TJ-1279): CLI events (command,

@@ -93,8 +93,8 @@ export const AGENT_REGISTRY: AgentEntry[] = [
   {
     name: 'antigravity',
     label: 'Antigravity',
-    detectDirs: (c) => [inHome(c, '.gemini', 'antigravity')],
-    globalSkillsDir: (c) => inHome(c, '.gemini', 'antigravity', 'skills'),
+    detectDirs: (c) => [inHome(c, '.gemini', 'antigravity'), inHome(c, '.gemini', 'config')],
+    globalSkillsDir: (c) => inHome(c, '.gemini', 'config', 'skills'),
     localDir: '.agents/skills',
   },
   {

@@ -43,6 +43,16 @@ describe('AGENT_REGISTRY', () => {
     expect(localSkillsDir(claude, ctx)).toBe('/proj/.claude/skills');
   });
 
+  it('resolves Antigravity global skills dir to ~/.gemini/config/skills and local to .agents/skills', () => {
+    const antigravity = agentByName('antigravity')!;
+    expect(antigravity.globalSkillsDir(ctx)).toBe('/home/u/.gemini/config/skills');
+    expect(localSkillsDir(antigravity, ctx)).toBe('/proj/.agents/skills');
+    expect(antigravity.detectDirs(ctx)).toEqual([
+      '/home/u/.gemini/antigravity',
+      '/home/u/.gemini/config',
+    ]);
+  });
+
   it('honors CLAUDE_CONFIG_DIR and XDG_CONFIG_HOME overrides', () => {
     const claude = agentByName('claude')!;
     const opencode = agentByName('opencode')!;
