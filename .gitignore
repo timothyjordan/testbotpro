@@ -15,6 +15,10 @@ benchmark/results/
 # Platform-specific impeccable engine binary (downloaded on demand into ~/.impeccable)
 .agents/skills/impeccable/scripts/bin/
 
+# Superpowers runtime scratch (brainstorming mockups, SDD ledgers, local git worktrees)
+.superpowers/
+.worktrees/
+
 # ghostrail factory: run store and per-run agent scratch (result.json, feedback.md)
 .factory/
 .ghostrail/
