@@ -84,20 +84,9 @@ The skill content is the same `SKILL.md` for every agent; the installer ships th
   2. Write a `spec.md` for each unit from intent only: the task, plan, PR or issue, docstrings, declared types, and README. Never read the implementation body to write the oracle. `npx testbotpro spec --impl <file> --unit <name>` scaffolds a draft from the public contract. Keep the claims that match real intent.
   3. Run `npx testbotpro plan --targets <file> --modes adversarial,property`. Add `e2e-http` or `e2e-browser` for user-facing changes.
   4. Dispatch one clean subagent per request (`npx testbotpro requests`) to write the test files. Then run `npx testbotpro judge`, `classify --list`, and `report`.
-  5. Treat a failing test as a candidate bug to triage, not noise to delete. Classify it as a spec violation, a spec ambiguity, or a wrong test.
-  6. **Record every catch.** Whenever a testbotpro-generated test fails and exposes behavior the existing tests did not cover, add an entry to the central log at `~/.claude/testbotpro-wins.md`. If the file doesn't exist, create it with a `# testbotpro wins` heading. Log every such failure, whatever its final triage, because the failing case itself is the record of untested behavior. Don't log runs where nothing new failed.
+  5. Treat a failing test as a candidate bug to triage, not noise to delete. Classify it as a spec violation, a spec ambiguity, or a wrong test. Every gate-worthy finding `report` confirms is automatically appended to the persistent catch log (`<work>/catches.{json,md}`), which can be inspected with `npx testbotpro catches`.
 - **Keep the barrier honest.** You have usually already seen or written the implementation, so the clean subagent is what keeps the tests independent. Check that `npx testbotpro capabilities --harness <id>` reports `cleanSubagent: true`. Supported ids are `claude-code`, `codex`, and `cursor`. If a clean subagent can't run, say so and treat the run as advisory. Never weaken an assertion to match what the code appears to do.
 - **Commit the generated tests** and their specs with the code, and run them with the project's normal test command (rule 6). testbotpro emits standard Vitest and Playwright files, which live and run like any other test.
-- **Log entry format (step 6).** Add each catch to `~/.claude/testbotpro-wins.md` using the block below, so entries stay consistent and searchable. Use the current date from your session, since no automation stamps it.
-
-  ```markdown
-  ### YYYY-MM-DD: <project name>
-  - **Unit / file:** <path::export under test>
-  - **What testbotpro caught:** <one line: the behavior that failed and why prior tests missed it>
-  - **Triage:** spec-violation | spec-ambiguity | test-wrong
-  - **Outcome:** <bug fixed / spec clarified / test corrected / open>
-  - **Test file:** <path to the committed test, and Linear/PR ref if any>
-  ```
 - **Exceptions:** if a unit's intended behavior can't be recovered, ask the user for it first. Never invent an oracle just to satisfy this rule. Pure config and other non-code changes are out of scope.
 
 ## E2E testing with Playwright
