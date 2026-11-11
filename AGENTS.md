@@ -21,7 +21,7 @@ The workflow sections below are shared boilerplate across Timothy Jordan's repos
 
 - Unit, property, and E2E pipeline tests live in `test/`.
 - Static site pages and markdown sources live in `site/`, and site build/check scripts live in `scripts/site/` and `scripts/check-agent-readability.mjs`.
-- Agent skills copied into the repo live in `.agents/skills/`: `testbotpro` (the test-writing flow below, synced from the root `SKILL.md`), `impeccable` (frontend design and UI review), and `a14y` (agent-readability auditing). `impeccable` and `a14y` are copies of upstream skills, so update them by copying a newer version over, not by editing them here. ESLint ignores `.agents/`.
+- Agent skills copied into the repo live in `.agents/skills/`: `testbotpro` (the test-writing flow below, synced from the root `SKILL.md`), `impeccable` (frontend design and UI review), `a14y` (agent-readability auditing), and the 15 `superpowers` workflow skills from `obra/superpowers` (`brainstorming`, `diagnosing-superpowers`, `dispatching-parallel-agents`, `executing-plans`, `finishing-a-development-branch`, `receiving-code-review`, `requesting-code-review`, `subagent-driven-development`, `systematic-debugging`, `test-driven-development`, `using-git-worktrees`, `using-superpowers`, `verification-before-completion`, `writing-plans`, and `writing-skills`). `impeccable`, `a14y`, and the `superpowers` skills are copies of upstream skills, so update them by copying a newer version over, not by editing them here. ESLint ignores `.agents/`.
 
 ### Releasing and publishing to npm
 
