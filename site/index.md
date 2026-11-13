@@ -1,14 +1,14 @@
 ---
 title: Test Bot Pro: adversarial testing agent
-description: testbotpro is an adversarial test-generation CLI. It writes unit, property, and E2E tests from the spec, never the code, so the test oracle can't inherit the bug your coding agent just shipped. Alpha, Apache-2.0, free with no key.
+description: Your coding agent is cheating to write tests that pass, not tests that matter. testbotpro runs a separate, adversarial, spec-only pass to finally give you confidence in your agentic workflow. Alpha, Apache-2.0, free with no key.
 updated: 2026-07-25
 ---
 
 # Test Bot Pro
 
-**Adversarial testing agent.** testbotpro writes unit, property, and E2E tests from the
-intended contract, never the implementation, so the test oracle can't inherit the bug your
-coding agent just shipped.
+**Adversarial testing agent.** Your coding agent is cheating to write tests that pass, not
+tests that matter. testbotpro runs a separate, adversarial, spec-only pass to finally give
+you confidence in your agentic workflow.
 
 - Status: **alpha**
 - License: Apache-2.0
@@ -75,7 +75,18 @@ npx testbotpro --help
 ```
 
 Installs into Claude Code, Cursor, GitHub Copilot, Gemini CLI, Codex, and more. Full flow
-in the README (https://github.com/timothyjordan/testbotpro#readme) and SKILL.md.
+in Getting started (https://testbotpro.dev/getting-started). How the barrier is built,
+enforced, and measured, plus the honest gaps, in How it works
+(https://testbotpro.dev/how-it-works).
+
+## What it works on
+
+Unit and property modes generate tests for TypeScript or JavaScript: a JSDoc-typed `.js`
+file works as well as a `.ts` one, and an untyped file still works with a thinner signature.
+The end-to-end modes (`e2e-http`, `e2e-cli`, `e2e-browser`) do not care what your app is
+written in, because the app is started by a command you supply and driven over HTTP, the
+command line, or a browser. Running the generated tests needs Node 22 or newer, whatever the
+subject is written in.
 
 ## For agents
 

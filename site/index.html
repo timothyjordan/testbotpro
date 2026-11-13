@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Test Bot Pro: adversarial testing agent</title>
-  <meta name="description" content="testbotpro is an adversarial test-generation CLI. It writes unit, property, and E2E tests from the spec, never the code, so the test oracle can't inherit the bug your coding agent just shipped. Alpha, Apache-2.0, free with no key.">
+  <meta name="description" content="Your coding agent is cheating to write tests that pass, not tests that matter. testbotpro runs a separate, adversarial, spec-only pass to finally give you confidence in your agentic workflow. Alpha, Apache-2.0, free with no key.">
 
   <link rel="canonical" href="https://testbotpro.dev/">
   <meta name="last_updated" content="2026-07-25">
@@ -13,7 +13,7 @@
 
   <meta property="og:type" content="website">
   <meta property="og:title" content="Test Bot Pro: adversarial testing agent">
-  <meta property="og:description" content="Adversarial test generation. The oracle comes from the spec, never the code under test.">
+  <meta property="og:description" content="Your coding agent is cheating to write tests that pass. testbotpro runs a separate, adversarial pass to finally give you confidence in your agentic workflow.">
   <meta property="og:url" content="https://testbotpro.dev/">
   <meta property="og:image" content="https://testbotpro.dev/assets/banner.svg">
 
@@ -36,7 +36,7 @@
     </a>
     <nav class="nav__links" aria-label="Primary">
       <a class="nav__hideable" href="#why">The Problem</a>
-      <a class="nav__hideable" href="#how">How it works</a>
+      <a class="nav__hideable" href="/how-it-works">How it works</a>
       <a class="nav__hideable" href="#modes">Modes</a>
       <a class="nav__hideable" href="#proof">Proof</a>
       <a class="nav__hideable" href="https://github.com/timothyjordan/testbotpro">GitHub</a>
@@ -52,10 +52,9 @@
       <div class="container hero__inner">
         <h1>Tests your agent can't fake.</h1>
         <p class="hero__lede">
-          Your coding agent writes the code <strong>and</strong> the tests that pass, so the
-          tests inherit its blind spots. <strong>testbotpro</strong> runs a separate,
-          adversarial, spec-only pass that writes tests from the intended contract, never the
-          implementation, so the oracle can't inherit the bug.
+          Your coding agent is cheating to write tests that pass, not tests that matter.
+          <strong>testbotpro</strong> runs a separate, adversarial, spec-only pass to
+          finally give you confidence in your agentic workflow.
         </p>
         <div class="cli hero__install" data-copy>
           <div class="cli__bar">
@@ -126,6 +125,9 @@
           The <strong>clean subagent</strong> is the structural barrier that keeps the pass
           honest. It cannot be contaminated by the implementation it is testing.
         </p>
+        <div class="page-header__links" style="margin-top:var(--space-md)" data-reveal>
+          <a class="btn btn--muted" href="/how-it-works">How it works, in full</a>
+        </div>
       </div>
     </section>
 

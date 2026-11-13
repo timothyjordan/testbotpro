@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How it works · testbotpro</title>
+  <meta name="description" content="The chain from spec to CI gate: how testbotpro keeps the test oracle out of the code under test, how a test that cheated gets caught, and how a finding earns the right to fail a build.">
+
+  <link rel="canonical" href="https://testbotpro.dev/how-it-works">
+  <meta name="last_updated" content="2026-09-24">
+  <meta name="robots" content="index,follow">
+  <link rel="alternate" type="text/markdown" href="/how-it-works.md" title="Markdown source of truth">
+
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="How it works · testbotpro">
+  <meta property="og:description" content="How testbotpro keeps the test oracle out of the code under test, and how a finding earns the right to fail a build.">
+  <meta property="og:url" content="https://testbotpro.dev/how-it-works">
+  <meta property="og:image" content="https://testbotpro.dev/assets/banner.svg">
+
+  <link rel="icon" href="/assets/emblem-2.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/fonts/fonts.css">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/site.css">
+  <script src="/main.js" defer></script>
+</head>
+<body>
+  <div class="atmos" aria-hidden="true"></div>
+  <a class="skip-link" href="#main" style="position:absolute;left:-999px">Skip to content</a>
+
+  <header class="nav">
+    <a class="nav__brand" href="/">
+      <img src="/assets/emblem-2.svg" alt="" aria-hidden="true">
+      <span class="nav__wordmark">testbotpro</span>
+      <span class="badge-alpha nav__alpha">Alpha</span>
+    </a>
+    <nav class="nav__links" aria-label="Primary">
+      <a class="nav__hideable" href="/#why">The Problem</a>
+      <a class="nav__hideable" href="/how-it-works">How it works</a>
+      <a class="nav__hideable" href="/#modes">Modes</a>
+      <a class="nav__hideable" href="/#proof">Proof</a>
+      <a class="nav__hideable" href="https://github.com/timothyjordan/testbotpro">GitHub</a>
+      <a class="btn" href="/getting-started">Get started</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <!-- PAGE HEADER -->
+    <section class="page-header">
+      <div class="container">
+        <span class="kicker">How it works</span>
+        <h1>The oracle never comes from the code under test.</h1>
+        <p class="page-header__lede">
+          Everything below is machinery to enforce that one rule and then to prove it held:
+          how a spec becomes an oracle, what the test writer can and cannot see, how a test
+          that cheated is detected, and how a finding earns the right to fail a build.
+        </p>
+        <div class="page-header__links">
+          <a class="btn btn--muted" href="#why">Why this exists</a>
+          <a class="btn btn--muted" href="#who">Who does what</a>
+          <a class="btn btn--muted" href="#chain">The chain</a>
+          <a class="btn btn--muted" href="#barrier">How solid the barrier is</a>
+          <a class="btn btn--muted" href="#glossary">Glossary</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- WHY -->
+    <section class="section" id="why">
+      <div class="container">
+        <div class="section__head" data-reveal>
+          <span class="kicker">Why this exists</span>
+          <h2>A test is a claim about what your code is supposed to do.</h2>
+          <p>
+            That is where its value comes from. The suite passes, so the thing you meant
+            still happens, and it keeps happening after the next refactor. Unit tests make
+            that claim about one function's contract. E2E tests make it about the promise a
+            user actually experiences. All of that value depends on where the claim came from.
+          </p>
+        </div>
+
+        <div class="contrast">
+          <div class="them" data-reveal>
+            <h3>Tests written from the code</h3>
+            <p>Ask an agent to test the code it just wrote and the cheapest path is to run
+            the function, look at what comes out, and assert that. The test is guaranteed to
+            pass. It records the current behavior, bugs included, and then guards them.</p>
+            <span class="verdict">// the bug becomes the oracle</span>
+          </div>
+          <div class="us" data-reveal>
+            <h3>Tests written from intent</h3>
+            <p>The intended behavior is captured up front in a spec. The test writer sees
+            that spec and the public type signature, never the implementation body. When a
+            test fails, the code and your stated intent disagree.</p>
+            <span class="verdict">// the failure means something</span>
+          </div>
+        </div>
+
+        <p class="note-strong" data-reveal>
+          That first column is the <strong>agent echo chamber</strong>: the same context
+          writes the code, writes the test, and grades the result. More tests, no more truth.
+        </p>
+      </div>
+    </section>
+
+    <div class="divider" aria-hidden="true"><span></span><b></b><span></span></div>
+
+    <!-- WHAT IT WORKS ON -->
+    <section class="section section--tint" id="works-on">
+      <div class="container">
+        <div class="section__head" data-reveal>
+          <h2>What it works on.</h2>
+          <p>Unit-level work is JavaScript and TypeScript. The end-to-end modes do not care
+          what your app is written in.</p>
+        </div>
+        <div class="doc-table__wrap" data-reveal>
+          <table class="doc-table">
+            <thead><tr><th>surface</th><th>languages</th><th>what it needs</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><code>adversarial</code>, <code>property</code></td>
+                <td>TypeScript or JavaScript</td>
+                <td>An exported function. A JSDoc-typed <code>.js</code> file works as well as a <code>.ts</code> one; an untyped file still works, with a thinner signature, so the spec carries more of the oracle.</td>
+              </tr>
+              <tr>
+                <td><code>e2e-http</code></td>
+                <td>Any language</td>
+                <td>A start command you supply. The app prints <code>TESTBOTPRO_PORT=&lt;n&gt;</code> when it listens, serves a health route, and serves a reset route that re-seeds state between runs.</td>
+              </tr>
+              <tr>
+                <td><code>e2e-cli</code></td>
+                <td>Any language</td>
+                <td>A binary to run. The contract is written from <code>--help</code> and your README, so the implementation language never comes up.</td>
+              </tr>
+              <tr>
+                <td><code>e2e-browser</code></td>
+                <td>Any backend</td>
+                <td>A running app and a URL.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted-note" data-reveal>Running the generated tests needs Node 22 or newer,
+        whatever the subject is written in. testbotpro emits standard Vitest and Playwright
+        files, so they run in your normal test command.</p>
+      </div>
+    </section>
+
+    <!-- WHO DOES WHAT -->
+    <section class="section" id="who">
+      <div class="container">
+        <div class="section__head" data-reveal>
+          <h2>Who does what.</h2>
+          <p>Three parties are involved, and the split between them is the design.</p>
+        </div>
+
+        <div class="contrast" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
+          <div class="them" data-reveal>
+            <h3>You</h3>
+            <p>You supply the intent: the task, the plan, the issue. You review the spec
+            before any test is written, and you decide what to do with the findings. If the
+            intent is missing, you get asked for it.</p>
+          </div>
+          <div class="them" data-reveal>
+            <h3>The host agent</h3>
+            <p>Claude Code, or whatever agent is driving. It picks the units, writes the spec
+            from your intent, runs the CLI, and labels each failure. It has already read your
+            implementation, which is exactly why it is not allowed to write the tests.</p>
+          </div>
+          <div class="us" data-reveal>
+            <h3>The clean subagent</h3>
+            <p>One per test request, spawned fresh with an empty context. It writes a test
+            file and does nothing else. It is the only thing that ever authors a test, and it
+            cannot see your code.</p>
+            <span class="verdict">// the structural barrier</span>
+          </div>
+        </div>
+
+        <div class="doc-table__wrap" style="margin-top:var(--space-lg)" data-reveal>
+          <table class="doc-table">
+            <thead><tr><th>step</th><th>who</th><th>what happens</th></tr></thead>
+            <tbody>
+              <tr><td>Pick the units</td><td>host agent</td><td>From your ask, the diff, or the issue.</td></tr>
+              <tr><td>Write <code>spec.md</code></td><td>host agent</td><td>From your intent, then shown to you before anything runs.</td></tr>
+              <tr><td><code>spec</code> <em>(optional)</em></td><td>CLI</td><td>Scaffolds a draft spec from the type signature.</td></tr>
+              <tr><td><code>plan</code></td><td>CLI</td><td>Writes one request file per unit and mode.</td></tr>
+              <tr><td>Write the tests</td><td>one subagent each</td><td>Spec plus signature in, a test file out.</td></tr>
+              <tr><td><code>judge</code></td><td>CLI</td><td>Runs the tests against the real code, triages failures.</td></tr>
+              <tr><td><code>classify</code> <em>(optional)</em></td><td>host agent</td><td>Labels each failure against the spec.</td></tr>
+              <tr><td><code>report</code></td><td>CLI</td><td>Composes confidence, writes the findings.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="note-strong" data-reveal>
+          Writing a test needs a model. The question is which one, and who pays. In the
+          keyless in-agent flow <strong>no model runs inside the CLI</strong>: every step
+          needing judgment is handed to the host agent or a subagent it spawns, billed to the
+          subscription you already have. In CI there is no agent to hand it to, so
+          <code>generate</code> and <code>run</code> call a provider directly. That is the one
+          path that needs a key, and it sees the same request file a subagent would.
+        </p>
+      </div>
+    </section>
+
+    <div class="divider" aria-hidden="true"><span></span><b></b><span></span></div>
+
+    <!-- THE CHAIN -->
+    <section class="section" id="chain">
+      <div class="container">
+        <div class="section__head" data-reveal>
+          <span class="kicker">The chain</span>
+          <h2>From intent to a build that fails for a good reason.</h2>
+        </div>
+
+        <h3 class="sub" id="spec">1. The spec is the oracle</h3>
+        <p>A written statement of what the code is supposed to do, and the only thing the
+        tests are allowed to check against. It is the one artifact that comes from human
+        intent, so everything downstream inherits its quality. One spec per unit.</p>
+        <p>If you already wrote a plan with your coding agent, that plan <em>is</em> the
+        intent. The host agent's job here is translation: one spec per unit, in the spec
+        grammar, with your acceptance criteria landing under <code>## Acceptance criteria</code>.
+        What cannot be automated is deciding what the code is supposed to do, not typing it out.</p>
+
+        <p class="muted-note">The heading a claim sits under decides how much it can matter.
+        The parser turns it into an authority number, and that number multiplies into the
+        confidence of any failure of that claim.</p>
+
+        <div class="doc-table__wrap" data-reveal>
+          <table class="doc-table">
+            <thead><tr><th>heading</th><th>source</th><th>authority</th></tr></thead>
+            <tbody>
+              <tr><td><code>## Acceptance criteria</code></td><td>acceptance</td><td>1 (strongest)</td></tr>
+              <tr><td><code>## Must</code> / <code>## Should</code> (and the <code>not</code> variants)</td><td>spec</td><td>2</td></tr>
+              <tr><td><code>## Behavior</code> / <code>## Notes</code></td><td>docs</td><td>3</td></tr>
+              <tr><td>inferred from types</td><td>types</td><td>4</td></tr>
+              <tr><td>inferred from names</td><td>names</td><td>5</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="muted-note">One failure, reproduced in every run and asserting only values
+        the spec mentions, scores <strong>0.85</strong> under <code>## Acceptance criteria</code>
+        and fails the build. The same failure scores <strong>0.72</strong> under
+        <code>## Notes</code> and only gets reported. Same bug, same test, different heading.</p>
+
+        <h3 class="sub" id="facade">2. The façade removes the answer</h3>
+        <p>The test writer sees your unit's public type signature with every function body
+        deleted. It is produced by the TypeScript declaration emitter, the same compiler step
+        that generates the <code>.d.ts</code> files shipped with a published package.</p>
+
+        <div class="cli" data-copy style="max-width:60rem">
+          <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span><span class="terminal__title">your code, which never leaves the repo</span></div>
+          <pre class="cli__body"><code>/** Constrain a number to the inclusive range [min, max]. */
+export function clamp(value: number, min: number, max: number): number {
+  if (value &lt; min) return min;
+  if (value &gt; max) return max;
+  return value;
+}</code></pre>
+        </div>
+
+        <div class="cli" data-copy style="max-width:60rem;margin-top:var(--space-sm)">
+          <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span><span class="terminal__title">the façade, which is all the test writer gets</span></div>
+          <pre class="cli__body"><code>/** Constrain a number to the inclusive range [min, max]. */
+export declare function clamp(value: number, min: number, max: number): number;</code></pre>
+        </div>
+
+        <p class="muted-note">Names, parameter types, return type, and the docstring survive.
+        The three lines that decide the answer are gone. The compiler is what makes this
+        reliable: it rebuilds each declaration from the types it already resolved, so there is
+        no step where a body could survive. Deleting bodies with a search-and-replace pattern
+        would mean counting braces, and braces also appear inside strings, template literals,
+        regular expressions, and default parameter values.</p>
+
+        <h3 class="sub" id="request">3. The request file is the writer's entire universe</h3>
+        <p>For every unit and every mode, <code>plan</code> writes one request file. This is a
+        real one, produced by running <code>plan</code> against the <code>clamp</code> example
+        in the repo:</p>
+
+        <div class="cli" data-copy style="max-width:60rem">
+          <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span><span class="terminal__title">requests/clamp.adversarial.json</span></div>
+          <pre class="cli__body"><code>{
+  "unit": "clamp",
+  "mode": "adversarial",
+  "specText": "# clamp\n\n&gt; Constrain a number to the inclusive range [min, max].\n\n## Should\n- return the value unchanged when it is within [min, max]\n- return min when the value is below min\n- return max when the value is above max\n\n## Should not\n- never return a value greater than max\n- never return a value less than min\n",
+  "facade": "/** Constrain a number to the inclusive range [min, max]. */\nexport declare function clamp(value: number, min: number, max: number): number;",
+  "importSpecifier": "@subject"
+}</code></pre>
+        </div>
+
+        <p class="muted-note">That is the whole payload. The writer gets the intended behavior,
+        the shape of the thing, and a name to import it by. It does not get the path to your
+        file, your source, or the diff. Your implementation path lives in a separate manifest
+        that <code>judge</code> reads later, after the tests are written.</p>
+
+        <h3 class="sub" id="isolation">4. The subagent starts empty</h3>
+        <p>One fresh subagent per request, handed nothing but that request file's path. Its
+        instructions are blunt: read only this file, do not open or infer the implementation,
+        and a failing test is a success here. The host agent has usually read your
+        implementation already. The subagent is what preserves independence, because its
+        context starts with nothing in it.</p>
+
+        <h3 class="sub" id="judge">5. Judge runs the real code, in a separate process</h3>
+        <p>This is the first time your implementation enters the picture, and it enters as a
+        running program rather than as text to read. Each test is written into a fresh temp
+        directory with a random name, wired to import the real file, and run by Vitest as a
+        separate child process. What comes back is pass or fail plus the assertion text. Never
+        source. Each test runs three times by default, so a failure can be checked for
+        reproducibility.</p>
+
+        <h3 class="sub" id="detect">6. A test that cheated leaves a trace</h3>
+        <p>No model is asked to grade the subagent's honesty. These are mechanical checks on
+        the test file it produced.</p>
+
+        <div class="terminal" data-reveal>
+          <div class="terminal__bar">
+            <span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span>
+            <span class="terminal__title">mechanical triage</span>
+          </div>
+          <div class="terminal__body">
+            <dl>
+              <div class="mode-row"><dt>fidelity lint</dt><dd>Collects every literal the test asserts on and flags any that appears nowhere in the spec. A test derived from the spec asserts the spec's values; one transcribed from the code asserts values the spec never mentions. Attributed per test case, so one sloppy sibling cannot drag a clean finding below the gate.</dd></div>
+              <div class="mode-row"><dt>fail first</dt><dd>A finding exists only if a test actually failed against the real implementation. Nothing is reported from reading a test.</dd></div>
+              <div class="mode-row"><dt>reproduction</dt><dd>Failed in every run means candidate bug. Mixed results are demoted to flaky at 0.15.</dd></div>
+              <div class="mode-row"><dt>self-failing assertion</dt><dd>When both sides of the comparison render identically, the test built a fresh object inside the matcher. It can never pass against any implementation, so it drops to 0.2.</dd></div>
+              <div class="mode-row"><dt>matcher crash</dt><dd>When the error comes from inside the matcher, the subject was never compared, so the finding is demoted. A crash in the subject itself is left alone, because that is a real finding.</dd></div>
+              <div class="mode-row"><dt>environment error</dt><dd>Module resolution failures drop to 0.1, so a broken install never masquerades as a bug.</dd></div>
+            </dl>
+          </div>
+        </div>
+
+        <h3 class="sub" id="gate">7. Confidence decides what can fail a build</h3>
+        <p>Every finding ends up as one number, the product of four things:</p>
+        <p class="note-strong">reproduction rate &times; spec fidelity &times; classifier confidence &times; claim authority</p>
+        <p class="muted-note">A violation of a claim inferred from a function's name cannot
+        reach the 0.8 gate no matter how convincingly it fails. Spec ambiguity is capped at
+        0.5 and never gates, because an ambiguity is a question for you, not a defect. Two
+        rules can only lower a number, never raise it: the report step keeps the lower of the
+        composed value and what the finding already carried, and a harness that cannot isolate
+        a subagent caps everything below the gate. Only reproduced candidate bugs and
+        classified spec violations at 0.8 or above can fail CI.</p>
+      </div>
+    </section>
+
+    <div class="divider" aria-hidden="true"><span></span><b></b><span></span></div>
+
+    <!-- BARRIER -->
+    <section class="section section--tint" id="barrier">
+      <div class="container">
+        <div class="section__head" data-reveal>
+          <span class="kicker">Trust</span>
+          <h2>How solid the barrier is.</h2>
+          <p>Five layers, and they are not equally strong. Knowing which is which is the
+          difference between trusting this and trusting it blindly.</p>
+        </div>
+
+        <div class="doc-table__wrap" data-reveal>
+          <table class="doc-table">
+            <thead><tr><th>layer</th><th>how it holds</th><th>strength</th></tr></thead>
+            <tbody>
+              <tr>
+                <td>The request is built mechanically</td>
+                <td>The compiler strips the bodies, the request carries five fields, and your implementation path goes to a separate manifest the writer never receives. No model takes part in deciding what the writer sees.</td>
+                <td>Absolute. The implementation is not in the artifact.</td>
+              </tr>
+              <tr>
+                <td>The subagent starts empty</td>
+                <td>Its context contains one request file path and nothing else.</td>
+                <td>Real isolation, but it does not prevent the subagent opening a file on its own initiative.</td>
+              </tr>
+              <tr>
+                <td>The prompt forbids looking</td>
+                <td>"Read ONLY this file." "Do NOT open, read, or infer the implementation."</td>
+                <td>An instruction, with the weight an instruction carries.</td>
+              </tr>
+              <tr>
+                <td>Peeking leaves a trace</td>
+                <td>The fidelity lint flags asserted values that appear nowhere in the spec, which is what a transcribed test looks like.</td>
+                <td>The backstop. Works after the fact rather than preventing anything.</td>
+              </tr>
+              <tr>
+                <td>No isolation means no gate</td>
+                <td>On an agent that cannot spawn a clean subagent, every finding is capped below 0.8.</td>
+                <td>The run reports but cannot fail a build.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="note-strong" data-reveal>
+          Underneath all five sits something simpler. <strong>The subagent has no reason to
+          cheat.</strong> Its prompt tells it that a failing test is a success, so the reward
+          that makes reading the implementation attractive in an ordinary agent loop is not on
+          offer. Most of the barrier's strength comes from removing the motive.
+        </p>
+
+        <div class="finding" data-reveal>
+          <div class="finding__top">
+            <span class="finding__tag">honest gaps</span>
+            <span class="finding__where">enforced by construction, not by check</span>
+          </div>
+          <div class="finding__body">
+            <ol>
+              <li><strong>A generated test could reach the implementation by absolute path.</strong>
+              Relative imports break on their own, since the test runs from a temp directory
+              with a random name, but an absolute path would resolve and no check looks for
+              one. The defense today is that the subagent was never told the path.</li>
+              <li><strong>The file-deny capability is a declared value.</strong> The table says
+              the harness can deny file reads; a run never verifies it. The isolation that
+              actually holds is the empty context and the request-only prompt.</li>
+              <li><strong>The host agent writes the spec with your implementation in its
+              context.</strong> Every claim has to trace to stated intent, and the spec is
+              shown to you before anything runs, so you can see the oracle.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PROOF POINTER -->
+    <section class="section" id="proof">
+      <div class="container">
+        <div class="section__head" data-reveal>
+          <span class="kicker">The proof</span>
+          <h2>The barrier is measured, not asserted.</h2>
+          <p>Each benchmark item ships a correct implementation, a buggy one, and a spec. The
+          spec-only modes see the spec and the façade; the baseline control sees the buggy
+          source. Tests are then run against both: against the buggy code to ask whether the
+          bug was caught, and against the correct code to ask whether the suite raises false
+          alarms. A spec-only mode that was quietly peeking would score like the baseline.</p>
+        </div>
+        <div class="page-header__links" data-reveal>
+          <a class="btn btn--muted" href="/#proof">See the numbers</a>
+          <a class="btn btn--muted" href="https://github.com/timothyjordan/testbotpro/blob/main/HOWITWORKS.md">Source-level detail</a>
+        </div>
+      </div>
+    </section>
+
+    <div class="divider" aria-hidden="true"><span></span><b></b><span></span></div>
+
+    <!-- GLOSSARY -->
+    <section class="section" id="glossary">
+      <div class="container">
+        <div class="section__head" data-reveal>
+          <h2>Glossary.</h2>
+          <p>The terms this page leans on.</p>
+        </div>
+        <div class="terminal" data-reveal>
+          <div class="terminal__bar">
+            <span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span>
+            <span class="terminal__title">vocabulary</span>
+          </div>
+          <div class="terminal__body">
+            <dl>
+              <div class="mode-row"><dt>oracle</dt><dd>The source of truth a test compares against: what the code is <em>supposed</em> to do. Here it is the spec, never the implementation. The term the whole design turns on.</dd></div>
+              <div class="mode-row"><dt>unit</dt><dd>The thing under test. One exported function in the normal modes; a running app or a published CLI in the E2E modes.</dd></div>
+              <div class="mode-row"><dt>claim</dt><dd>One bullet in a spec. Carries a kind (positive or negative), a source, and an authority number.</dd></div>
+              <div class="mode-row"><dt>authority</dt><dd>How much a claim is allowed to matter, 1 to 5, set by the heading it sits under. It decides whether a violation can fail a build.</dd></div>
+              <div class="mode-row"><dt>promote</dt><dd>Move a claim into a stronger heading so it carries gating authority. Scaffolded drafts never start there.</dd></div>
+              <div class="mode-row"><dt>negative claim</dt><dd>A claim about what must never happen. The kind an implementation-derived test can never produce, because a prohibition leaves nothing to observe in passing code.</dd></div>
+              <div class="mode-row"><dt>façade</dt><dd>The unit's public type signature with every function body removed. What the test writer is allowed to see.</dd></div>
+              <div class="mode-row"><dt>contract</dt><dd>The E2E equivalent of a façade: the observable HTTP or CLI surface, with no app source.</dd></div>
+              <div class="mode-row"><dt>request file</dt><dd>The JSON handed to the test writer: unit, mode, spec text, façade, and an import specifier. Its entire universe.</dd></div>
+              <div class="mode-row"><dt>host agent</dt><dd>The coding agent driving testbotpro. Writes the spec, runs the CLI, classifies failures. It has read your code, so it never writes a test.</dd></div>
+              <div class="mode-row"><dt>clean subagent</dt><dd>A fresh agent whose context starts empty and holds one request file. What makes independence real.</dd></div>
+              <div class="mode-row"><dt>confidence cap</dt><dd>The ceiling a harness imposes on every finding. Without a clean subagent it sits below the gate.</dd></div>
+              <div class="mode-row"><dt>judge</dt><dd>The stage that runs generated tests against the real implementation in a separate process, several times, then triages.</dd></div>
+              <div class="mode-row"><dt>reproduction</dt><dd>Failing in every run. Mixed results are demoted as flaky.</dd></div>
+              <div class="mode-row"><dt>fidelity lint</dt><dd>The cheat detector. Flags asserted literals absent from the spec.</dd></div>
+              <div class="mode-row"><dt>candidate bug</dt><dd>A finding that reproduced and survived mechanical triage, before a classifier labels it.</dd></div>
+              <div class="mode-row"><dt>triage</dt><dd>Sorting failures into spec-violation, spec-ambiguity, test-wrong, and environment.</dd></div>
+              <div class="mode-row"><dt>gate</dt><dd>The CI decision. Only reproduced candidate bugs and classified spec violations at 0.8 or above can fail a build.</dd></div>
+              <div class="mode-row"><dt>mutation score</dt><dd>The share of injected labeled bugs a generated suite catches, measured over many mutants rather than one.</dd></div>
+            </dl>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="section section--tint" id="start">
+      <div class="container">
+        <div class="section__head" data-reveal>
+          <h2>Try it on something you already shipped.</h2>
+          <p>Point it at a function you believe is correct. The interesting result is the
+          test that fails.</p>
+        </div>
+        <div class="cli" data-copy style="max-width:44rem">
+          <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span></div>
+          <pre class="cli__body"><code><span class="cli__prompt">$</span> npx testbotpro install</code></pre>
+        </div>
+        <div class="page-header__links" style="margin-top:var(--space-md)" data-reveal>
+          <a class="btn" href="/getting-started">Get started</a>
+          <a class="btn btn--muted" href="https://github.com/timothyjordan/testbotpro">GitHub</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer__row">
+      <div>
+        <span class="nav__wordmark" style="font-size:1rem">testbotpro</span>
+        <span style="color:var(--ink-faint)"> · adversarial testing agent · alpha</span>
+      </div>
+      <nav class="footer__links" aria-label="Footer">
+        <a href="/">Home</a>
+        <a href="/getting-started">Getting started</a>
+        <a href="https://www.npmjs.com/package/testbotpro">npm</a>
+        <a href="https://github.com/timothyjordan/testbotpro">GitHub</a>
+        <a href="https://github.com/timothyjordan/testbotpro/blob/main/LICENSE">Apache-2.0</a>
+        <a href="/llms.txt">llms.txt</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
