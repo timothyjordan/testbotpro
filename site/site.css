@@ -91,14 +91,27 @@ html.scene-live .hero__scene { display: block; }
 .hero__scrim {
   position: absolute; inset: 0; z-index: 1; pointer-events: none;
   background:
-    radial-gradient(78% 50% at 50% 38%, oklch(0.10 0.05 300 / 0.62), transparent 70%),
-    radial-gradient(92% 42% at 50% 74%, oklch(0.10 0.05 300 / 0.45), transparent 76%),
+    radial-gradient(78% 50% at 50% 38%, oklch(0.10 0.05 300 / 0.74), transparent 70%),
+    radial-gradient(92% 42% at 50% 74%, oklch(0.10 0.05 300 / 0.55), transparent 76%),
     linear-gradient(to bottom, oklch(0.14 0.05 290 / 0.4) 0%, transparent 22%, transparent 80%, var(--bg) 100%);
 }
 
 .hero__inner { position: relative; z-index: var(--z-content); text-align: center; width: 100%; }
-.hero h1 { margin-inline: auto; max-width: 15ch; letter-spacing: -0.02em; }
-.hero__lede { margin: var(--space-md) auto 0; max-width: 56ch; font-size: var(--step-1); color: oklch(0.94 0.015 288); line-height: 1.55; text-shadow: 0 1px 10px oklch(0.12 0.05 300 / 0.65); }
+.hero h1 {
+  margin-inline: auto; max-width: 15ch; letter-spacing: -0.02em;
+  /* Two layers: a tight one for edge crispness, a wide one to lift the type off
+     the background image. */
+  text-shadow:
+    0 1px 2px oklch(0.10 0.05 300 / 0.55),
+    0 3px 24px oklch(0.10 0.05 300 / 0.75);
+}
+.hero__lede {
+  margin: var(--space-md) auto 0; max-width: 56ch; font-size: var(--step-1);
+  color: oklch(0.96 0.012 288); line-height: 1.55;
+  text-shadow:
+    0 1px 2px oklch(0.10 0.05 300 / 0.5),
+    0 2px 16px oklch(0.12 0.05 300 / 0.8);
+}
 .hero__lede strong { color: #fff; font-weight: 600; }
 .hero__install { max-width: 30rem; margin: var(--space-lg) auto 0; text-align: left; }
 /* Section buttons under the install command; Get started is the loud one, the rest muted */
