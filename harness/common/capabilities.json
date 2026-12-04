@@ -5,6 +5,12 @@
     "confidenceCap": 1.0,
     "notes": "Can spawn a fresh subagent with isolated context and enforce file-deny. Structural barrier holds."
   },
+  "antigravity": {
+    "cleanSubagent": true,
+    "fileDeny": false,
+    "confidenceCap": 1.0,
+    "notes": "Can spawn a fresh subagent with isolated context via invoke_subagent; no per-file read deny, so isolation relies on fresh context and @subject."
+  },
   "codex": {
     "cleanSubagent": false,
     "fileDeny": false,

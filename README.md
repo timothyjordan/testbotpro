@@ -120,8 +120,10 @@ npx -y testbotpro skill uninstall    # remove it from every agent and the shared
 
 Supported agents: Claude Code, Cursor, GitHub Copilot, Gemini CLI, Codex, Windsurf, Antigravity, Cline,
 OpenCode, Roo Code, and Zed. Use `--agent <name>` to target one, `-y` to skip the picker, or
-`--target <dir>` to write to an explicit directory. Run `testbotpro skill --help` for the full flag
-list.
+`--target <dir>` to write to an explicit directory. In read-only or ephemeral environments (such as
+remote Antigravity VMs where global npm directories are read-only), run `npx -y testbotpro skill`
+directly so it installs the skill without attempting `npm install -g`. Run `testbotpro skill --help`
+for the full flag list.
 
 ## How it activates
 

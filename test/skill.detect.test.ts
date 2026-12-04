@@ -17,6 +17,18 @@ describe('detect', () => {
     expect(detected.map((a) => a.name)).toEqual(['codex']);
   });
 
+  it('detects Antigravity via ANTIGRAVITY_APP_DATA_DIR or ~/.gemini/jetski on remote VMs', () => {
+    const envFs = new FakeFs().seedDir('/opt/antigravity');
+    expect(
+      detectAgents({ ...ctx, env: { ANTIGRAVITY_APP_DATA_DIR: '/opt/antigravity' } }, envFs).map(
+        (a) => a.name,
+      ),
+    ).toEqual(['antigravity']);
+
+    const jetskiFs = new FakeFs().seedDir('/home/u/.gemini/jetski');
+    expect(detectAgents(ctx, jetskiFs).map((a) => a.name)).toEqual(['gemini', 'antigravity']);
+  });
+
   it('falls back to the default agent when nothing is configured', () => {
     const fs = new FakeFs();
     expect(detectAgents(ctx, fs)).toEqual([]);

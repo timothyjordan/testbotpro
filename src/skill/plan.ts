@@ -43,8 +43,13 @@ export interface InstallPlanInput {
 }
 
 /** The skills directory an agent reads, for the given scope. */
-export function skillsDirFor(agent: AgentEntry, scope: SkillScope, ctx: PathCtx): string {
-  return scope === 'global' ? agent.globalSkillsDir(ctx) : localSkillsDir(agent, ctx);
+export function skillsDirFor(
+  agent: AgentEntry,
+  scope: SkillScope,
+  ctx: PathCtx,
+  fs?: Pick<SkillFs, 'exists'>,
+): string {
+  return scope === 'global' ? agent.globalSkillsDir(ctx, fs) : localSkillsDir(agent, ctx);
 }
 
 /** Group agents that resolve to the same skills directory (they install once). */
@@ -52,10 +57,11 @@ function groupBySkillsDir(
   agents: AgentEntry[],
   scope: SkillScope,
   ctx: PathCtx,
+  fs: SkillFs,
 ): { dir: string; agents: AgentEntry[] }[] {
   const groups = new Map<string, AgentEntry[]>();
   for (const a of agents) {
-    const dir = skillsDirFor(a, scope, ctx);
+    const dir = skillsDirFor(a, scope, ctx, fs);
     const list = groups.get(dir);
     if (list) list.push(a);
     else groups.set(dir, [a]);
@@ -120,7 +126,7 @@ function classifyLink(
 /** Compute the ordered list of actions an install/update would take. */
 export function computeInstallPlan(input: InstallPlanInput): PlanEntry[] {
   const { agents, mode, scope, ctx, fs, sourceText, force } = input;
-  const groups = groupBySkillsDir(agents, scope, ctx);
+  const groups = groupBySkillsDir(agents, scope, ctx, fs);
   const entries: PlanEntry[] = [];
 
   if (mode === 'copy') {
@@ -220,7 +226,13 @@ export function computeUninstallPlan(input: UninstallPlanInput): PlanEntry[] {
   const { scope, ctx, fs } = input;
   const agents = input.agents ?? AGENT_REGISTRY;
   const dirs = new Set<string>();
-  for (const a of agents) dirs.add(skillsDirFor(a, scope, ctx));
+  for (const a of agents) {
+    if (scope === 'global' && a.allGlobalSkillsDirs) {
+      for (const d of a.allGlobalSkillsDirs(ctx, fs)) dirs.add(d);
+    } else {
+      dirs.add(skillsDirFor(a, scope, ctx, fs));
+    }
+  }
   dirs.add(sharedSkillsDir(ctx, scope));
 
   const entries: PlanEntry[] = [];

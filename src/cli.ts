@@ -213,7 +213,7 @@ program
 program
   .command('capabilities')
   .description('Print harness capabilities used to choose the in-agent generation path.')
-  .option('--harness <id>', 'harness id (claude-code | codex | cursor)')
+  .option('--harness <id>', 'harness id (claude-code | antigravity | codex | cursor)')
   .action(async (opts: { harness?: string }) => {
     const { getCapabilities, listHarnesses } = await import('./harness/capabilities.js');
     const out = opts.harness

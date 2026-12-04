@@ -327,11 +327,12 @@ sees these requests.
 
 ## 4. Isolation in the subagent
 
-Whether the barrier is structural depends on the agent driving it, so testbotpro asks. `npx testbotpro capabilities --harness claude-code` reads a declared capability
+Whether the barrier is structural depends on the agent driving it, so testbotpro asks. `npx testbotpro capabilities --harness <id>` (for example, `claude-code` or `antigravity`) reads a declared capability
 table (`harness/common/capabilities.json`, `src/harness/capabilities.ts`):
 
 ```json
 "claude-code":       { "cleanSubagent": true,  "fileDeny": true,  "confidenceCap": 1.0 }
+"antigravity":       { "cleanSubagent": true,  "fileDeny": false, "confidenceCap": 1.0 }
 "codex" / "cursor":  { "cleanSubagent": false, "fileDeny": false, "confidenceCap": 0.7 }
 "unknown":           { "cleanSubagent": false, "fileDeny": false, "confidenceCap": 0.6 }
 ```
@@ -572,7 +573,7 @@ implementation, so it never writes a test itself.
 file. What makes independence real, given the host agent has usually already read the
 implementation.
 
-**Harness.** The tool driving testbotpro (claude-code, codex, cursor, unknown). Each
+**Harness.** The tool driving testbotpro (claude-code, antigravity, codex, cursor, unknown). Each
 declares what isolation it can offer.
 
 **Confidence cap.** The ceiling a harness imposes on every finding. Without a clean
