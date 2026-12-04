@@ -169,5 +169,14 @@ describe('computeUninstallPlan', () => {
         (e) => e.path,
       ),
     ).toEqual(['/home/u/.gemini/skills/testbotpro']);
+
+    // On desktop (no ANTIGRAVITY_APP_DATA_DIR, desktop dir exists), targeting antigravity
+    // must not remove Gemini CLI's ~/.gemini/skills install.
+    const desktopFs = new FakeFs().seedFile(desktopFile, SRC).seedFile(vmFile, SRC);
+    expect(
+      computeUninstallPlan({ scope: 'global', ctx, fs: desktopFs, agents: [antigravity] }).map(
+        (e) => e.path,
+      ),
+    ).toEqual(['/home/u/.gemini/antigravity/skills/testbotpro']);
   });
 });
