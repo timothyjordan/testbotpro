@@ -5,7 +5,7 @@
 `testbotpro`: TypeScript, Node 22+, Vitest, fast-check, and Playwright, plus a static marketing and documentation site under `site/`. Unit, property, and E2E pipeline tests live in `test/`. Site build and agent-readability scripts live in `scripts/site/` and `scripts/check-agent-readability.mjs`.
 
 - Run CLI from source: `pnpm exec tsx src/cli.ts <command>` (or `node bin/testbotpro.mjs <command>`)
-- Site agent-readability check: `pnpm check:agent-readability`
+- Site checks (no standalone Playwright E2E suite for `site/`): `pnpm check:agent-readability` and `pnpm site:agents:check`
 - Rebuild site agent-readable artifacts: `pnpm site:agents`
 
 ### Conventions
@@ -13,7 +13,7 @@
 - The CLI is **keyless by default**: generation is delegated to clean subagents (see `SKILL.md`). Only `generate` and `run --provider` use an API key.
 - The test oracle must never come from the code under test. `src/sandbox/facade.ts` (the body-stripped facade) is the structural barrier; keep it intact.
 - License is Apache-2.0; do not name, import, or suggest a copyleft-licensed tool.
-- ESLint ignores `.agents/`.
+- ESLint and Prettier ignore `.agents/`.
 
 ## Context map
 
@@ -32,7 +32,7 @@
 
 3. **Intent and planning:** Write and get user approval on a spec and implementation plan in `docs/superpowers/specs/` and `docs/superpowers/plans/` before non-trivial code changes.
 
-4. **Verification oracle:** Verify against written specs as a black-box oracle rather than mirroring implementation details. Cover user-facing UI flows with Playwright E2E tests (see `.agents/references/playwright-e2e.md`).
+4. **Verification oracle:** Verify against written specs as a black-box oracle rather than mirroring implementation details.
 
 5. **Pre-commit checks:** Run `pnpm lint`, `pnpm typecheck`, `pnpm test:unit` and confirm green output before committing.
 
@@ -61,7 +61,6 @@
 - **SDLC providers:** Source: GitHub (`gh` CLI or GitHub MCP). Issues: Linear (project: `testbotpro`). CI: GitHub Actions.
 - **Vendored skills:** Load repository skills from `.agents/skills/` (linked at `.claude/skills/`; run `/reporig` to reconfigure workflows or update vendored packs).
 - **Workflow spine:** Follow `obra/superpowers` skills in `.agents/skills/` across discovery, planning, implementation, and review.
-- **Playwright E2E:** Follow `.agents/references/playwright-e2e.md` for selector, fixture, and browser test conventions.
 - **Craft and domain packs:** Apply `cloudflare/security-audit-skill`, `trailofbits/skills#appsec`, `blader/humanizer`, `pbakaus/impeccable`, `emilkowalski/skills` (and 4 more in `.agents/reporig.json`) from `.agents/skills/`.
 - **Linear CLI fallback:** Prefer the connected Linear MCP server; when unavailable in remote sessions, read and follow `.agents/references/linear-cli-shim.md` to bootstrap `.agents/references/linear-cli.mjs` (never hardcode keys).
 

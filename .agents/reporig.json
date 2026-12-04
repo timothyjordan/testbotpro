@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "reporigVersion": "0.1.3",
-  "updatedAt": "2026-12-04T20:39:49.175Z",
+  "updatedAt": "2026-12-04T20:51:42.870Z",
   "evaluatedUpgrades": [
     "2026-11-13-decouple-testbotpro",
     "2026-11-13-neutral-no-em-dashes",
@@ -45,7 +45,7 @@
     "preset": "adversarial-zero-trust",
     "intentPlanning": "spec-and-plan",
     "verificationOracle": "adversarial-spec-oracle",
-    "e2eTool": "playwright",
+    "e2eTool": "none",
     "commitCadence": "per-task",
     "pushCadence": "when-all-tasks-complete",
     "prGate": "custom",
