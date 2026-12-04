@@ -67,6 +67,20 @@ describe('computeInstallPlan - copy mode', () => {
     expect(plan).toHaveLength(1);
     expect(plan[0]!.path).toBe('/proj/.agents/skills/testbotpro/SKILL.md');
   });
+
+  it('deduplicates gemini and antigravity into ~/.gemini/skills on a remote VM', () => {
+    const gemini = agentByName('gemini')!;
+    const antigravity = agentByName('antigravity')!;
+    const vmCtx: PathCtx = { ...ctx, env: { ANTIGRAVITY_APP_DATA_DIR: '/opt/antigravity' } };
+    const plan = computeInstallPlan(base({ agents: [gemini, antigravity], ctx: vmCtx }));
+    expect(plan).toHaveLength(1);
+    expect(plan[0]).toMatchObject({
+      agent: 'gemini+antigravity',
+      op: 'write',
+      path: '/home/u/.gemini/skills/testbotpro/SKILL.md',
+      status: 'create',
+    });
+  });
 });
 
 describe('computeInstallPlan - link mode', () => {
@@ -122,5 +136,28 @@ describe('computeUninstallPlan', () => {
     const fs = new FakeFs().seedFile(SHARED_FILE, SRC).seedSymlink(CLAUDE_DIR, SHARED_DIR);
     const plan = computeUninstallPlan({ scope: 'global', ctx, fs });
     expect(plan.map((e) => e.path).sort()).toEqual([SHARED_DIR, CLAUDE_DIR].sort());
+  });
+
+  it('removes ~/.gemini/skills/testbotpro for antigravity on a remote VM', () => {
+    const antigravity = agentByName('antigravity')!;
+    const vmFile = '/home/u/.gemini/skills/testbotpro/SKILL.md';
+    const desktopFile = '/home/u/.gemini/antigravity/skills/testbotpro/SKILL.md';
+
+    // With ANTIGRAVITY_APP_DATA_DIR set, remote VM path wins even if desktop dir exists.
+    const envFs = new FakeFs().seedFile(vmFile, SRC).seedFile(desktopFile, SRC);
+    const vmCtx: PathCtx = { ...ctx, env: { ANTIGRAVITY_APP_DATA_DIR: '/opt/antigravity' } };
+    expect(
+      computeUninstallPlan({ scope: 'global', ctx: vmCtx, fs: envFs, agents: [antigravity] }).map(
+        (e) => e.path,
+      ),
+    ).toEqual(['/home/u/.gemini/skills/testbotpro']);
+
+    // Without env var, ~/.gemini/jetski without ~/.gemini/antigravity also resolves to ~/.gemini/skills.
+    const jetskiFs = new FakeFs().seedDir('/home/u/.gemini/jetski').seedFile(vmFile, SRC);
+    expect(
+      computeUninstallPlan({ scope: 'global', ctx, fs: jetskiFs, agents: [antigravity] }).map(
+        (e) => e.path,
+      ),
+    ).toEqual(['/home/u/.gemini/skills/testbotpro']);
   });
 });

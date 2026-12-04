@@ -59,6 +59,36 @@ describe('AGENT_REGISTRY', () => {
     expect(agentByName('cline')!.globalSkillsDir(ctx)).toBe(sharedSkillsDir(ctx, 'global'));
   });
 
+  it('resolves Antigravity desktop vs remote VM global skills dirs', () => {
+    const ag = agentByName('antigravity')!;
+    expect(ag.globalSkillsDir(ctx)).toBe('/home/u/.gemini/antigravity/skills');
+    expect(ag.globalSkillsDir({ ...ctx, env: { ANTIGRAVITY_APP_DATA_DIR: '/opt/antigravity' } })).toBe(
+      '/home/u/.gemini/skills',
+    );
+    expect(ag.globalSkillsDir({ ...ctx, env: { ANTIGRAVITY_APP_DATA_DIR: '   ' } })).toBe(
+      '/home/u/.gemini/antigravity/skills',
+    );
+    expect(ag.detectDirs({ ...ctx, env: { ANTIGRAVITY_APP_DATA_DIR: '   ' } })).toEqual([
+      '/home/u/.gemini/jetski',
+      '/home/u/.gemini/antigravity',
+    ]);
+    expect(ag.detectDirs({ ...ctx, env: { ANTIGRAVITY_APP_DATA_DIR: '/opt/antigravity' } })).toEqual([
+      '/opt/antigravity',
+      '/home/u/.gemini/jetski',
+      '/home/u/.gemini/antigravity',
+    ]);
+  });
+
+  it('uses ~/.gemini/skills when ~/.gemini/jetski exists without ~/.gemini/antigravity, and desktop when both exist', () => {
+    const ag = agentByName('antigravity')!;
+    const vmOnly = { exists: (p: string) => p === '/home/u/.gemini/jetski' };
+    const both = {
+      exists: (p: string) => p === '/home/u/.gemini/jetski' || p === '/home/u/.gemini/antigravity',
+    };
+    expect(ag.globalSkillsDir(ctx, vmOnly)).toBe('/home/u/.gemini/skills');
+    expect(ag.globalSkillsDir(ctx, both)).toBe('/home/u/.gemini/antigravity/skills');
+  });
+
   it('DEFAULT_AGENT and SKILL_NAME are wired', () => {
     expect(agentByName(DEFAULT_AGENT)).toBeDefined();
     expect(SKILL_NAME).toBe('testbotpro');

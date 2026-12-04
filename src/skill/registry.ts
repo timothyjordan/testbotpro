@@ -1,4 +1,5 @@
 import path from 'node:path';
+import type { SkillFs } from './fsFacade.js';
 
 // The single testbotpro agent skill and the coding agents ("harnesses") we
 // install it for. Paths follow the agent-skills convention (a `skills/`
@@ -25,7 +26,7 @@ export interface AgentEntry {
   /** Dirs whose existence marks the agent as configured (any match detects it). */
   detectDirs(ctx: PathCtx): string[];
   /** Absolute skills directory for a global (home) install. */
-  globalSkillsDir(ctx: PathCtx): string;
+  globalSkillsDir(ctx: PathCtx, fs?: Pick<SkillFs, 'exists'>): string;
   /** Relative skills dir for a project-local install + the label shown in the
    *  harness picker, e.g. ".cursor/skills". */
   localDir: string;
@@ -45,6 +46,17 @@ function claudeConfigDir(ctx: PathCtx): string {
 function codexHome(ctx: PathCtx): string {
   const c = ctx.env.CODEX_HOME?.trim();
   return c ? c : inHome(ctx, '.codex');
+}
+function antigravityAppDataDir(ctx: PathCtx): string | undefined {
+  const d = ctx.env.ANTIGRAVITY_APP_DATA_DIR?.trim();
+  return d ? d : undefined;
+}
+function isAntigravityRemoteVm(ctx: PathCtx, fs?: Pick<SkillFs, 'exists'>): boolean {
+  if (antigravityAppDataDir(ctx)) return true;
+  return Boolean(
+    fs?.exists(inHome(ctx, '.gemini', 'jetski')) &&
+      !fs.exists(inHome(ctx, '.gemini', 'antigravity')),
+  );
 }
 
 export const AGENT_REGISTRY: AgentEntry[] = [
@@ -93,8 +105,18 @@ export const AGENT_REGISTRY: AgentEntry[] = [
   {
     name: 'antigravity',
     label: 'Antigravity',
-    detectDirs: (c) => [inHome(c, '.gemini', 'antigravity')],
-    globalSkillsDir: (c) => inHome(c, '.gemini', 'antigravity', 'skills'),
+    detectDirs: (c) => {
+      const appData = antigravityAppDataDir(c);
+      return [
+        ...(appData ? [appData] : []),
+        inHome(c, '.gemini', 'jetski'),
+        inHome(c, '.gemini', 'antigravity'),
+      ];
+    },
+    globalSkillsDir: (c, fs) =>
+      isAntigravityRemoteVm(c, fs)
+        ? inHome(c, '.gemini', 'skills')
+        : inHome(c, '.gemini', 'antigravity', 'skills'),
     localDir: '.agents/skills',
   },
   {
