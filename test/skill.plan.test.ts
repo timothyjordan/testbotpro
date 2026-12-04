@@ -80,6 +80,16 @@ describe('computeInstallPlan - copy mode', () => {
       path: '/home/u/.gemini/skills/testbotpro/SKILL.md',
       status: 'create',
     });
+
+    const jetskiFs = new FakeFs().seedDir('/home/u/.gemini/jetski');
+    const jetskiPlan = computeInstallPlan(base({ agents: [gemini, antigravity], fs: jetskiFs }));
+    expect(jetskiPlan).toHaveLength(1);
+    expect(jetskiPlan[0]).toMatchObject({
+      agent: 'gemini+antigravity',
+      op: 'write',
+      path: '/home/u/.gemini/skills/testbotpro/SKILL.md',
+      status: 'create',
+    });
   });
 });
 
@@ -138,21 +148,21 @@ describe('computeUninstallPlan', () => {
     expect(plan.map((e) => e.path).sort()).toEqual([SHARED_DIR, CLAUDE_DIR].sort());
   });
 
-  it('removes ~/.gemini/skills/testbotpro for antigravity on a remote VM', () => {
+  it('removes both VM and desktop installs for antigravity without leaving orphans', () => {
     const antigravity = agentByName('antigravity')!;
     const vmFile = '/home/u/.gemini/skills/testbotpro/SKILL.md';
     const desktopFile = '/home/u/.gemini/antigravity/skills/testbotpro/SKILL.md';
 
-    // With ANTIGRAVITY_APP_DATA_DIR set, remote VM path wins even if desktop dir exists.
+    // With ANTIGRAVITY_APP_DATA_DIR set, uninstall still cleans up an earlier desktop install.
     const envFs = new FakeFs().seedFile(vmFile, SRC).seedFile(desktopFile, SRC);
     const vmCtx: PathCtx = { ...ctx, env: { ANTIGRAVITY_APP_DATA_DIR: '/opt/antigravity' } };
     expect(
-      computeUninstallPlan({ scope: 'global', ctx: vmCtx, fs: envFs, agents: [antigravity] }).map(
-        (e) => e.path,
-      ),
-    ).toEqual(['/home/u/.gemini/skills/testbotpro']);
+      computeUninstallPlan({ scope: 'global', ctx: vmCtx, fs: envFs, agents: [antigravity] })
+        .map((e) => e.path)
+        .sort(),
+    ).toEqual(['/home/u/.gemini/antigravity/skills/testbotpro', '/home/u/.gemini/skills/testbotpro']);
 
-    // Without env var, ~/.gemini/jetski without ~/.gemini/antigravity also resolves to ~/.gemini/skills.
+    // Without env var, uninstall still finds a VM install under ~/.gemini/skills.
     const jetskiFs = new FakeFs().seedDir('/home/u/.gemini/jetski').seedFile(vmFile, SRC);
     expect(
       computeUninstallPlan({ scope: 'global', ctx, fs: jetskiFs, agents: [antigravity] }).map(

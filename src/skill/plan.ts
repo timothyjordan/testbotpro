@@ -226,7 +226,13 @@ export function computeUninstallPlan(input: UninstallPlanInput): PlanEntry[] {
   const { scope, ctx, fs } = input;
   const agents = input.agents ?? AGENT_REGISTRY;
   const dirs = new Set<string>();
-  for (const a of agents) dirs.add(skillsDirFor(a, scope, ctx, fs));
+  for (const a of agents) {
+    if (scope === 'global' && a.allGlobalSkillsDirs) {
+      for (const d of a.allGlobalSkillsDirs(ctx)) dirs.add(d);
+    } else {
+      dirs.add(skillsDirFor(a, scope, ctx, fs));
+    }
+  }
   dirs.add(sharedSkillsDir(ctx, scope));
 
   const entries: PlanEntry[] = [];

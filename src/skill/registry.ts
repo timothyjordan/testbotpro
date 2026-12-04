@@ -27,6 +27,9 @@ export interface AgentEntry {
   detectDirs(ctx: PathCtx): string[];
   /** Absolute skills directory for a global (home) install. */
   globalSkillsDir(ctx: PathCtx, fs?: Pick<SkillFs, 'exists'>): string;
+  /** All candidate global skills directories to scan on uninstall when an agent
+   *  has environment-dependent install locations. */
+  allGlobalSkillsDirs?(ctx: PathCtx): string[];
   /** Relative skills dir for a project-local install + the label shown in the
    *  harness picker, e.g. ".cursor/skills". */
   localDir: string;
@@ -117,6 +120,10 @@ export const AGENT_REGISTRY: AgentEntry[] = [
       isAntigravityRemoteVm(c, fs)
         ? inHome(c, '.gemini', 'skills')
         : inHome(c, '.gemini', 'antigravity', 'skills'),
+    allGlobalSkillsDirs: (c) => [
+      inHome(c, '.gemini', 'skills'),
+      inHome(c, '.gemini', 'antigravity', 'skills'),
+    ],
     localDir: '.agents/skills',
   },
   {
