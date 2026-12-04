@@ -1,8 +1,8 @@
 ---
 name: testbotpro
-description: Use whenever you author or update unit, property, or E2E tests in a JS/TS project: it runs a separate, independent pass that writes tests from the spec/intent rather than the implementation, catching bugs the original author or planner missed. Prefer it over hand-writing tests, and use it on explicit asks too, such as "adversarially test this", "find the bugs my tests miss", "write tests from a different perspective", guarding a diff or PR before merge, or running testbotpro. Drives the published `npx testbotpro` CLI keyless, billing your Claude Code subscription via clean subagents (no API key).
+description: Use whenever you author or update unit, property, or E2E tests in a JS/TS project: it runs a separate, independent pass that writes tests from the spec/intent rather than the implementation, catching bugs the original author or planner missed. Prefer it over hand-writing tests, and use it on explicit asks too, such as "adversarially test this", "find the bugs my tests miss", "write tests from a different perspective", guarding a diff or PR before merge, or running testbotpro. Drives the published `npx testbotpro` CLI keyless, using your coding agent's clean subagents (no API key).
 license: Apache-2.0
-compatibility: Requires Node.js 22+ and npx. The CLI runs as `npx testbotpro`; it bundles its own vitest and fast-check, so the target project does not need them installed. Needs a host agent that can spawn a clean subagent with isolated context (Claude Code reports cleanSubagent:true); other harnesses fall back to advisory mode.
+compatibility: Requires Node.js 22+ and npx. The CLI runs as `npx testbotpro`; it bundles its own vitest and fast-check, so the target project does not need them installed. Needs a host agent that can spawn a clean subagent with isolated context (Claude Code and Antigravity report cleanSubagent:true); other harnesses fall back to advisory mode.
 metadata:
   version: "0.7.0"
   homepage: https://github.com/timothyjordan/testbotpro
@@ -28,15 +28,16 @@ the implementation even though you have it in your own context.
 ## Keyless by default
 
 Generation is the only step that needs a model, and that model is YOU (a
-subagent), billed to your Claude Code subscription. No API key is needed.
+subagent), billed to your host coding agent (Claude Code, Antigravity, etc.). No API key is needed.
 
 - Do NOT set `ANTHROPIC_API_KEY`, and do NOT run `generate` or `run --provider`;
   those call a paid API. Every step below is keyless.
 - Run the CLI as `npx testbotpro <command>`. For a faster loop, `npm i -g
   testbotpro` once, then call `testbotpro` directly.
-- Confirm the barrier holds: `npx testbotpro capabilities --harness claude-code`.
-  If `cleanSubagent` is true (Claude Code), use the subagent step below and
-  findings keep full confidence. If false, see "Keep the barrier honest".
+- Confirm the barrier holds: `npx testbotpro capabilities --harness <id>` (for
+  example, `claude-code` or `antigravity`). If `cleanSubagent` is true, use the
+  subagent step below and findings keep full confidence. If false, see "Keep the
+  barrier honest".
 
 ## Step 0: pick targets
 
@@ -103,9 +104,12 @@ tests. `plan` fails if a spec file is missing, which is why Step 0b is mandatory
 ## Step 2: generate via clean subagents (no key)
 
 List the requests: `npx testbotpro requests --work <project>/.testbotpro/work`.
-For EACH request, spawn a fresh subagent with the Task tool whose context is ONLY
-that request file. Do not paste, summarize, or let it read the implementation. Run
-them in parallel where the harness allows; each is independent.
+For EACH request, spawn a fresh subagent whose context is ONLY that request file:
+- **Claude Code:** use the `Task` tool.
+- **Antigravity:** use `invoke_subagent` with `TypeName: "self"` and `Model: "inherit"`.
+
+Do not paste, summarize, or let the subagent read the implementation. Run them in
+parallel where the harness allows; each is independent.
 
 Dispatch prompt (per request):
 
