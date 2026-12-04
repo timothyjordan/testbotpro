@@ -38,3 +38,5 @@ src/generated/
 # AppleDouble resource-fork sidecars (._<name> next to each real file).
 .DS_Store
 ._*
+.env*
+!.env.example
