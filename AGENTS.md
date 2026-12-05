@@ -18,7 +18,6 @@
 ## Context map
 
 - `.agents/references/releasing.md`: npm release process, version bump checklist, and `SKILL.md` version sync.
-- `.agents/references/skill-installer.md`: adding a coding agent harness to `src/skill/registry.ts`.
 - `.agents/skills/testbotpro/SKILL.md`: adversarial test-writing flow for unit, property, and E2E tests.
 
 <!-- reporig:start -->
