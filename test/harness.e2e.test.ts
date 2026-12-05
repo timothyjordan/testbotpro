@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -13,12 +13,16 @@ const require = createRequire(import.meta.url);
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const cliEntry = resolve(repoRoot, 'src/cli.ts');
 const tsxImport = pathToFileURL(require.resolve('tsx')).href;
-const bundledSkill = readFileSync(resolve(repoRoot, 'SKILL.md'), 'utf8');
 
 interface CliResult {
   code: number;
   stdout: string;
   stderr: string;
+}
+
+interface RecordedCall {
+  cmd: string;
+  args: string[];
 }
 
 /** Run the real CLI in a child process with an isolated HOME and clean harness env. */
@@ -39,7 +43,6 @@ async function runCli(
     TESTBOTPRO_SKILL_SOURCE: undefined,
     ...opts.env,
   };
-  // Node rejects undefined values in env in strict typings; delete them before spawning.
   const env: NodeJS.ProcessEnv = {};
   for (const [k, v] of Object.entries(cleanEnv)) {
     if (v !== undefined) env[k] = v;
@@ -60,6 +63,34 @@ async function runCli(
       stderr: e.stderr ?? '',
     };
   }
+}
+
+/** Create stubbed `npm` and `npx` executables in a temp bin dir that log calls offline. */
+function makeStubBin(baseDir: string): { binDir: string; logFile: string; readCalls: () => RecordedCall[] } {
+  const binDir = join(baseDir, 'bin');
+  const logFile = join(baseDir, 'calls.jsonl');
+  mkdirSync(binDir, { recursive: true });
+  writeFileSync(logFile, '');
+
+  for (const name of ['npm', 'npx']) {
+    const stubPath = join(binDir, name);
+    const script = `#!/usr/bin/env node
+const fs = require('node:fs');
+fs.appendFileSync(${JSON.stringify(logFile)}, JSON.stringify({ cmd: ${JSON.stringify(name)}, args: process.argv.slice(2) }) + '\\n');
+`;
+    writeFileSync(stubPath, script, 'utf8');
+    chmodSync(stubPath, 0o755);
+  }
+
+  return {
+    binDir,
+    logFile,
+    readCalls: () =>
+      readFileSync(logFile, 'utf8')
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => JSON.parse(line) as RecordedCall),
+  };
 }
 
 let tmpRoot: string;
@@ -110,66 +141,95 @@ describe('CLI E2E: capabilities across the 4 runtime harnesses', () => {
   );
 });
 
-describe('CLI E2E: skill auto-detect, install, check, and uninstall for the 4 runtime harnesses', () => {
+describe('CLI E2E: install and skill npx-skills shim (offline stubbed PATH)', () => {
+  it('testbotpro install runs npx -y skills add without npm install -g', async () => {
+    const dir = join(tmpRoot, 'shim-install-local');
+    const stub = makeStubBin(dir);
+    const res = await runCli(['install'], {
+      home: dir,
+      cwd: dir,
+      env: { PATH: `${stub.binDir}:${process.env.PATH ?? ''}` },
+    });
+    expect(res.code, res.stderr).toBe(0);
+    expect(stub.readCalls()).toEqual([
+      {
+        cmd: 'npx',
+        args: ['-y', 'skills', 'add', 'timothyjordan/testbotpro', '--skill', 'testbotpro'],
+      },
+    ]);
+  }, 30_000);
+
   it.each([
-    {
-      label: 'claude-code',
-      seedDirs: ['.claude'],
-      env: {},
-      expectedSkillRel: '.claude/skills/testbotpro/SKILL.md',
-    },
-    {
-      label: 'antigravity (desktop)',
-      seedDirs: ['.gemini/antigravity'],
-      env: {},
-      expectedSkillRel: '.gemini/antigravity/skills/testbotpro/SKILL.md',
-    },
-    {
-      label: 'antigravity (remote VM)',
-      seedDirs: ['opt-antigravity'],
-      envFromHome: (h: string) => ({ ANTIGRAVITY_APP_DATA_DIR: join(h, 'opt-antigravity') }),
-      expectedSkillRel: '.gemini/skills/testbotpro/SKILL.md',
-    },
-    {
-      label: 'codex',
-      seedDirs: ['.codex'],
-      env: {},
-      expectedSkillRel: '.codex/skills/testbotpro/SKILL.md',
-    },
-    {
-      label: 'cursor',
-      seedDirs: ['.cursor'],
-      env: {},
-      expectedSkillRel: '.cursor/skills/testbotpro/SKILL.md',
-    },
+    { label: 'testbotpro -g install', cliArgs: ['-g', 'install'] },
+    { label: 'testbotpro install -g', cliArgs: ['install', '-g'] },
   ])(
-    'installs, checks, and uninstalls SKILL.md end-to-end for $label',
-    async ({ label, seedDirs, env, envFromHome, expectedSkillRel }) => {
+    '$label runs npm install -g testbotpro then npx -y skills add -g',
+    async ({ label, cliArgs }) => {
       const slug = label.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
-      const home = join(tmpRoot, `skill-${slug}`);
-      const cwd = join(home, 'proj');
-      mkdirSync(cwd, { recursive: true });
-      for (const dir of seedDirs) {
-        mkdirSync(join(home, dir), { recursive: true });
-      }
-      const runEnv = envFromHome ? envFromHome(home) : env;
-      const expectedFile = join(home, expectedSkillRel);
-
-      // Install via auto-detection (no --agent flag).
-      const install = await runCli(['skill', '-y'], { home, cwd, env: runEnv });
-      expect(install.code, install.stderr).toBe(0);
-      expect(existsSync(expectedFile)).toBe(true);
-      expect(readFileSync(expectedFile, 'utf8')).toBe(bundledSkill);
-
-      // Verify --check reports up-to-date (exit 0).
-      const check = await runCli(['skill', '--check'], { home, cwd, env: runEnv });
-      expect(check.code, check.stderr).toBe(0);
-
-      // Uninstall and verify the file is removed.
-      const uninstall = await runCli(['skill', 'uninstall', '-y'], { home, cwd, env: runEnv });
-      expect(uninstall.code, uninstall.stderr).toBe(0);
-      expect(existsSync(expectedFile)).toBe(false);
+      const dir = join(tmpRoot, `shim-${slug}`);
+      const stub = makeStubBin(dir);
+      const res = await runCli(cliArgs, {
+        home: dir,
+        cwd: dir,
+        env: { PATH: `${stub.binDir}:${process.env.PATH ?? ''}` },
+      });
+      expect(res.code, res.stderr).toBe(0);
+      expect(stub.readCalls()).toEqual([
+        { cmd: 'npm', args: ['install', '-g', 'testbotpro'] },
+        {
+          cmd: 'npx',
+          args: ['-y', 'skills', 'add', 'timothyjordan/testbotpro', '--skill', 'testbotpro', '-g'],
+        },
+      ]);
     },
-    60_000,
+    30_000,
   );
+
+  it.each(['claude-code', 'antigravity', 'codex', 'cursor'])(
+    'testbotpro skill -a %s -y forwards agent and yes flags to npx skills add',
+    async (harness) => {
+      const dir = join(tmpRoot, `shim-skill-${harness}`);
+      const stub = makeStubBin(dir);
+      const res = await runCli(['skill', '-a', harness, '-y'], {
+        home: dir,
+        cwd: dir,
+        env: { PATH: `${stub.binDir}:${process.env.PATH ?? ''}` },
+      });
+      expect(res.code, res.stderr).toBe(0);
+      expect(stub.readCalls()).toEqual([
+        {
+          cmd: 'npx',
+          args: [
+            '-y',
+            'skills',
+            'add',
+            'timothyjordan/testbotpro',
+            '--skill',
+            'testbotpro',
+            '-a',
+            harness,
+            '-y',
+          ],
+        },
+      ]);
+    },
+    30_000,
+  );
+
+  it('testbotpro skill remove and check delegate to npx skills remove and check', async () => {
+    const dir = join(tmpRoot, 'shim-remove-check');
+    const stub = makeStubBin(dir);
+    const env = { PATH: `${stub.binDir}:${process.env.PATH ?? ''}` };
+
+    const rem = await runCli(['skill', 'remove', '-g', '-y'], { home: dir, cwd: dir, env });
+    expect(rem.code, rem.stderr).toBe(0);
+
+    const chk = await runCli(['skill', 'check'], { home: dir, cwd: dir, env });
+    expect(chk.code, chk.stderr).toBe(0);
+
+    expect(stub.readCalls()).toEqual([
+      { cmd: 'npx', args: ['-y', 'skills', 'remove', 'testbotpro', '-g', '-y'] },
+      { cmd: 'npx', args: ['-y', 'skills', 'check'] },
+    ]);
+  }, 30_000);
 });

@@ -89,7 +89,8 @@ program
     'Adversarial testing suite — writes tests from a spec-only, independent perspective ' +
       'to catch bugs the author/planner missed.',
   )
-  .version(VERSION);
+  .version(VERSION)
+  .option('-g, --global', 'install globally (for install: also runs npm install -g testbotpro)');
 
 addTargetOptions(
   program
@@ -336,85 +337,57 @@ program
 
 interface SkillCliOpts {
   global?: boolean;
-  local?: boolean;
-  project?: boolean;
-  link?: boolean;
-  copy?: boolean;
   agent: string[];
-  target?: string;
-  check?: boolean;
-  dryRun?: boolean;
-  force?: boolean;
   yes?: boolean;
-  output?: string;
 }
 
-/** Flags shared by `skill` and `install` (both end up driving the skill installer). */
+/** Flags shared by `skill` and `install` (both delegate to `npx -y skills`). */
 function addSkillFlags(cmd: Command): Command {
   return cmd
-    .option('--global', 'act on the home dir (default)')
-    .option('--local', 'act on the current project instead of the home dir')
-    .option('--project', 'guided project install (commit the skill for collaborators)')
-    .option('--link', 'symlink mode: one shared copy in .agents/skills, linked from each agent')
-    .option('--copy', 'copy mode: a SKILL.md per agent (default)')
-    .option('--agent <name>', 'restrict to one agent (repeatable)', (v: string, acc: string[]) => [...acc, v], [])
-    .option('--target <dir>', 'write to <dir>/testbotpro/SKILL.md, skipping auto-detect')
-    .option('--check', 'report drift without writing (exit 1 on drift)')
-    .option('--dry-run', 'alias for --check')
-    .option('--force', 'overwrite a user-modified target or foreign file')
-    .option('-y, --yes', 'apply to all detected agents without prompting')
-    .option('-o, --output <format>', 'text | json', 'text');
+    .allowUnknownOption(true)
+    .option('-g, --global', 'install globally (for install: also runs npm install -g testbotpro)')
+    .option(
+      '-a, --agent <name>',
+      'target coding agent (repeatable, forwarded to npx skills)',
+      (v: string, acc: string[]) => [...acc, v],
+      [],
+    )
+    .option('-y, --yes', 'skip confirmation prompts (forwarded to npx skills)');
 }
 
-function skillRunOptsFrom(action: 'install' | 'update' | 'uninstall', opts: SkillCliOpts) {
+function shimOptsFrom(opts: SkillCliOpts, extraArgs: string[]) {
+  const rootGlobal = Boolean((program.opts() as { global?: boolean }).global);
   return {
-    action,
-    global: opts.global,
-    local: opts.local,
-    project: opts.project,
-    link: opts.link,
-    copy: opts.copy,
+    global: Boolean(opts.global || rootGlobal),
     agent: opts.agent,
-    target: opts.target,
-    check: opts.check || opts.dryRun,
-    force: opts.force,
     yes: opts.yes,
-    output: opts.output === 'json' ? ('json' as const) : ('text' as const),
+    extraArgs,
   };
 }
 
 addSkillFlags(
   program
-    .command('skill [action]')
+    .command('skill [action] [extraArgs...]')
     .description(
-      'Install, update, or uninstall the testbotpro agent skill for your coding agents (idempotent).',
+      'Manage the testbotpro agent skill via npx skills (add, remove, check, update, list).',
     ),
-).action(async (action: string | undefined, opts: SkillCliOpts) => {
-  const act = (action ?? 'install') as 'install' | 'update' | 'uninstall';
-  if (!['install', 'update', 'uninstall'].includes(act)) {
-    throw new Error(`unknown action "${action}" (use install, update, or uninstall)`);
-  }
-  const { runSkill, defaultDeps } = await import('./skill/run.js');
-  const runOpts = skillRunOptsFrom(act, opts);
-  const result = await runSkill(runOpts, defaultDeps(runOpts));
-  if (result.exitCode !== 0) process.exitCode = result.exitCode;
+).action(async (action: string | undefined, extraArgs: string[], opts: SkillCliOpts) => {
+  const { normalizeSkillAction, runSkillShim } = await import('./skill/shim.js');
+  const act = normalizeSkillAction(action);
+  const code = await runSkillShim(act, shimOptsFrom(opts, extraArgs));
+  if (code !== 0) process.exitCode = code;
 });
 
 addSkillFlags(
   program
-    .command('install')
-    .description('Install testbotpro globally (npm install -g) and then install the agent skill.'),
-).action(async (opts: SkillCliOpts) => {
-  const { runSkill, defaultDeps } = await import('./skill/run.js');
-  const { runInstall, spawnGlobalInstall } = await import('./skill/install.js');
-  const runOpts = skillRunOptsFrom('install', opts);
-  const result = await runInstall(runOpts, {
-    globalInstall: spawnGlobalInstall,
-    runSkill,
-    skillDeps: defaultDeps(runOpts),
-    log: (m) => console.log(m),
-  });
-  if (result.exitCode !== 0) process.exitCode = result.exitCode;
+    .command('install [extraArgs...]')
+    .description(
+      'Install the testbotpro agent skill via npx skills (pass -g to also run npm install -g testbotpro).',
+    ),
+).action(async (extraArgs: string[], opts: SkillCliOpts) => {
+  const { runInstallShim } = await import('./skill/shim.js');
+  const code = await runInstallShim(shimOptsFrom(opts, extraArgs));
+  if (code !== 0) process.exitCode = code;
 });
 
 // Anonymous usage analytics (opt-out, off in CI, inert until a GA destination is set).
