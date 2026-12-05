@@ -95,35 +95,29 @@ CI path (one provider call per test), never for the in-agent flow below.
 
 ## Install the skill
 
-The fastest way to set up testbotpro is one command. It installs the CLI globally, then installs the
-[agent skill](SKILL.md) into your coding agents:
+Install the [agent skill](SKILL.md) with one command (delegates to `npx skills add timothyjordan/testbotpro --skill testbotpro` across 75+ coding agents, and works in read-only VMs without touching global npm directories):
 
 ```bash
 npx testbotpro install
 ```
 
-That runs `npm install -g testbotpro` and then the skill installer (the interactive picker below). Pass
-`-y` for a non-interactive run, or any of the skill flags (`--link`, `--project`, `--agent <name>`).
-
-If the CLI is already on your `PATH`, install or manage just the skill directly. It needs no network: it
-copies the `SKILL.md` bundled with the CLI, so the installed skill always matches the version you ran.
-It is idempotent (installs if missing, updates if present), auto-detects which agents you have
-configured, and shows a checklist before writing.
+Pass `-g` (`npx testbotpro -g install` or `npx testbotpro install -g`) to also install the `testbotpro` CLI globally via `npm install -g testbotpro` and install the skill globally across your coding agents:
 
 ```bash
-npx -y testbotpro skill              # interactive picker, then install for the agents you choose
-npx -y testbotpro skill --link       # one shared copy in .agents/skills, symlinked from each agent
-npx -y testbotpro skill --project    # guided install into the current repo, so collaborators share it
-npx -y testbotpro skill --check      # report whether your copy is out of date (exit 1 on drift)
-npx -y testbotpro skill uninstall    # remove it from every agent and the shared dir
+npx testbotpro -g install
 ```
 
-Supported agents: Claude Code, Cursor, GitHub Copilot, Gemini CLI, Codex, Windsurf, Antigravity, Cline,
-OpenCode, Roo Code, and Zed. Use `--agent <name>` to target one, `-y` to skip the picker, or
-`--target <dir>` to write to an explicit directory. In read-only or ephemeral environments (such as
-remote Antigravity VMs where global npm directories are read-only), run `npx -y testbotpro skill`
-directly so it installs the skill without attempting `npm install -g`. Run `testbotpro skill --help`
-for the full flag list.
+You can also manage the skill directly with `testbotpro skill` (or `npx skills` directly), forwarding `-g`, `-a <agent>`, `-y`, and any extra `npx skills` flags:
+
+```bash
+npx testbotpro skill                       # install the skill (interactive picker via npx skills)
+npx testbotpro skill -g -a claude-code -y  # non-interactive global install for one agent
+npx testbotpro skill check                 # check whether installed skills are out of date
+npx testbotpro skill update                # update installed skills
+npx testbotpro skill remove                # remove the testbotpro skill
+```
+
+Run `testbotpro install --help` or `testbotpro skill --help` for the full flag list.
 
 ## How it activates
 
@@ -260,8 +254,8 @@ why.
 | `run` | yes | `plan -> generate(provider) -> judge` in one shot, for CI/headless. |
 | `capabilities` | no | Print harness capabilities used to choose the generation path. |
 | `benchmark` | yes | Run the adversarial-vs-baseline benchmark and render a leaderboard. `--mutation`, `--engine`, `--max-mutants`, `--classify`, `--gate-confidence`. |
-| `install` | no | Install testbotpro globally (`npm install -g`) and then install the agent skill, in one step. Accepts the `skill` flags. |
-| `skill` | no | Install, update, or uninstall the agent skill for your coding agents (idempotent). `--link`, `--project`, `--check`, `--agent`, `uninstall`. |
+| `install` | no | Install the agent skill via `npx skills add`. Pass `-g` (`testbotpro -g install`) to also run `npm install -g testbotpro` and install the skill globally. |
+| `skill` | no | Manage the agent skill via `npx skills` (`add`, `remove`, `check`, `update`, `list`). Forwards `-g`, `-a <agent>`, `-y`, and extra flags. |
 
 ## Leaderboard
 

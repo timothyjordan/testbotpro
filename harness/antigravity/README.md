@@ -55,9 +55,7 @@ rewrite the findings.
 
 ## Skill installation (desktop vs remote VM)
 
-- **Desktop Antigravity:** `npx -y testbotpro skill` detects `~/.gemini/antigravity` and
-  installs to `~/.gemini/antigravity/skills/testbotpro/SKILL.md`.
-- **Remote Antigravity VMs:** `npx -y testbotpro skill` detects `ANTIGRAVITY_APP_DATA_DIR`
-  or `~/.gemini/jetski` and installs to `~/.gemini/skills/testbotpro/SKILL.md` (which
-  persists across conversations and repos). Use `npx -y testbotpro skill` rather than
-  `npx testbotpro install` when `/usr/local` is read-only.
+`testbotpro install` and `testbotpro skill` delegate to `npx -y skills add timothyjordan/testbotpro --skill testbotpro`:
+
+- **Project or read-only VM install:** Run `npx testbotpro install` (or `npx testbotpro skill -g -y` for a persistent user-level install without running `npm install -g`).
+- **Desktop global CLI + skill install:** Run `npx testbotpro -g install` to install the CLI globally (`npm install -g testbotpro`) and install the skill globally.

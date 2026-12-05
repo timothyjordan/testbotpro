@@ -50,8 +50,9 @@
         <span class="kicker">Getting started</span>
         <h1>Get testbotpro running.</h1>
         <p class="page-header__lede">
-          Install the CLI and the agent skill, then let your coding agent write the
-          adversarial tests (no key), or run it headless in CI. Here is the whole flow.
+          Install the agent skill (add <code>-g</code> to also install the CLI globally),
+          then let your coding agent write the adversarial tests (no key), or run it
+          headless in CI. Here is the whole flow.
         </p>
         <div class="cli page-header__install" data-copy>
           <div class="cli__bar">
@@ -238,12 +239,12 @@
         </div>
 
         <h3 class="sub">3. Install the skill everywhere</h3>
-        <p class="muted-note">Claude Code, Cursor, GitHub Copilot, Gemini CLI, Codex, Windsurf, Antigravity, Cline, OpenCode, Roo Code, and Zed. No network; idempotent.</p>
+        <p class="muted-note">Powered by <code>npx skills</code> across 75+ coding agents (Claude Code, Antigravity, Cursor, Codex, GitHub Copilot, Gemini CLI, Windsurf, and more).</p>
         <div class="cli" data-copy style="max-width:60rem">
           <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span></div>
-          <pre class="cli__body"><code><span class="cli__prompt">$</span> npx -y testbotpro skill            <span class="cli__c"># interactive picker</span>
-<span class="cli__prompt">$</span> npx -y testbotpro skill --project  <span class="cli__c"># install into the current repo</span>
-<span class="cli__prompt">$</span> npx -y testbotpro skill --check    <span class="cli__c"># is your copy out of date?</span></code></pre>
+          <pre class="cli__body"><code><span class="cli__prompt">$</span> npx testbotpro install             <span class="cli__c"># install the skill via npx skills</span>
+<span class="cli__prompt">$</span> npx testbotpro -g install          <span class="cli__c"># global CLI (npm i -g) + global skill</span>
+<span class="cli__prompt">$</span> npx testbotpro skill check         <span class="cli__c"># check for skill updates</span></code></pre>
         </div>
       </div>
     </section>
@@ -288,8 +289,8 @@
               <tr><td><code>run</code></td><td>yes</td><td><code>plan &rarr; generate &rarr; judge</code> in one shot, for CI/headless.</td></tr>
               <tr><td><code>benchmark</code></td><td>yes</td><td>Adversarial-vs-baseline benchmark and leaderboard. <code>--mutation</code>, <code>--engine</code>.</td></tr>
               <tr><td><code>capabilities</code></td><td>no</td><td>Print harness capabilities used to choose the generation path.</td></tr>
-              <tr><td><code>install</code></td><td>no</td><td>Install the CLI globally and the agent skill, in one step.</td></tr>
-              <tr><td><code>skill</code></td><td>no</td><td>Install, update, or uninstall the agent skill (idempotent).</td></tr>
+              <tr><td><code>install</code></td><td>no</td><td>Install the agent skill via <code>npx skills add</code>. Pass <code>-g</code> to also run <code>npm install -g testbotpro</code> and install the skill globally.</td></tr>
+              <tr><td><code>skill</code></td><td>no</td><td>Manage the agent skill via <code>npx skills</code> (<code>add</code>, <code>remove</code>, <code>check</code>, <code>update</code>, <code>list</code>). Forwards <code>-g</code>, <code>-a &lt;agent&gt;</code>, <code>-y</code>, and extra flags.</td></tr>
             </tbody>
           </table>
         </div>

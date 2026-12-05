@@ -70,7 +70,8 @@ The local tool is free and needs no API key or account. A key is required only f
 headless CI path, never for the in-agent flow.
 
 ```bash
-npx testbotpro install      # CLI + the agent skill
+npx testbotpro install      # install the agent skill via npx skills
+npx testbotpro -g install   # global CLI (npm i -g) + global skill
 npx testbotpro --help
 ```
 
