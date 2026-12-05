@@ -254,8 +254,8 @@ why.
 | `run` | yes | `plan -> generate(provider) -> judge` in one shot, for CI/headless. |
 | `capabilities` | no | Print harness capabilities used to choose the generation path. |
 | `benchmark` | yes | Run the adversarial-vs-baseline benchmark and render a leaderboard. `--mutation`, `--engine`, `--max-mutants`, `--classify`, `--gate-confidence`. |
-| `install` | no | Install testbotpro globally (`npm install -g`) and then install the agent skill, in one step. Accepts the `skill` flags. |
-| `skill` | no | Install, update, or uninstall the agent skill for your coding agents (idempotent). `--link`, `--project`, `--check`, `--agent`, `uninstall`. |
+| `install` | no | Install the agent skill via `npx skills add`. Pass `-g` (`testbotpro -g install`) to also run `npm install -g testbotpro` and install the skill globally. |
+| `skill` | no | Manage the agent skill via `npx skills` (`add`, `remove`, `check`, `update`, `list`). Forwards `-g`, `-a <agent>`, `-y`, and extra flags. |
 
 ## Leaderboard
 

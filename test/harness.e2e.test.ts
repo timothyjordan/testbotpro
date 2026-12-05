@@ -6,6 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { SKILLS_PKG } from '../src/skill/shim.js';
 
 const execFileAsync = promisify(execFile);
 const require = createRequire(import.meta.url);
@@ -154,7 +155,7 @@ describe('CLI E2E: install and skill npx-skills shim (offline stubbed PATH)', ()
     expect(stub.readCalls()).toEqual([
       {
         cmd: 'npx',
-        args: ['-y', 'skills', 'add', 'timothyjordan/testbotpro', '--skill', 'testbotpro'],
+        args: ['-y', SKILLS_PKG, 'add', 'timothyjordan/testbotpro', '--skill', 'testbotpro'],
       },
     ]);
   }, 30_000);
@@ -178,7 +179,7 @@ describe('CLI E2E: install and skill npx-skills shim (offline stubbed PATH)', ()
         { cmd: 'npm', args: ['install', '-g', 'testbotpro'] },
         {
           cmd: 'npx',
-          args: ['-y', 'skills', 'add', 'timothyjordan/testbotpro', '--skill', 'testbotpro', '-g'],
+          args: ['-y', SKILLS_PKG, 'add', 'timothyjordan/testbotpro', '--skill', 'testbotpro', '-g'],
         },
       ]);
     },
@@ -201,7 +202,7 @@ describe('CLI E2E: install and skill npx-skills shim (offline stubbed PATH)', ()
           cmd: 'npx',
           args: [
             '-y',
-            'skills',
+            SKILLS_PKG,
             'add',
             'timothyjordan/testbotpro',
             '--skill',
@@ -227,9 +228,13 @@ describe('CLI E2E: install and skill npx-skills shim (offline stubbed PATH)', ()
     const chk = await runCli(['skill', 'check'], { home: dir, cwd: dir, env });
     expect(chk.code, chk.stderr).toBe(0);
 
+    const legacyChk = await runCli(['skill', '--check'], { home: dir, cwd: dir, env });
+    expect(legacyChk.code, legacyChk.stderr).toBe(0);
+
     expect(stub.readCalls()).toEqual([
-      { cmd: 'npx', args: ['-y', 'skills', 'remove', 'testbotpro', '-g', '-y'] },
-      { cmd: 'npx', args: ['-y', 'skills', 'check'] },
+      { cmd: 'npx', args: ['-y', SKILLS_PKG, 'remove', 'testbotpro', '-g', '-y'] },
+      { cmd: 'npx', args: ['-y', SKILLS_PKG, 'check'] },
+      { cmd: 'npx', args: ['-y', SKILLS_PKG, 'check'] },
     ]);
   }, 30_000);
 
@@ -254,15 +259,15 @@ describe('CLI E2E: install and skill npx-skills shim (offline stubbed PATH)', ()
     expect(stub.readCalls()).toEqual([
       {
         cmd: 'npx',
-        args: ['-y', 'skills', 'add', 'timothyjordan/testbotpro', '--skill', 'testbotpro', '--copy'],
+        args: ['-y', SKILLS_PKG, 'add', 'timothyjordan/testbotpro', '--skill', 'testbotpro', '--copy'],
       },
       {
         cmd: 'npx',
-        args: ['-y', 'skills', 'remove', 'testbotpro', '--all'],
+        args: ['-y', SKILLS_PKG, 'remove', 'testbotpro', '--all'],
       },
       {
         cmd: 'npx',
-        args: ['-y', 'skills', 'add', 'timothyjordan/testbotpro', '--skill', 'testbotpro', '--copy'],
+        args: ['-y', SKILLS_PKG, 'add', 'timothyjordan/testbotpro', '--skill', 'testbotpro', '--copy'],
       },
     ]);
   }, 30_000);

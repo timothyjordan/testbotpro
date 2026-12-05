@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { NAME } from '../version.js';
 
+export const SKILLS_PKG = 'skills@1.10.1';
 export const SKILLS_REPO = 'timothyjordan/testbotpro';
 export const SKILL_NAME = 'testbotpro';
 
@@ -40,6 +41,7 @@ export function normalizeSkillAction(raw?: string): SkillShimAction {
 /**
  * Resolve `[action] [extraArgs...]` from Commander when unknown flags may precede
  * an action (e.g. `skill --all remove`) or appear with no action (`skill --copy`).
+ * Legacy `--check` / `--dry-run` flags map to `check` so scripts never trigger an install.
  */
 export function resolveSkillInvocation(
   action: string | undefined,
@@ -52,15 +54,23 @@ export function resolveSkillInvocation(
     return { action: normalizeSkillAction(action), extraArgs };
   }
   const all = [action, ...extraArgs];
-  const idx = all.findIndex((arg) => !arg.startsWith('-') && isValidSkillAction(arg));
-  if (idx !== -1) {
-    const found = all[idx] as SkillShimAction;
-    return { action: found, extraArgs: [...all.slice(0, idx), ...all.slice(idx + 1)] };
+  const nonFlagIdx = all.findIndex((arg) => !arg.startsWith('-'));
+  if (nonFlagIdx !== -1) {
+    const token = all[nonFlagIdx]!;
+    const resolved = normalizeSkillAction(token);
+    return { action: resolved, extraArgs: [...all.slice(0, nonFlagIdx), ...all.slice(nonFlagIdx + 1)] };
+  }
+  const legacyCheckIdx = all.findIndex((arg) => arg === '--check' || arg === '--dry-run');
+  if (legacyCheckIdx !== -1) {
+    return {
+      action: 'check',
+      extraArgs: all.filter((arg) => arg !== '--check' && arg !== '--dry-run'),
+    };
   }
   return { action: 'install', extraArgs: all };
 }
 
-/** Build the argument list passed to `npx` for `npx -y skills ...`. */
+/** Build the argument list passed to `npx` for `npx -y skills@<version> ...`. */
 export function buildSkillsArgs(action: SkillShimAction, opts: SkillShimOptions): string[] {
   const agentFlags = (opts.agent ?? []).flatMap((a) => ['-a', a]);
   const extra = opts.extraArgs ?? [];
@@ -68,7 +78,7 @@ export function buildSkillsArgs(action: SkillShimAction, opts: SkillShimOptions)
   if (action === 'install' || action === 'add') {
     return [
       '-y',
-      'skills',
+      SKILLS_PKG,
       'add',
       SKILLS_REPO,
       '--skill',
@@ -83,7 +93,7 @@ export function buildSkillsArgs(action: SkillShimAction, opts: SkillShimOptions)
   if (action === 'remove' || action === 'uninstall') {
     return [
       '-y',
-      'skills',
+      SKILLS_PKG,
       'remove',
       SKILL_NAME,
       ...(opts.global ? ['-g'] : []),
@@ -94,20 +104,23 @@ export function buildSkillsArgs(action: SkillShimAction, opts: SkillShimOptions)
   }
 
   if (action === 'list') {
-    return ['-y', 'skills', 'list', ...(opts.global ? ['-g'] : []), ...agentFlags, ...extra];
+    return ['-y', SKILLS_PKG, 'list', ...(opts.global ? ['-g'] : []), ...agentFlags, ...extra];
   }
 
   // `check` and `update` take no repo or skill argument.
-  return ['-y', 'skills', action, ...extra];
+  return ['-y', SKILLS_PKG, action, ...extra];
 }
 
-/** Quote and escape a command + args for Windows cmd.exe without DEP0190. */
+/** Quote and escape a command + args for Windows cmd.exe /d /s /c without DEP0190. */
 export function formatWindowsCommand(cmd: string, args: string[]): string {
   const quoteArg = (arg: string): string => {
     if (arg.length === 0) return '""';
-    // Double-quote args containing whitespace or cmd metacharacters, escaping inner quotes and %.
+    // Double-quote args containing whitespace or cmd metacharacters; break out of quotes for ^%.
     if (/[\s"&|<>^%()!]/.test(arg)) {
-      const escaped = arg.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1').replace(/%/g, '%%');
+      const escaped = arg
+        .replace(/(\\*)"/g, '$1$1\\"')
+        .replace(/(\\+)$/, '$1$1')
+        .replace(/%/g, '"^%"');
       return `"${escaped}"`;
     }
     return arg;

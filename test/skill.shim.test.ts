@@ -6,6 +6,7 @@ import {
   resolveSkillInvocation,
   runInstallShim,
   runSkillShim,
+  SKILLS_PKG,
   type CommandRunner,
 } from '../src/skill/shim.js';
 
@@ -33,21 +34,42 @@ describe('resolveSkillInvocation', () => {
       extraArgs: ['--copy'],
     });
   });
+
+  it('maps legacy --check and --dry-run flags to check (never install)', () => {
+    const check = resolveSkillInvocation('--check', []);
+    expect(check).toEqual({ action: 'check', extraArgs: [] });
+    expect(buildSkillsArgs(check.action, { extraArgs: check.extraArgs })).toEqual([
+      '-y',
+      SKILLS_PKG,
+      'check',
+    ]);
+
+    expect(resolveSkillInvocation('--dry-run', ['--json'])).toEqual({
+      action: 'check',
+      extraArgs: ['--json'],
+    });
+  });
+
+  it('throws on a mistyped action placed after forwarded flags', () => {
+    expect(() => resolveSkillInvocation('--all', ['remvoe'])).toThrow(/unknown action "remvoe"/i);
+  });
 });
 
 describe('formatWindowsCommand', () => {
-  it('quotes arguments containing spaces or cmd metacharacters', () => {
-    expect(formatWindowsCommand('npx', ['-y', 'skills', 'add', 'my skill & more'])).toBe(
-      'npx -y skills add "my skill & more"',
+  it('quotes arguments containing spaces, cmd metacharacters, or percent signs', () => {
+    expect(formatWindowsCommand('npx', ['-y', SKILLS_PKG, 'add', 'my skill & more'])).toBe(
+      `npx -y ${SKILLS_PKG} add "my skill & more"`,
     );
+    expect(formatWindowsCommand('npx', ['-y', '50%'])).toBe('npx -y "50"^%""');
+    expect(formatWindowsCommand('npx', ['-y', '%PATH%'])).not.toContain('%%');
   });
 });
 
 describe('buildSkillsArgs', () => {
-  it('builds npx skills add args with --skill testbotpro for install and add', () => {
+  it('builds npx skills add args with pinned package and --skill testbotpro for install and add', () => {
     expect(buildSkillsArgs('install', {})).toEqual([
       '-y',
-      'skills',
+      SKILLS_PKG,
       'add',
       'timothyjordan/testbotpro',
       '--skill',
@@ -62,7 +84,7 @@ describe('buildSkillsArgs', () => {
       }),
     ).toEqual([
       '-y',
-      'skills',
+      SKILLS_PKG,
       'add',
       'timothyjordan/testbotpro',
       '--skill',
@@ -80,7 +102,7 @@ describe('buildSkillsArgs', () => {
   it('builds npx skills remove args for remove and uninstall', () => {
     expect(buildSkillsArgs('uninstall', { global: true, agent: ['cursor'], yes: true })).toEqual([
       '-y',
-      'skills',
+      SKILLS_PKG,
       'remove',
       'testbotpro',
       '-g',
@@ -88,23 +110,23 @@ describe('buildSkillsArgs', () => {
       'cursor',
       '-y',
     ]);
-    expect(buildSkillsArgs('remove', {})).toEqual(['-y', 'skills', 'remove', 'testbotpro']);
+    expect(buildSkillsArgs('remove', {})).toEqual(['-y', SKILLS_PKG, 'remove', 'testbotpro']);
   });
 
   it('builds check and update args without injecting repo or --skill', () => {
     expect(buildSkillsArgs('check', { extraArgs: ['--json'] })).toEqual([
       '-y',
-      'skills',
+      SKILLS_PKG,
       'check',
       '--json',
     ]);
-    expect(buildSkillsArgs('update', {})).toEqual(['-y', 'skills', 'update']);
+    expect(buildSkillsArgs('update', {})).toEqual(['-y', SKILLS_PKG, 'update']);
   });
 
   it('builds list args with optional -g and -a flags', () => {
     expect(buildSkillsArgs('list', { global: true, agent: ['codex'] })).toEqual([
       '-y',
-      'skills',
+      SKILLS_PKG,
       'list',
       '-g',
       '-a',
@@ -125,7 +147,7 @@ describe('runInstallShim', () => {
     expect(calls).toEqual([
       {
         cmd: 'npx',
-        args: ['-y', 'skills', 'add', 'timothyjordan/testbotpro', '--skill', 'testbotpro', '-y'],
+        args: ['-y', SKILLS_PKG, 'add', 'timothyjordan/testbotpro', '--skill', 'testbotpro', '-y'],
       },
     ]);
   });
@@ -142,7 +164,7 @@ describe('runInstallShim', () => {
       { cmd: 'npm', args: ['install', '-g', 'testbotpro'] },
       {
         cmd: 'npx',
-        args: ['-y', 'skills', 'add', 'timothyjordan/testbotpro', '--skill', 'testbotpro', '-g'],
+        args: ['-y', SKILLS_PKG, 'add', 'timothyjordan/testbotpro', '--skill', 'testbotpro', '-g'],
       },
     ]);
   });
@@ -173,7 +195,7 @@ describe('runSkillShim', () => {
         cmd: 'npx',
         args: [
           '-y',
-          'skills',
+          SKILLS_PKG,
           'add',
           'timothyjordan/testbotpro',
           '--skill',
