@@ -1,0 +1,165 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildSkillsArgs,
+  normalizeSkillAction,
+  runInstallShim,
+  runSkillShim,
+  type CommandRunner,
+} from '../src/skill/shim.js';
+
+describe('normalizeSkillAction', () => {
+  it('defaults undefined to install and accepts all supported actions', () => {
+    expect(normalizeSkillAction(undefined)).toBe('install');
+    for (const action of ['install', 'add', 'remove', 'uninstall', 'check', 'update', 'list']) {
+      expect(normalizeSkillAction(action)).toBe(action);
+    }
+  });
+
+  it('throws a clear error on an unknown action', () => {
+    expect(() => normalizeSkillAction('bogus')).toThrow(/unknown action "bogus"/i);
+  });
+});
+
+describe('buildSkillsArgs', () => {
+  it('builds npx skills add args with --skill testbotpro for install and add', () => {
+    expect(buildSkillsArgs('install', {})).toEqual([
+      '-y',
+      'skills',
+      'add',
+      'timothyjordan/testbotpro',
+      '--skill',
+      'testbotpro',
+    ]);
+    expect(
+      buildSkillsArgs('add', {
+        global: true,
+        agent: ['claude-code', 'antigravity'],
+        yes: true,
+        extraArgs: ['--copy'],
+      }),
+    ).toEqual([
+      '-y',
+      'skills',
+      'add',
+      'timothyjordan/testbotpro',
+      '--skill',
+      'testbotpro',
+      '-g',
+      '-a',
+      'claude-code',
+      '-a',
+      'antigravity',
+      '-y',
+      '--copy',
+    ]);
+  });
+
+  it('builds npx skills remove args for remove and uninstall', () => {
+    expect(buildSkillsArgs('uninstall', { global: true, agent: ['cursor'], yes: true })).toEqual([
+      '-y',
+      'skills',
+      'remove',
+      'testbotpro',
+      '-g',
+      '-a',
+      'cursor',
+      '-y',
+    ]);
+    expect(buildSkillsArgs('remove', {})).toEqual(['-y', 'skills', 'remove', 'testbotpro']);
+  });
+
+  it('builds check and update args without injecting repo or --skill', () => {
+    expect(buildSkillsArgs('check', { extraArgs: ['--json'] })).toEqual([
+      '-y',
+      'skills',
+      'check',
+      '--json',
+    ]);
+    expect(buildSkillsArgs('update', {})).toEqual(['-y', 'skills', 'update']);
+  });
+
+  it('builds list args with optional -g and -a flags', () => {
+    expect(buildSkillsArgs('list', { global: true, agent: ['codex'] })).toEqual([
+      '-y',
+      'skills',
+      'list',
+      '-g',
+      '-a',
+      'codex',
+    ]);
+  });
+});
+
+describe('runInstallShim', () => {
+  it('runs only npx skills add when global is false (skips npm install -g)', async () => {
+    const calls: { cmd: string; args: string[] }[] = [];
+    const run: CommandRunner = async (cmd, args) => {
+      calls.push({ cmd, args });
+      return 0;
+    };
+    const code = await runInstallShim({ yes: true }, { run, log: () => {} });
+    expect(code).toBe(0);
+    expect(calls).toEqual([
+      {
+        cmd: 'npx',
+        args: ['-y', 'skills', 'add', 'timothyjordan/testbotpro', '--skill', 'testbotpro', '-y'],
+      },
+    ]);
+  });
+
+  it('runs npm install -g testbotpro then npx skills add -g when global is true', async () => {
+    const calls: { cmd: string; args: string[] }[] = [];
+    const run: CommandRunner = async (cmd, args) => {
+      calls.push({ cmd, args });
+      return 0;
+    };
+    const code = await runInstallShim({ global: true }, { run, log: () => {} });
+    expect(code).toBe(0);
+    expect(calls).toEqual([
+      { cmd: 'npm', args: ['install', '-g', 'testbotpro'] },
+      {
+        cmd: 'npx',
+        args: ['-y', 'skills', 'add', 'timothyjordan/testbotpro', '--skill', 'testbotpro', '-g'],
+      },
+    ]);
+  });
+
+  it('aborts and does not call npx skills when npm install -g fails', async () => {
+    const calls: { cmd: string; args: string[] }[] = [];
+    const run: CommandRunner = async (cmd, args) => {
+      calls.push({ cmd, args });
+      return cmd === 'npm' ? 1 : 0;
+    };
+    const code = await runInstallShim({ global: true }, { run, log: () => {} });
+    expect(code).toBe(1);
+    expect(calls).toEqual([{ cmd: 'npm', args: ['install', '-g', 'testbotpro'] }]);
+  });
+});
+
+describe('runSkillShim', () => {
+  it('delegates directly to npx skills without calling npm even when global is true', async () => {
+    const calls: { cmd: string; args: string[] }[] = [];
+    const run: CommandRunner = async (cmd, args) => {
+      calls.push({ cmd, args });
+      return 0;
+    };
+    const code = await runSkillShim('install', { global: true, agent: ['antigravity'] }, { run });
+    expect(code).toBe(0);
+    expect(calls).toEqual([
+      {
+        cmd: 'npx',
+        args: [
+          '-y',
+          'skills',
+          'add',
+          'timothyjordan/testbotpro',
+          '--skill',
+          'testbotpro',
+          '-g',
+          '-a',
+          'antigravity',
+        ],
+      },
+    ]);
+  });
+});
