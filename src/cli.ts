@@ -372,11 +372,9 @@ addSkillFlags(
       'Manage the testbotpro agent skill via npx skills (add, remove, check, update, list).',
     ),
 ).action(async (action: string | undefined, extraArgs: string[], opts: SkillCliOpts) => {
-  const { normalizeSkillAction, runSkillShim } = await import('./skill/shim.js');
-  const hasAction = action !== undefined && !action.startsWith('-');
-  const act = normalizeSkillAction(hasAction ? action : undefined);
-  const forwarded = hasAction || action === undefined ? extraArgs : [action, ...extraArgs];
-  const code = await runSkillShim(act, shimOptsFrom(opts, forwarded));
+  const { resolveSkillInvocation, runSkillShim } = await import('./skill/shim.js');
+  const resolved = resolveSkillInvocation(action, extraArgs);
+  const code = await runSkillShim(resolved.action, shimOptsFrom(opts, resolved.extraArgs));
   if (code !== 0) process.exitCode = code;
 });
 

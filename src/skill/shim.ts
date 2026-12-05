@@ -25,12 +25,39 @@ export interface SkillShimOptions {
 
 export type CommandRunner = (cmd: string, args: string[]) => Promise<number>;
 
+export function isValidSkillAction(raw: string): raw is SkillShimAction {
+  return (VALID_ACTIONS as readonly string[]).includes(raw);
+}
+
 export function normalizeSkillAction(raw?: string): SkillShimAction {
   const action = raw ?? 'install';
-  if ((VALID_ACTIONS as readonly string[]).includes(action)) {
-    return action as SkillShimAction;
+  if (isValidSkillAction(action)) {
+    return action;
   }
   throw new Error(`unknown action "${action}" (use ${VALID_ACTIONS.join(', ')})`);
+}
+
+/**
+ * Resolve `[action] [extraArgs...]` from Commander when unknown flags may precede
+ * an action (e.g. `skill --all remove`) or appear with no action (`skill --copy`).
+ */
+export function resolveSkillInvocation(
+  action: string | undefined,
+  extraArgs: string[],
+): { action: SkillShimAction; extraArgs: string[] } {
+  if (action === undefined) {
+    return { action: 'install', extraArgs };
+  }
+  if (!action.startsWith('-')) {
+    return { action: normalizeSkillAction(action), extraArgs };
+  }
+  const all = [action, ...extraArgs];
+  const idx = all.findIndex((arg) => !arg.startsWith('-') && isValidSkillAction(arg));
+  if (idx !== -1) {
+    const found = all[idx] as SkillShimAction;
+    return { action: found, extraArgs: [...all.slice(0, idx), ...all.slice(idx + 1)] };
+  }
+  return { action: 'install', extraArgs: all };
 }
 
 /** Build the argument list passed to `npx` for `npx -y skills ...`. */
@@ -74,13 +101,27 @@ export function buildSkillsArgs(action: SkillShimAction, opts: SkillShimOptions)
   return ['-y', 'skills', action, ...extra];
 }
 
+/** Quote and escape a command + args for Windows cmd.exe without DEP0190. */
+export function formatWindowsCommand(cmd: string, args: string[]): string {
+  const quoteArg = (arg: string): string => {
+    if (arg.length === 0) return '""';
+    // Double-quote args containing whitespace or cmd metacharacters, escaping inner quotes and %.
+    if (/[\s"&|<>^%()!]/.test(arg)) {
+      const escaped = arg.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1').replace(/%/g, '%%');
+      return `"${escaped}"`;
+    }
+    return arg;
+  };
+  return [quoteArg(cmd), ...args.map(quoteArg)].join(' ');
+}
+
 /** Spawn a command inheriting stdio; resolves with its exit code. */
 export function spawnCommand(cmd: string, args: string[]): Promise<number> {
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, {
-      stdio: 'inherit',
-      shell: process.platform === 'win32',
-    });
+    const child =
+      process.platform === 'win32'
+        ? spawn(formatWindowsCommand(cmd, args), { stdio: 'inherit', shell: true })
+        : spawn(cmd, args, { stdio: 'inherit' });
     child.on('error', reject);
     child.on('exit', (code) => resolve(code ?? 1));
   });

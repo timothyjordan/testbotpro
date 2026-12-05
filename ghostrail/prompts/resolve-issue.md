@@ -87,11 +87,9 @@ it is authoritative where it conflicts with this prompt.
   change that ships the feature or fix, so `main` stays ahead of the published
   version. If you bump it, update `metadata.version` in `SKILL.md` to match;
   `test/version.test.ts` fails otherwise. Patch for fixes, minor for features.
-- **Adding a coding agent to the skill installer.** Append an entry to
-  `AGENT_REGISTRY` in `src/skill/registry.ts` (with `name`, `label`,
-  `detectDirs`, `globalSkillsDir`, `localDir`), then update the pinned registry
-  length in the "offers every supported harness" test in
-  `test/skill.registry.test.ts`. Every other code path iterates that array.
+- **Skill installation.** Coding agent skill installation is delegated to
+  `npx skills` (`vercel-labs/skills`) via `src/skill/shim.ts`, which builds the
+  `npx -y skills` argument list for `testbotpro install` and `testbotpro skill`.
 - **Changing CLI surface.** `test/cli-contract.test.ts` and
   `test/cli-modes-help.test.ts` pin the command and mode surface. Update them
   deliberately, not reflexively.

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildSkillsArgs,
+  formatWindowsCommand,
   normalizeSkillAction,
+  resolveSkillInvocation,
   runInstallShim,
   runSkillShim,
   type CommandRunner,
@@ -17,6 +19,27 @@ describe('normalizeSkillAction', () => {
 
   it('throws a clear error on an unknown action', () => {
     expect(() => normalizeSkillAction('bogus')).toThrow(/unknown action "bogus"/i);
+  });
+});
+
+describe('resolveSkillInvocation', () => {
+  it('detects a valid action placed after forwarded flags', () => {
+    expect(resolveSkillInvocation('--all', ['remove'])).toEqual({
+      action: 'remove',
+      extraArgs: ['--all'],
+    });
+    expect(resolveSkillInvocation('--copy', [])).toEqual({
+      action: 'install',
+      extraArgs: ['--copy'],
+    });
+  });
+});
+
+describe('formatWindowsCommand', () => {
+  it('quotes arguments containing spaces or cmd metacharacters', () => {
+    expect(formatWindowsCommand('npx', ['-y', 'skills', 'add', 'my skill & more'])).toBe(
+      'npx -y skills add "my skill & more"',
+    );
   });
 });
 

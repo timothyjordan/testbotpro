@@ -241,6 +241,9 @@ describe('CLI E2E: install and skill npx-skills shim (offline stubbed PATH)', ()
     const skillCopy = await runCli(['skill', '--copy'], { home: dir, cwd: dir, env });
     expect(skillCopy.code, skillCopy.stderr).toBe(0);
 
+    const skillFlagBeforeAction = await runCli(['skill', '--all', 'remove'], { home: dir, cwd: dir, env });
+    expect(skillFlagBeforeAction.code, skillFlagBeforeAction.stderr).toBe(0);
+
     const installCopy = await runCli(['install', '--copy'], { home: dir, cwd: dir, env });
     expect(installCopy.code, installCopy.stderr).toBe(0);
 
@@ -252,6 +255,10 @@ describe('CLI E2E: install and skill npx-skills shim (offline stubbed PATH)', ()
       {
         cmd: 'npx',
         args: ['-y', 'skills', 'add', 'timothyjordan/testbotpro', '--skill', 'testbotpro', '--copy'],
+      },
+      {
+        cmd: 'npx',
+        args: ['-y', 'skills', 'remove', 'testbotpro', '--all'],
       },
       {
         cmd: 'npx',
