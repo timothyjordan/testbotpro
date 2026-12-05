@@ -113,14 +113,21 @@ describe('buildSkillsArgs', () => {
     expect(buildSkillsArgs('remove', {})).toEqual(['-y', SKILLS_PKG, 'remove', 'testbotpro']);
   });
 
-  it('builds check and update args without injecting repo or --skill', () => {
-    expect(buildSkillsArgs('check', { extraArgs: ['--json'] })).toEqual([
+  it('builds check and update args forwarding shared flags without injecting repo or --skill', () => {
+    expect(buildSkillsArgs('check', { global: true, extraArgs: ['--json'] })).toEqual([
       '-y',
       SKILLS_PKG,
       'check',
+      '-g',
       '--json',
     ]);
-    expect(buildSkillsArgs('update', {})).toEqual(['-y', SKILLS_PKG, 'update']);
+    expect(buildSkillsArgs('update', { global: true, yes: true })).toEqual([
+      '-y',
+      SKILLS_PKG,
+      'update',
+      '-g',
+      '-y',
+    ]);
   });
 
   it('builds list args with optional -g and -a flags', () => {

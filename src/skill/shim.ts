@@ -107,8 +107,16 @@ export function buildSkillsArgs(action: SkillShimAction, opts: SkillShimOptions)
     return ['-y', SKILLS_PKG, 'list', ...(opts.global ? ['-g'] : []), ...agentFlags, ...extra];
   }
 
-  // `check` and `update` take no repo or skill argument.
-  return ['-y', SKILLS_PKG, action, ...extra];
+  // `check` and `update` take no repo or skill argument, but forward shared flags.
+  return [
+    '-y',
+    SKILLS_PKG,
+    action,
+    ...(opts.global ? ['-g'] : []),
+    ...agentFlags,
+    ...(opts.yes ? ['-y'] : []),
+    ...extra,
+  ];
 }
 
 /** Quote and escape a command + args for Windows cmd.exe /d /s /c without DEP0190. */
