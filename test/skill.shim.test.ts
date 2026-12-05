@@ -60,6 +60,16 @@ describe('resolveSkillInvocation', () => {
       /flag "--target" was removed/i,
     );
   });
+
+  it('rejects --dry-run and --check when combined with an explicit mutating action', () => {
+    expect(() => resolveSkillInvocation('uninstall', ['--dry-run'])).toThrow(
+      /testbotpro skill check/i,
+    );
+    expect(() => resolveSkillInvocation('install', ['--check'])).toThrow(/testbotpro skill check/i);
+    expect(() => resolveSkillInvocation('--dry-run', ['uninstall'])).toThrow(
+      /testbotpro skill check/i,
+    );
+  });
 });
 
 describe('formatWindowsCommand', () => {

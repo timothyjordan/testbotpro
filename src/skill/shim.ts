@@ -75,7 +75,14 @@ export function resolveSkillInvocation(
     return { action: 'install', extraArgs };
   }
   if (!action.startsWith('-')) {
-    return { action: normalizeSkillAction(action), extraArgs };
+    const resolved = normalizeSkillAction(action);
+    const checkFlag = extraArgs.find((arg) => arg === '--check' || arg === '--dry-run');
+    if (checkFlag && resolved !== 'check') {
+      throw new Error(
+        `flag "${checkFlag}" is not supported with "testbotpro skill ${resolved}" (use "testbotpro skill check" instead)`,
+      );
+    }
+    return { action: resolved, extraArgs };
   }
   const all = [action, ...extraArgs];
   const nonFlagIdx = all.findIndex((arg) => !arg.startsWith('-'));
@@ -86,7 +93,14 @@ export function resolveSkillInvocation(
         `unknown action "${token}" (unknown flags like "${action}" are forwarded to npx skills; put the action first: ${VALID_ACTIONS.join(', ')})`,
       );
     }
-    return { action: token, extraArgs: [...all.slice(0, nonFlagIdx), ...all.slice(nonFlagIdx + 1)] };
+    const rest = [...all.slice(0, nonFlagIdx), ...all.slice(nonFlagIdx + 1)];
+    const checkFlag = rest.find((arg) => arg === '--check' || arg === '--dry-run');
+    if (checkFlag && token !== 'check') {
+      throw new Error(
+        `flag "${checkFlag}" is not supported with "testbotpro skill ${token}" (use "testbotpro skill check" instead)`,
+      );
+    }
+    return { action: token, extraArgs: rest };
   }
   const legacyCheckIdx = all.findIndex((arg) => arg === '--check' || arg === '--dry-run');
   if (legacyCheckIdx !== -1) {
