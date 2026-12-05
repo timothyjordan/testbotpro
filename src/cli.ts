@@ -373,8 +373,10 @@ addSkillFlags(
     ),
 ).action(async (action: string | undefined, extraArgs: string[], opts: SkillCliOpts) => {
   const { normalizeSkillAction, runSkillShim } = await import('./skill/shim.js');
-  const act = normalizeSkillAction(action);
-  const code = await runSkillShim(act, shimOptsFrom(opts, extraArgs));
+  const hasAction = action !== undefined && !action.startsWith('-');
+  const act = normalizeSkillAction(hasAction ? action : undefined);
+  const forwarded = hasAction || action === undefined ? extraArgs : [action, ...extraArgs];
+  const code = await runSkillShim(act, shimOptsFrom(opts, forwarded));
   if (code !== 0) process.exitCode = code;
 });
 

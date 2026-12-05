@@ -12,7 +12,7 @@ workflow.
 
 ## Quickstart
 
-Requires Node >= 22. One command installs the CLI and the agent skill:
+Requires Node >= 22. One command installs the agent skill via `npx skills` (pass `-g` to also install the CLI globally):
 
 ```bash
 npx testbotpro install
@@ -133,14 +133,13 @@ For a deterministic nudge after every change, wire the bundled Stop hook into Cl
 
 ### 3. Install the skill everywhere
 
-The skill installs into Claude Code, Cursor, GitHub Copilot, Gemini CLI, Codex, Windsurf,
-Antigravity, Cline, OpenCode, Roo Code, and Zed. It needs no network (it copies the bundled
-`SKILL.md`), and is idempotent:
+Powered by `npx skills` across 75+ coding agents (Claude Code, Antigravity, Cursor, Codex,
+GitHub Copilot, Gemini CLI, Windsurf, and more):
 
 ```bash
-npx -y testbotpro skill            # interactive picker
-npx -y testbotpro skill --project  # install into the current repo for collaborators
-npx -y testbotpro skill --check    # report whether your copy is out of date
+npx testbotpro install             # install the skill via npx skills
+npx testbotpro -g install          # global CLI (npm i -g) + global skill
+npx testbotpro skill check         # check for skill updates
 ```
 
 ## CI

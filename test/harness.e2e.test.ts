@@ -232,4 +232,31 @@ describe('CLI E2E: install and skill npx-skills shim (offline stubbed PATH)', ()
       { cmd: 'npx', args: ['-y', 'skills', 'check'] },
     ]);
   }, 30_000);
+
+  it('forwards unknown flags when skill action is omitted and rejects unknown actions', async () => {
+    const dir = join(tmpRoot, 'shim-extra-flags');
+    const stub = makeStubBin(dir);
+    const env = { PATH: `${stub.binDir}:${process.env.PATH ?? ''}` };
+
+    const skillCopy = await runCli(['skill', '--copy'], { home: dir, cwd: dir, env });
+    expect(skillCopy.code, skillCopy.stderr).toBe(0);
+
+    const installCopy = await runCli(['install', '--copy'], { home: dir, cwd: dir, env });
+    expect(installCopy.code, installCopy.stderr).toBe(0);
+
+    const bogus = await runCli(['skill', 'bogus'], { home: dir, cwd: dir, env });
+    expect(bogus.code).not.toBe(0);
+    expect(bogus.stderr).toMatch(/unknown action "bogus"/i);
+
+    expect(stub.readCalls()).toEqual([
+      {
+        cmd: 'npx',
+        args: ['-y', 'skills', 'add', 'timothyjordan/testbotpro', '--skill', 'testbotpro', '--copy'],
+      },
+      {
+        cmd: 'npx',
+        args: ['-y', 'skills', 'add', 'timothyjordan/testbotpro', '--skill', 'testbotpro', '--copy'],
+      },
+    ]);
+  }, 30_000);
 });

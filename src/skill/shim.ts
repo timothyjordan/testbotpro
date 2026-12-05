@@ -77,8 +77,10 @@ export function buildSkillsArgs(action: SkillShimAction, opts: SkillShimOptions)
 /** Spawn a command inheriting stdio; resolves with its exit code. */
 export function spawnCommand(cmd: string, args: string[]): Promise<number> {
   return new Promise((resolve, reject) => {
-    const bin = process.platform === 'win32' && (cmd === 'npm' || cmd === 'npx') ? `${cmd}.cmd` : cmd;
-    const child = spawn(bin, args, { stdio: 'inherit' });
+    const child = spawn(cmd, args, {
+      stdio: 'inherit',
+      shell: process.platform === 'win32',
+    });
     child.on('error', reject);
     child.on('exit', (code) => resolve(code ?? 1));
   });
