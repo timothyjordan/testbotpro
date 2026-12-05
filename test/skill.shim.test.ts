@@ -53,6 +53,13 @@ describe('resolveSkillInvocation', () => {
   it('throws on a mistyped action placed after forwarded flags', () => {
     expect(() => resolveSkillInvocation('--all', ['remvoe'])).toThrow(/unknown action "remvoe"/i);
   });
+
+  it('names removed legacy flags instead of misreading their value as an action', () => {
+    expect(() => resolveSkillInvocation('-o', ['json'])).toThrow(/flag "-o" was removed/i);
+    expect(() => resolveSkillInvocation('--target', ['/tmp/x'])).toThrow(
+      /flag "--target" was removed/i,
+    );
+  });
 });
 
 describe('formatWindowsCommand', () => {

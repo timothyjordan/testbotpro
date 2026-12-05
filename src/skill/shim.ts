@@ -38,6 +38,8 @@ export function normalizeSkillAction(raw?: string): SkillShimAction {
   throw new Error(`unknown action "${action}" (use ${VALID_ACTIONS.join(', ')})`);
 }
 
+const REMOVED_FLAGS = new Set(['-o', '--output', '--target', '--link', '--project', '--force']);
+
 /**
  * Resolve `[action] [extraArgs...]` from Commander when unknown flags may precede
  * an action (e.g. `skill --all remove`) or appear with no action (`skill --copy`).
@@ -47,6 +49,13 @@ export function resolveSkillInvocation(
   action: string | undefined,
   extraArgs: string[],
 ): { action: SkillShimAction; extraArgs: string[] } {
+  const allTokens = action === undefined ? extraArgs : [action, ...extraArgs];
+  const removed = allTokens.find((t) => REMOVED_FLAGS.has(t.split('=')[0]!));
+  if (removed) {
+    throw new Error(
+      `flag "${removed}" was removed when testbotpro skill moved to npx skills (run "testbotpro skill --help" or pass npx skills flags like --json / --copy)`,
+    );
+  }
   if (action === undefined) {
     return { action: 'install', extraArgs };
   }
@@ -57,8 +66,12 @@ export function resolveSkillInvocation(
   const nonFlagIdx = all.findIndex((arg) => !arg.startsWith('-'));
   if (nonFlagIdx !== -1) {
     const token = all[nonFlagIdx]!;
-    const resolved = normalizeSkillAction(token);
-    return { action: resolved, extraArgs: [...all.slice(0, nonFlagIdx), ...all.slice(nonFlagIdx + 1)] };
+    if (!isValidSkillAction(token)) {
+      throw new Error(
+        `unknown action "${token}" (unknown flags like "${action}" are forwarded to npx skills; put the action first: ${VALID_ACTIONS.join(', ')})`,
+      );
+    }
+    return { action: token, extraArgs: [...all.slice(0, nonFlagIdx), ...all.slice(nonFlagIdx + 1)] };
   }
   const legacyCheckIdx = all.findIndex((arg) => arg === '--check' || arg === '--dry-run');
   if (legacyCheckIdx !== -1) {
