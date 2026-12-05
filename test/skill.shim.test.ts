@@ -193,6 +193,24 @@ describe('runInstallShim', () => {
     expect(code).toBe(1);
     expect(calls).toEqual([{ cmd: 'npm', args: ['install', '-g', 'testbotpro'] }]);
   });
+
+  it('rejects --dry-run, --check, and removed legacy flags without calling npm or npx', async () => {
+    const calls: { cmd: string; args: string[] }[] = [];
+    const run: CommandRunner = async (cmd, args) => {
+      calls.push({ cmd, args });
+      return 0;
+    };
+    await expect(
+      runInstallShim({ global: true, extraArgs: ['--dry-run'] }, { run, log: () => {} }),
+    ).rejects.toThrow(/testbotpro skill check/i);
+    await expect(
+      runInstallShim({ extraArgs: ['--check'] }, { run, log: () => {} }),
+    ).rejects.toThrow(/testbotpro skill check/i);
+    await expect(
+      runInstallShim({ extraArgs: ['--target', '/tmp/x'] }, { run, log: () => {} }),
+    ).rejects.toThrow(/flag "--target" was removed/i);
+    expect(calls).toEqual([]);
+  });
 });
 
 describe('runSkillShim', () => {

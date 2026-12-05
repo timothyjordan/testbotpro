@@ -40,6 +40,26 @@ export function normalizeSkillAction(raw?: string): SkillShimAction {
 
 const REMOVED_FLAGS = new Set(['-o', '--output', '--target', '--link', '--project', '--force']);
 
+function assertNoRemovedFlags(tokens: string[]): void {
+  const removed = tokens.find((t) => REMOVED_FLAGS.has(t.split('=')[0]!));
+  if (removed) {
+    throw new Error(
+      `flag "${removed}" was removed when testbotpro skill moved to npx skills (run "testbotpro skill --help" or pass npx skills flags like --json / --copy)`,
+    );
+  }
+}
+
+/** Reject removed legacy flags and `--check`/`--dry-run` on `testbotpro install`. */
+export function assertValidInstallArgs(extraArgs: string[]): void {
+  assertNoRemovedFlags(extraArgs);
+  const checkFlag = extraArgs.find((t) => t === '--check' || t === '--dry-run');
+  if (checkFlag) {
+    throw new Error(
+      `flag "${checkFlag}" is not supported on "testbotpro install" (use "testbotpro skill check" instead)`,
+    );
+  }
+}
+
 /**
  * Resolve `[action] [extraArgs...]` from Commander when unknown flags may precede
  * an action (e.g. `skill --all remove`) or appear with no action (`skill --copy`).
@@ -50,12 +70,7 @@ export function resolveSkillInvocation(
   extraArgs: string[],
 ): { action: SkillShimAction; extraArgs: string[] } {
   const allTokens = action === undefined ? extraArgs : [action, ...extraArgs];
-  const removed = allTokens.find((t) => REMOVED_FLAGS.has(t.split('=')[0]!));
-  if (removed) {
-    throw new Error(
-      `flag "${removed}" was removed when testbotpro skill moved to npx skills (run "testbotpro skill --help" or pass npx skills flags like --json / --copy)`,
-    );
-  }
+  assertNoRemovedFlags(allTokens);
   if (action === undefined) {
     return { action: 'install', extraArgs };
   }
@@ -180,6 +195,7 @@ export async function runInstallShim(
   opts: SkillShimOptions,
   deps: { run?: CommandRunner; log?: (msg: string) => void } = {},
 ): Promise<number> {
+  assertValidInstallArgs(opts.extraArgs ?? []);
   const run = deps.run ?? spawnCommand;
   const log = deps.log ?? ((m: string) => console.log(m));
 

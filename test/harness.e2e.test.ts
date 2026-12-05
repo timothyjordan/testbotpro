@@ -256,6 +256,10 @@ describe('CLI E2E: install and skill npx-skills shim (offline stubbed PATH)', ()
     expect(bogus.code).not.toBe(0);
     expect(bogus.stderr).toMatch(/unknown action "bogus"/i);
 
+    const installDryRun = await runCli(['install', '--dry-run'], { home: dir, cwd: dir, env });
+    expect(installDryRun.code).not.toBe(0);
+    expect(installDryRun.stderr).toMatch(/testbotpro skill check/i);
+
     expect(stub.readCalls()).toEqual([
       {
         cmd: 'npx',
