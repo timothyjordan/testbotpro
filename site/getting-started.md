@@ -169,8 +169,8 @@ shell-out to any model CLI (`command`). The key lives only here.
 | `run` | yes | `plan -> generate -> judge` in one shot, for CI/headless. |
 | `benchmark` | yes | Adversarial-vs-baseline benchmark and leaderboard. `--mutation`, `--engine`. |
 | `capabilities` | no | Print harness capabilities used to choose the generation path. |
-| `install` | no | Install the CLI globally and the agent skill, in one step. |
-| `skill` | no | Install, update, or uninstall the agent skill (idempotent). |
+| `install` | no | Install the agent skill via `npx skills add`. Pass `-g` to also run `npm install -g testbotpro` and install the skill globally. |
+| `skill` | no | Manage the agent skill via `npx skills` (`add`, `remove`, `check`, `update`, `list`). Forwards `-g`, `-a <agent>`, `-y`, and extra flags. |
 
 Apache-2.0, free with no key for the local flow. Source and full docs:
 https://github.com/timothyjordan/testbotpro

@@ -289,8 +289,8 @@
               <tr><td><code>run</code></td><td>yes</td><td><code>plan &rarr; generate &rarr; judge</code> in one shot, for CI/headless.</td></tr>
               <tr><td><code>benchmark</code></td><td>yes</td><td>Adversarial-vs-baseline benchmark and leaderboard. <code>--mutation</code>, <code>--engine</code>.</td></tr>
               <tr><td><code>capabilities</code></td><td>no</td><td>Print harness capabilities used to choose the generation path.</td></tr>
-              <tr><td><code>install</code></td><td>no</td><td>Install the CLI globally and the agent skill, in one step.</td></tr>
-              <tr><td><code>skill</code></td><td>no</td><td>Install, update, or uninstall the agent skill (idempotent).</td></tr>
+              <tr><td><code>install</code></td><td>no</td><td>Install the agent skill via <code>npx skills add</code>. Pass <code>-g</code> to also run <code>npm install -g testbotpro</code> and install the skill globally.</td></tr>
+              <tr><td><code>skill</code></td><td>no</td><td>Manage the agent skill via <code>npx skills</code> (<code>add</code>, <code>remove</code>, <code>check</code>, <code>update</code>, <code>list</code>). Forwards <code>-g</code>, <code>-a &lt;agent&gt;</code>, <code>-y</code>, and extra flags.</td></tr>
             </tbody>
           </table>
         </div>
