@@ -1,7 +1,17 @@
 name: publish
 
-# Publishes testbotpro to npm when a version tag is pushed (e.g. v0.6.0), using npm
-# Trusted Publishing (OIDC): no NPM_TOKEN, and provenance is attached automatically.
+# Automates npm releases via release-please + npm Trusted Publishing (OIDC).
+# No NPM_TOKEN secret is needed, and provenance is attached automatically.
+#
+# Flow:
+#   1. Push conventional commits to `main`. release-please opens/updates a
+#      Release PR that bumps package.json, SKILL.md, .agents/skills/testbotpro/SKILL.md,
+#      and CHANGELOG.md.
+#   2. Merge the Release PR. release-please tags `v<version>` and creates a
+#      GitHub Release, then the `publish` job builds, tests, and runs
+#      `npm publish --provenance --access public`.
+#   3. Manual escape hatch: trigger `workflow_dispatch` to republish the
+#      current `main` version after a fixable infra failure.
 #
 # One-time setup (repo owner), in the testbotpro package settings on npmjs.com:
 #   Package -> Settings -> Trusted Publisher -> add:
@@ -9,23 +19,50 @@ name: publish
 #     Repository: timothyjordan/testbotpro
 #     Workflow filename: publish.yml
 #     (leave Environment blank, to match this workflow)
-#
-# Release flow (see AGENTS.md): bump `version` in package.json (and SKILL.md's
-# metadata.version) inside the PR that ships the change, so main stays ahead of the
-# published version. To release, tag the merged commit and push it:
-#   git tag v0.6.0 && git push origin v0.6.0
 
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
-  contents: read
-  id-token: write # required for OIDC trusted publishing
+  contents: write
+  pull-requests: write
+  id-token: write # required for OIDC trusted publishing and provenance
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  publish:
+  release-please:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    outputs:
+      releases_created: ${{ steps.release.outputs.releases_created }}
+    steps:
+      - name: Run release-please
+        id: release
+        uses: googleapis/release-please-action@v5
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  publish:
+    needs: release-please
+    # `always()` lets this job run when `release-please` is skipped on
+    # `workflow_dispatch`; the condition below decides whether to publish.
+    if: |
+      always() && (
+        (github.event_name == 'workflow_dispatch') ||
+        (github.event_name == 'push' &&
+         needs.release-please.result == 'success' &&
+         needs.release-please.outputs.releases_created == 'true')
+      )
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -33,22 +70,25 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+          registry-url: 'https://registry.npmjs.org'
+
       - run: pnpm install --frozen-lockfile
+
       # Same gates as CI; test:unit also guards package.json/SKILL.md version drift.
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test:unit
-      # Trusted Publishing needs a recent npm (>= 11.5.1); Node 22 ships npm 10. Publish
-      # with the npm CLI so it performs the OIDC exchange (no token). prepublishOnly builds
-      # dist/; publishConfig.access=public and the files allowlist are already set.
-      - run: npm install -g npm@latest
-      # GA4 analytics config is baked into dist/ at publish time only: prepublishOnly runs
-      # scripts/inject-telemetry-config.mjs, which reads these two secrets from the step env.
-      # They live only in GitHub Actions secrets, never in the repo. Set them once with:
-      #   gh secret set GA4_MEASUREMENT_ID   (value: G-XXXXXXXXXX)
-      #   gh secret set GA4_MP_API_SECRET    (GA4 -> Admin -> Data streams -> Measurement Protocol API secrets)
-      # When unset, the injector writes nulls and the published CLI ships inert.
-      - run: npm publish
+
+      # Trusted Publishing needs npm >= 11.5.1; Node 22 ships npm 10.
+      # Upgrade in place so `npm publish --provenance` performs OIDC auth.
+      - name: Upgrade npm for Trusted Publishing
+        run: npm install -g npm@latest
+
+      # GA4 analytics config is baked into dist/ at publish time only via
+      # prepublishOnly (scripts/inject-telemetry-config.mjs). When secrets are
+      # unset, the injector writes nulls and the published CLI ships inert.
+      - name: Publish testbotpro to npm with provenance
+        run: npm publish --provenance --access public
         env:
           GA4_MEASUREMENT_ID: ${{ secrets.GA4_MEASUREMENT_ID }}
           GA4_MP_API_SECRET: ${{ secrets.GA4_MP_API_SECRET }}

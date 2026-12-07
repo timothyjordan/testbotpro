@@ -1,15 +1,22 @@
 # Releasing and publishing to npm
 
-**ALWAYS bump the version before `npm publish`.** npm refuses to publish over an already-published version, so publishing without a bump fails with `You cannot publish over the previously published versions`.
+Releases are automated by `release-please` and npm Trusted Publishing (OIDC) in `.github/workflows/publish.yml`. No `NPM_TOKEN` secret is stored in the repository.
 
-Before publishing:
+## Routine release flow
 
-1. Bump `version` in `package.json` (semver: patch for fixes, minor for features).
-2. Keep `metadata.version` in `SKILL.md` (and `.agents/skills/testbotpro/SKILL.md`) in sync with `package.json`.
-3. `pnpm test:unit && pnpm typecheck && pnpm lint`.
-4. Confirm `node bin/testbotpro.mjs --version` prints the new version.
-5. `npm publish` (the `prepublishOnly` hook builds `dist`).
+1. Merge PRs to `main` using Conventional Commits (`feat:` for minor bumps, `fix:` for patch bumps). Do not manually bump `package.json` or `CHANGELOG.md` in feature PRs.
+2. On push to `main`, `release-please` opens or updates a Release PR that bumps:
+   - `package.json` (`version`)
+   - `CHANGELOG.md`
+   - `SKILL.md` (`metadata.version`, via `# x-release-please-start-version` markers)
+   - `.agents/skills/testbotpro/SKILL.md` (`metadata.version`)
+3. Confirm CI is green on the Release PR (including `test/version.test.ts`, which guards against `package.json` / `SKILL.md` version drift).
+4. Merge the Release PR. `release-please` tags `v<version>` and creates a GitHub Release, then the `publish` job runs `pnpm lint`, `pnpm typecheck`, `pnpm test:unit`, upgrades `npm`, and runs `npm publish --provenance --access public` (which runs `prepublishOnly` to build `dist/`).
 
-Prefer bumping the version **inside the same PR** as the feature or fix it ships, so `main` is always ahead of the published version and a publish just works. `main` and the published version should never sit at the same number with unreleased changes on `main`.
+## Escape hatch (republish after infra failure)
+
+If `release-please` tagged a release but the npm publish step failed due to a transient outage, trigger the `publish` workflow manually via `workflow_dispatch` in GitHub Actions to rerun tests and publish the current `main` version.
+
+## Runtime version source
 
 The `--version` string is read from `package.json` at runtime (`src/version.ts` via `createRequire`); never hardcode it. `test/version.test.ts` guards against drift.
