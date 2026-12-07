@@ -26,7 +26,7 @@ catching.
 Ask an agent to test the code it just wrote and the cheapest path is to run the function, look at
 what comes out, and assert that. The test passes, and it proves nothing. It recorded the current
 behavior, bugs included, and now guards them. Most LLM test generators work this way: they write
-tests against the implementation and **keep only the tests that pass**. A 2024 study found such
+tests against the implementation and **keep only the tests that pass**. A [2024 study](https://arxiv.org/abs/2412.14137) found such
 filtered tools caught **0% of injected bugs** while validating 60 to 68% of them into the suite as
 "correct."
 

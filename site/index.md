@@ -19,7 +19,7 @@ you confidence in your agentic workflow.
 ## The problem
 
 Most LLM test generators write tests against the implementation and keep only the ones
-that pass. That turns the author's behavior, bugs included, into the oracle. A 2024 study
+that pass. That turns the author's behavior, bugs included, into the oracle. A [2024 study](https://arxiv.org/abs/2412.14137)
 found such filtered tools caught **0%** of injected bugs while validating most of them into
 the suite as "correct."
 
