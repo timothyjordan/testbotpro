@@ -175,6 +175,26 @@ describe('importBarrierLint', () => {
     });
   });
 
+  it('flags Vitest vi.importActual / vi.mock with absolute paths and allows @subject', () => {
+    const code = `
+      import { vi } from 'vitest';
+      const actual = await vi.importActual('/home/me/project/src/clamp.ts');
+      vi.mock('../src/other.ts');
+      vi.mock('@subject');
+      vi.importMock('vitest');
+    `;
+    const violations = importBarrierLint({ testCode: code, allowedSpecifier: '@subject' });
+    expect(violations).toHaveLength(2);
+    expect(violations[0]).toMatchObject({
+      kind: 'dynamic-import',
+      specifier: '/home/me/project/src/clamp.ts',
+    });
+    expect(violations[1]).toMatchObject({
+      kind: 'dynamic-import',
+      specifier: '../src/other.ts',
+    });
+  });
+
   it('deduplicates repeated identical violations', () => {
     const code = `
       import { a } from '/abs/clamp.ts';

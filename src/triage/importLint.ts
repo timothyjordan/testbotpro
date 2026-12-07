@@ -40,6 +40,7 @@ export interface ImportLintInput {
 const WINDOWS_DRIVE_RE = /^[A-Za-z]:[\\/]/;
 const UNC_PATH_RE = /^\\\\/;
 const FS_READ_METHODS = new Set(['readFileSync', 'readFile', 'createReadStream', 'open']);
+const VI_MODULE_LOADERS = new Set(['importActual', 'importMock', 'mock', 'doMock', 'unmock', 'doUnmock']);
 
 /**
  * Structural barrier lint for generated tests. Inspects the TypeScript AST for
@@ -120,6 +121,19 @@ export function importBarrierLint(input: ImportLintInput): ImportViolation[] {
       ts.isCallExpression(node) &&
       ts.isIdentifier(node.expression) &&
       node.expression.text === 'require' &&
+      node.arguments.length >= 1
+    ) {
+      const arg = extractStaticString(node.arguments[0]!);
+      if (arg !== undefined) checkSpecifier(arg, true);
+    }
+
+    // Vitest loaders: vi.importActual('<spec>'), vi.mock('<spec>'), etc.
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      ts.isIdentifier(node.expression.expression) &&
+      node.expression.expression.text === 'vi' &&
+      VI_MODULE_LOADERS.has(node.expression.name.text) &&
       node.arguments.length >= 1
     ) {
       const arg = extractStaticString(node.arguments[0]!);
