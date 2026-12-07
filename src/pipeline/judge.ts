@@ -5,11 +5,12 @@ import type { ClassifyRequestFile } from '../classify/types.js';
 import { capFindingsConfidence } from '../harness/capabilities.js';
 import { renderFindingsMarkdown } from '../report/markdown.js';
 import { renderSarif } from '../report/sarif.js';
-import { runGeneratedTest, type TestRunResult } from '../sandbox/execute.js';
+import { findProjectRoot, runGeneratedTest, type TestRunResult } from '../sandbox/execute.js';
 import { runGeneratedBrowserTest } from '../sandbox/executeBrowser.js';
 import { runGeneratedCLITest } from '../sandbox/executeCLI.js';
 import { runGeneratedE2ETest } from '../sandbox/executeE2E.js';
 import { parseSpecMarkdown } from '../spec/load.js';
+import { BARRIER_BYPASS_CONFIDENCE_CAP, importBarrierLint } from '../triage/importLint.js';
 import { triage } from '../triage/mechanical.js';
 import { readManifest } from './manifest.js';
 import { buildObservations } from './observe.js';
@@ -74,10 +75,26 @@ export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
         runs.push(await runGeneratedTest({ testCode, subjectPath: u.impl! }));
       }
     }
-    const notes = seedLint(testCode);
+    const request = JSON.parse(
+      await readFile(join(opts.work, u.requestPath), 'utf8'),
+    ) as GenerationRequestFile;
+    const projectRoot = findProjectRoot();
+    const barrierViolations = importBarrierLint({
+      testCode,
+      allowedSpecifier: request.importSpecifier || manifest.importSpecifier,
+      subjectPath: u.impl ?? u.app?.appDir ?? u.cli?.appDir,
+      subjectIsDir: !u.impl && Boolean(u.app?.appDir || u.cli?.appDir),
+      cwd: projectRoot,
+      testFileDir: join(projectRoot, '.tmp-testbotpro', 'run'),
+    });
+    const notes = [...seedLint(testCode), ...barrierViolations.map((v) => v.message)];
+    const effectiveCap =
+      barrierViolations.length > 0
+        ? Math.min(opts.confidenceCap ?? 1, BARRIER_BYPASS_CONFIDENCE_CAP)
+        : (opts.confidenceCap ?? 1);
     const findings = capFindingsConfidence(
       triage({ unit: u.unit, observations: buildObservations(runs), testCode, specText }),
-      opts.confidenceCap ?? 1,
+      effectiveCap,
     ).map((f, i) => ({
       ...f,
       mode: u.mode,
@@ -87,10 +104,10 @@ export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
     units.push({ unit: u.unit, mode: u.mode, impl: subject, findings, testsPresent: true });
 
     // Stage-2 handshake: one classification request per candidate bug, holding
-    // only spec-side evidence — the implementation is never included.
-    const request = JSON.parse(
-      await readFile(join(opts.work, u.requestPath), 'utf8'),
-    ) as GenerationRequestFile;
+    // only spec-side evidence — the implementation is never included. Skip
+    // stage-2 for barrier-bypassed units so they cannot be promoted to
+    // gate-blocking spec-violations.
+    if (barrierViolations.length > 0) continue;
     const claims = parseSpecMarkdown(specText).claims;
     for (const f of findings) {
       if (f.classification !== 'candidate-bug') continue;
