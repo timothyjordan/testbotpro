@@ -1,0 +1,22 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "release-type": "node",
+  "include-v-in-tag": true,
+  "bump-minor-pre-major": true,
+  "pull-request-header": "**Merge this PR when you're ready to publish testbotpro to npm.** Version bumps and changelog entries are computed from Conventional Commits since the last release. Merging this PR tags the release and triggers `npm publish --provenance` via OIDC Trusted Publishing.",
+  "packages": {
+    ".": {
+      "package-name": "testbotpro",
+      "extra-files": [
+        {
+          "type": "generic",
+          "path": "SKILL.md"
+        },
+        {
+          "type": "generic",
+          "path": ".agents/skills/testbotpro/SKILL.md"
+        }
+      ]
+    }
+  }
+}
