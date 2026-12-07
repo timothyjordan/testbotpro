@@ -2,11 +2,8 @@
 
 All notable changes to testbotpro are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
-[Semantic Versioning](https://semver.org/spec/v2.0.0.html). Per the project's release
-policy, the version is bumped in the same PR as the change it ships, so `main` runs ahead
-of the published npm version.
-
-## [Unreleased]
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html). New release entries are
+generated automatically from Conventional Commits by `release-please`.
 
 ## [0.7.0] - 2026-08-31
 ### Added

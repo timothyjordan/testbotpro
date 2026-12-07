@@ -10,12 +10,12 @@ Releases are automated by `release-please` and npm Trusted Publishing (OIDC) in 
    - `CHANGELOG.md`
    - `SKILL.md` (`metadata.version`, via `# x-release-please-start-version` markers)
    - `.agents/skills/testbotpro/SKILL.md` (`metadata.version`)
-3. Confirm CI is green on the Release PR (including `test/version.test.ts`, which guards against `package.json` / `SKILL.md` version drift).
-4. Merge the Release PR. `release-please` tags `v<version>` and creates a GitHub Release, then the `publish` job runs `pnpm lint`, `pnpm typecheck`, `pnpm test:unit`, upgrades `npm`, and runs `npm publish --provenance --access public` (which runs `prepublishOnly` to build `dist/`).
+3. Review the Release PR. Note that when `release-please` runs with the default `GITHUB_TOKEN`, GitHub does not automatically trigger `ci.yml` on the Release PR (add a `RELEASE_PLEASE_TOKEN` repository secret if branch protection requires PR checks on Release PRs). Regardless, the `publish` job runs `pnpm lint`, `pnpm typecheck`, and `pnpm test:unit` (including `test/version.test.ts`) before publishing.
+4. Merge the Release PR. `release-please` tags `v<version>` and creates a GitHub Release, then the `publish` job runs tests, upgrades `npm`, and runs `npm publish --provenance --access public` (which runs `prepublishOnly` to build `dist/`).
 
 ## Escape hatch (republish after infra failure)
 
-If `release-please` tagged a release but the npm publish step failed due to a transient outage, trigger the `publish` workflow manually via `workflow_dispatch` in GitHub Actions to rerun tests and publish the current `main` version.
+If `release-please` tagged a release (for example `v0.8.0`) but the npm publish step failed due to a transient outage, trigger the `publish` workflow manually via `workflow_dispatch` in GitHub Actions and pass `tag: v0.8.0`. The workflow checks out `refs/tags/<tag>`, verifies `package.json` matches the tag, runs all checks, and publishes that exact tagged commit.
 
 ## Runtime version source
 
