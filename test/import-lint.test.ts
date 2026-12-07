@@ -151,6 +151,30 @@ describe('importBarrierLint', () => {
     ]);
   });
 
+  it('resolves new URL(rel, import.meta.url) against testFileDir rather than cwd', () => {
+    const code = `
+      import { readFileSync } from 'node:fs';
+      import { fileURLToPath } from 'node:url';
+      import { clamp } from '@subject';
+      const bypass = readFileSync(new URL('../../src/clamp.ts', import.meta.url), 'utf8');
+      const bypass2 = readFileSync(fileURLToPath(new URL('../../src/clamp.ts', import.meta.url)), 'utf8');
+      const localFixture = readFileSync(new URL('./fixture.json', import.meta.url), 'utf8');
+      const nonMatchingRel = readFileSync(new URL('./src/clamp.ts', import.meta.url), 'utf8');
+    `;
+    const violations = importBarrierLint({
+      testCode: code,
+      allowedSpecifier: '@subject',
+      subjectPath: '/home/me/project/src/clamp.ts',
+      cwd: '/home/me/project',
+      testFileDir: '/home/me/project/.tmp-testbotpro/run',
+    });
+    expect(violations).toHaveLength(1);
+    expect(violations[0]).toMatchObject({
+      kind: 'fs-subject-read',
+      specifier: '/home/me/project/src/clamp.ts',
+    });
+  });
+
   it('deduplicates repeated identical violations', () => {
     const code = `
       import { a } from '/abs/clamp.ts';

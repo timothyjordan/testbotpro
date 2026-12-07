@@ -78,12 +78,14 @@ export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
     const request = JSON.parse(
       await readFile(join(opts.work, u.requestPath), 'utf8'),
     ) as GenerationRequestFile;
+    const projectRoot = findProjectRoot();
     const barrierViolations = importBarrierLint({
       testCode,
       allowedSpecifier: request.importSpecifier || manifest.importSpecifier,
       subjectPath: u.impl ?? u.app?.appDir ?? u.cli?.appDir,
       subjectIsDir: !u.impl && Boolean(u.app?.appDir || u.cli?.appDir),
-      cwd: findProjectRoot(),
+      cwd: projectRoot,
+      testFileDir: join(projectRoot, '.tmp-testbotpro', 'run'),
     });
     const notes = [...seedLint(testCode), ...barrierViolations.map((v) => v.message)];
     const effectiveCap =

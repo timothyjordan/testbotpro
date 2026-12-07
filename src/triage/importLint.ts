@@ -33,6 +33,8 @@ export interface ImportLintInput {
   subjectIsDir?: boolean;
   /** Working directory of the test runner (used to resolve relative fs read paths). */
   cwd?: string;
+  /** Directory where the generated test file executes (used to resolve `new URL(rel, import.meta.url)`). */
+  testFileDir?: string;
 }
 
 const WINDOWS_DRIVE_RE = /^[A-Za-z]:[\\/]/;
@@ -59,6 +61,9 @@ export function importBarrierLint(input: ImportLintInput): ImportViolation[] {
   const seen = new Set<string>();
   const normalizedSubject = input.subjectPath ? stripTrailingSlash(normalizeFsPath(input.subjectPath)) : undefined;
   const normalizedCwd = input.cwd ? stripTrailingSlash(normalizeFsPath(input.cwd)) : undefined;
+  const normalizedTestFileDir = input.testFileDir
+    ? stripTrailingSlash(normalizeFsPath(input.testFileDir))
+    : undefined;
 
   const record = (v: ImportViolation): void => {
     const key = `${v.kind}\0${v.specifier}`;
@@ -123,7 +128,7 @@ export function importBarrierLint(input: ImportLintInput): ImportViolation[] {
 
     // Filesystem read of subjectPath: readFileSync(subjectPath), fs.readFile(subjectPath), etc.
     if (normalizedSubject && ts.isCallExpression(node) && isFsReadCall(node) && node.arguments.length >= 1) {
-      const rawPath = extractFsPathArg(node.arguments[0]!);
+      const rawPath = extractFsPathArg(node.arguments[0]!, normalizedTestFileDir);
       if (
         rawPath !== undefined &&
         matchesSubjectPath(rawPath, normalizedSubject, {
@@ -192,15 +197,40 @@ function isFsReadCall(node: ts.CallExpression): boolean {
 
 /**
  * Extract a literal path from a direct string argument, `new URL('file://...')`,
- * or `fileURLToPath('file://...')`.
+ * `new URL(rel, import.meta.url)`, or `fileURLToPath(...)`.
  */
-function extractFsPathArg(expr: ts.Expression): string | undefined {
+function extractFsPathArg(
+  expr: ts.Expression,
+  normalizedTestFileDir: string | undefined,
+): string | undefined {
   const direct = extractStaticString(expr);
   if (direct !== undefined) return direct;
 
   if (ts.isNewExpression(expr) && ts.isIdentifier(expr.expression) && expr.expression.text === 'URL') {
     const first = expr.arguments?.[0];
-    if (first) return extractStaticString(first);
+    const second = expr.arguments?.[1];
+    if (!first) return undefined;
+    const firstStr = extractStaticString(first);
+    if (firstStr === undefined) return undefined;
+
+    if (/^file:\/\//i.test(firstStr)) return firstStr;
+    if (!second) return undefined;
+
+    if (isImportMetaUrl(second)) {
+      return normalizedTestFileDir
+        ? resolveAgainstCwd(normalizeFsPath(firstStr), normalizedTestFileDir)
+        : undefined;
+    }
+
+    const baseStr = extractStaticString(second);
+    if (baseStr !== undefined && /^file:\/\//i.test(baseStr)) {
+      try {
+        return new URL(firstStr, baseStr).href;
+      } catch {
+        return undefined;
+      }
+    }
+    return undefined;
   }
 
   if (ts.isCallExpression(expr) && expr.arguments.length >= 1) {
@@ -210,11 +240,21 @@ function extractFsPathArg(expr: ts.Expression): string | undefined {
         ? expr.expression.name.text
         : undefined;
     if (name === 'fileURLToPath') {
-      return extractStaticString(expr.arguments[0]!);
+      return extractFsPathArg(expr.arguments[0]!, normalizedTestFileDir);
     }
   }
 
   return undefined;
+}
+
+function isImportMetaUrl(expr: ts.Expression): boolean {
+  return (
+    ts.isPropertyAccessExpression(expr) &&
+    expr.name.text === 'url' &&
+    ts.isMetaProperty(expr.expression) &&
+    expr.expression.keywordToken === ts.SyntaxKind.ImportKeyword &&
+    expr.expression.name.text === 'meta'
+  );
 }
 
 function normalizeFsPath(raw: string): string {
