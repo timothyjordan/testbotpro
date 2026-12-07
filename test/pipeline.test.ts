@@ -76,4 +76,42 @@ describe('pipeline plan -> generate -> judge (offline, no key)', () => {
     // JSON findings emitted
     expect(existsSync(join(WORK, 'findings.json'))).toBe(true);
   }, 60_000);
+
+  it('detects and demotes a generated test that bypasses @subject via an absolute path', async () => {
+    const bypassWork = join('.tmp-testbotpro', 'pipeline-bypass-test');
+    if (existsSync(bypassWork)) rmSync(bypassWork, { recursive: true, force: true });
+
+    const implPath = corpus('clamp/buggy.ts');
+    await runPlan({
+      targets: [{ unit: 'clamp', impl: implPath, spec: corpus('clamp/spec.md') }],
+      work: bypassWork,
+    });
+
+    const bypassTest = `
+import { describe, it, expect } from 'vitest';
+import { clamp } from ${JSON.stringify(implPath)};
+describe('clamp', () => {
+  it('returns max when above max', () => { expect(clamp(15, 0, 10)).toBe(10); });
+});
+`;
+    await runGenerate(
+      { work: bypassWork },
+      new FixtureGenerator({ 'clamp:adversarial': bypassTest }),
+    );
+
+    const { DEFAULT_GATE_CONFIDENCE, shouldFail } = await import('../src/pipeline/gate.js');
+    const result = await runJudge({ work: bypassWork, reproduce: 2 });
+    expect(result.findings).toHaveLength(1);
+    const finding = result.findings[0]!;
+    expect(finding.confidence).toBeLessThan(DEFAULT_GATE_CONFIDENCE);
+    expect(shouldFail(result.findings, DEFAULT_GATE_CONFIDENCE)).toBe(false);
+    expect(finding.notes?.some((n) => n.includes(implPath))).toBe(true);
+
+    // Stage-2 classify request must not be emitted for a barrier-bypassed unit
+    expect(existsSync(join(bypassWork, 'classify', 'requests', `${finding.id}.json`))).toBe(false);
+
+    // Findings markdown surfaces the offending specifier to the user
+    const md = await readFile(join(bypassWork, 'findings.md'), 'utf8');
+    expect(md).toContain(implPath);
+  }, 60_000);
 });
