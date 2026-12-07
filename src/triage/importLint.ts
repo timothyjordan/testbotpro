@@ -27,8 +27,12 @@ export interface ImportLintInput {
   testCode: string;
   /** The sandbox alias the test is allowed to import (e.g. '@subject', '@target', '@cli'). */
   allowedSpecifier: string;
-  /** Optional absolute path to the subject under test, used to flag direct fs reads. */
+  /** Optional absolute path to the subject under test (file or directory), used to flag direct fs reads. */
   subjectPath?: string;
+  /** True when subjectPath is a directory (e2e-http / e2e-browser / e2e-cli appDir). */
+  subjectIsDir?: boolean;
+  /** Working directory of the test runner (used to resolve relative fs read paths). */
+  cwd?: string;
 }
 
 const WINDOWS_DRIVE_RE = /^[A-Za-z]:[\\/]/;
@@ -53,7 +57,8 @@ export function importBarrierLint(input: ImportLintInput): ImportViolation[] {
 
   const violations: ImportViolation[] = [];
   const seen = new Set<string>();
-  const normalizedSubject = input.subjectPath ? normalizeFsPath(input.subjectPath) : undefined;
+  const normalizedSubject = input.subjectPath ? stripTrailingSlash(normalizeFsPath(input.subjectPath)) : undefined;
+  const normalizedCwd = input.cwd ? stripTrailingSlash(normalizeFsPath(input.cwd)) : undefined;
 
   const record = (v: ImportViolation): void => {
     const key = `${v.kind}\0${v.specifier}`;
@@ -119,7 +124,13 @@ export function importBarrierLint(input: ImportLintInput): ImportViolation[] {
     // Filesystem read of subjectPath: readFileSync(subjectPath), fs.readFile(subjectPath), etc.
     if (normalizedSubject && ts.isCallExpression(node) && isFsReadCall(node) && node.arguments.length >= 1) {
       const rawPath = extractFsPathArg(node.arguments[0]!);
-      if (rawPath !== undefined && matchesSubjectPath(rawPath, normalizedSubject)) {
+      if (
+        rawPath !== undefined &&
+        matchesSubjectPath(rawPath, normalizedSubject, {
+          subjectIsDir: input.subjectIsDir ?? false,
+          cwd: normalizedCwd,
+        })
+      ) {
         record({
           kind: 'fs-subject-read',
           specifier: rawPath,
@@ -224,7 +235,35 @@ function normalizeFsPath(raw: string): string {
   return posix.normalize(slashNorm);
 }
 
-function matchesSubjectPath(rawArg: string, normalizedSubject: string): boolean {
-  const normArg = normalizeFsPath(rawArg);
+function stripTrailingSlash(p: string): string {
+  return p.length > 1 && p.endsWith('/') ? p.slice(0, -1) : p;
+}
+
+function isAbsoluteFsPath(p: string): boolean {
+  return p.startsWith('/') || WINDOWS_DRIVE_RE.test(p) || UNC_PATH_RE.test(p);
+}
+
+function resolveAgainstCwd(normArg: string, normalizedCwd: string): string {
+  if (WINDOWS_DRIVE_RE.test(normalizedCwd)) {
+    const drive = normalizedCwd.slice(0, 2);
+    return drive + posix.resolve(normalizedCwd.slice(2), normArg);
+  }
+  return posix.resolve(normalizedCwd, normArg);
+}
+
+function matchesSubjectPath(
+  rawArg: string,
+  normalizedSubject: string,
+  opts: { subjectIsDir: boolean; cwd?: string },
+): boolean {
+  let normArg = normalizeFsPath(rawArg);
+  if (!isAbsoluteFsPath(normArg) && opts.cwd) {
+    normArg = resolveAgainstCwd(normArg, opts.cwd);
+  }
+  normArg = stripTrailingSlash(normArg);
+
+  if (opts.subjectIsDir) {
+    return normArg === normalizedSubject || normArg.startsWith(`${normalizedSubject}/`);
+  }
   return normArg === normalizedSubject;
 }

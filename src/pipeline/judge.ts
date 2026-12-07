@@ -5,7 +5,7 @@ import type { ClassifyRequestFile } from '../classify/types.js';
 import { capFindingsConfidence } from '../harness/capabilities.js';
 import { renderFindingsMarkdown } from '../report/markdown.js';
 import { renderSarif } from '../report/sarif.js';
-import { runGeneratedTest, type TestRunResult } from '../sandbox/execute.js';
+import { findProjectRoot, runGeneratedTest, type TestRunResult } from '../sandbox/execute.js';
 import { runGeneratedBrowserTest } from '../sandbox/executeBrowser.js';
 import { runGeneratedCLITest } from '../sandbox/executeCLI.js';
 import { runGeneratedE2ETest } from '../sandbox/executeE2E.js';
@@ -82,6 +82,8 @@ export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
       testCode,
       allowedSpecifier: request.importSpecifier || manifest.importSpecifier,
       subjectPath: u.impl ?? u.app?.appDir ?? u.cli?.appDir,
+      subjectIsDir: !u.impl && Boolean(u.app?.appDir || u.cli?.appDir),
+      cwd: findProjectRoot(),
     });
     const notes = [...seedLint(testCode), ...barrierViolations.map((v) => v.message)];
     const effectiveCap =

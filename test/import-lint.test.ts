@@ -109,6 +109,48 @@ describe('importBarrierLint', () => {
     ]);
   });
 
+  it('flags relative fs reads resolved against cwd and ignores unrelated relative files', () => {
+    const code = `
+      import { readFileSync } from 'node:fs';
+      import { clamp } from '@subject';
+      const a = readFileSync('src/clamp.ts', 'utf8');
+      const b = readFileSync('./src/clamp.ts', 'utf8');
+      const c = readFileSync('fixtures/sample.json', 'utf8');
+    `;
+    const violations = importBarrierLint({
+      testCode: code,
+      allowedSpecifier: '@subject',
+      subjectPath: '/home/me/project/src/clamp.ts',
+      cwd: '/home/me/project',
+    });
+    expect(violations).toHaveLength(2);
+    expect(violations.every((v) => v.kind === 'fs-subject-read')).toBe(true);
+    expect(violations.map((v) => v.specifier)).toEqual(['src/clamp.ts', './src/clamp.ts']);
+  });
+
+  it('flags fs reads inside a directory subject (e2e-http/browser/cli appDir)', () => {
+    const code = `
+      import { readFileSync } from 'node:fs';
+      import { target } from '@target';
+      const server = readFileSync('/home/me/project/apps/notes/server.js', 'utf8');
+      const rel = readFileSync('apps/notes/routes.ts', 'utf8');
+      const other = readFileSync('/home/me/project/apps/notes-other/server.js', 'utf8');
+    `;
+    const violations = importBarrierLint({
+      testCode: code,
+      allowedSpecifier: '@target',
+      subjectPath: '/home/me/project/apps/notes',
+      subjectIsDir: true,
+      cwd: '/home/me/project',
+    });
+    expect(violations).toHaveLength(2);
+    expect(violations.every((v) => v.kind === 'fs-subject-read')).toBe(true);
+    expect(violations.map((v) => v.specifier)).toEqual([
+      '/home/me/project/apps/notes/server.js',
+      'apps/notes/routes.ts',
+    ]);
+  });
+
   it('deduplicates repeated identical violations', () => {
     const code = `
       import { a } from '/abs/clamp.ts';
