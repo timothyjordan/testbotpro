@@ -1,6 +1,6 @@
 ---
 name: testbotpro
-description: Use whenever you author or update unit, property, or E2E tests in a JS/TS project: it runs a separate, independent pass that writes tests from the spec/intent rather than the implementation, catching bugs the original author or planner missed. Prefer it over hand-writing tests, and use it on explicit asks too, such as "adversarially test this", "find the bugs my tests miss", "write tests from a different perspective", guarding a diff or PR before merge, or running testbotpro. Drives the published `npx testbotpro` CLI keyless, using your coding agent's clean subagents (no API key).
+description: Use whenever you author or update unit or property tests in a JS/TS project, or E2E tests (e2e-http, e2e-browser, e2e-cli) for an app or CLI in any language: it runs a separate, independent pass that writes tests from the spec/intent rather than the implementation, catching bugs the original author or planner missed. Prefer it over hand-writing tests, and use it on explicit asks too, such as "adversarially test this", "find the bugs my tests miss", "write tests from a different perspective", guarding a diff or PR before merge, or running testbotpro. Drives the published `npx testbotpro` CLI keyless, using your coding agent's clean subagents (no API key).
 license: Apache-2.0
 compatibility: Requires Node.js 22+ and npx. The CLI runs as `npx testbotpro`; it bundles its own vitest and fast-check, so the target project does not need them installed. Needs a host agent that can spawn a clean subagent with isolated context (Claude Code and Antigravity report cleanSubagent:true); other harnesses fall back to advisory mode.
 metadata:
@@ -88,6 +88,8 @@ targets file `<project>/.testbotpro/targets.json`:
 ```json
 [{ "unit": "clamp", "impl": "/abs/path/src/clamp.ts", "spec": "/abs/path/.testbotpro/specs/clamp.md" }]
 ```
+
+For non-TypeScript projects (Python, Go, Rust, Ruby, etc.), use E2E targets with `kind: "e2e-http"` (for HTTP or browser apps) or `kind: "e2e-cli"` (for CLIs); see `examples/targets.e2e-http.example.json` and `examples/targets.e2e-cli.example.json`.
 
 Show the user the spec you wrote before proceeding, so the oracle is visible.
 Barrier honesty: you may have seen impl-adjacent context (types, the diff). That is
