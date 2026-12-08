@@ -1,0 +1,25 @@
+[
+  {
+    "kind": "e2e-http",
+    "unit": "notes-api",
+    "spec": "specs/notes-api.spec.md",
+    "app": {
+      "start": ["python3", "server.py"],
+      "appDir": ".",
+      "healthPath": "/health",
+      "resetPath": "/reset",
+      "users": [
+        { "handle": "alice", "owns": ["note-alice"] },
+        { "handle": "bob", "owns": ["note-bob"] }
+      ],
+      "contract": {
+        "baseScheme": "session-cookie",
+        "loginPath": "/login",
+        "routes": [
+          { "method": "GET", "path": "/me", "auth": "session", "summary": "return the current user handle" },
+          { "method": "GET", "path": "/notes/:id", "auth": "session", "summary": "read a note owned by the current user" }
+        ]
+      }
+    }
+  }
+]
