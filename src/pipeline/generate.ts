@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { extractTestCode } from '../generate/extract.js';
 import { resolveProvider } from '../generate/providers/resolve.js';
 import type { TestGenerator } from '../generate/types.js';
+import { getLanguageAdapter } from '../languages/registry.js';
 import { readManifest } from './manifest.js';
 import type { GenerationRequestFile } from './types.js';
 
@@ -32,8 +33,13 @@ export async function runGenerate(
       specText: request.specText,
       facade: request.facade,
     });
+    const preferredLang = request.language ? getLanguageAdapter(request.language).codeFenceLang : 'ts';
     // Providers already extract, but this is the last line of defense for ANY
     // generator (fixture, custom TestGenerator) before code reaches disk.
-    await writeFile(join(opts.work, u.testPath), extractTestCode(result.testCode), 'utf8');
+    await writeFile(
+      join(opts.work, u.testPath),
+      extractTestCode(result.testCode, preferredLang),
+      'utf8',
+    );
   }
 }

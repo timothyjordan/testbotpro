@@ -16,6 +16,8 @@ export async function readManifest(work: string): Promise<Manifest> {
 export interface RequestEntry {
   unit: string;
   mode: GenerationMode;
+  /** Language adapter id for unit/property targets (undefined for E2E or legacy manifests). */
+  language?: string;
   /** Absolute path to the generation request (spec + façade, no implementation). */
   requestPath: string;
   /** Absolute path where the generated test file should be written. */
@@ -32,8 +34,9 @@ export async function listRequests(work: string): Promise<RequestEntry[]> {
   return manifest.units.map((u) => ({
     unit: u.unit,
     mode: u.mode,
+    ...(u.language ? { language: u.language } : {}),
     requestPath: resolve(work, u.requestPath),
     testPath: resolve(work, u.testPath),
-    importSpecifier: manifest.importSpecifier,
+    importSpecifier: u.importSpecifier ?? manifest.importSpecifier,
   }));
 }

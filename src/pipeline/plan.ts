@@ -164,6 +164,7 @@ async function writeRequest(work: string, r: WriteRequestInput): Promise<UnitEnt
     mode: r.mode,
     targetKind: r.targetKind,
     ...(r.language ? { language: r.language } : {}),
+    importSpecifier: r.importSpecifier,
     spec: r.spec,
     requestPath,
     testPath,

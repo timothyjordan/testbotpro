@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { ClassifyRequestFile } from '../classify/types.js';
 import { capFindingsConfidence } from '../harness/capabilities.js';
 import { DEFAULT_LANGUAGE_ID, getLanguageAdapter } from '../languages/registry.js';
+import { seedLint } from '../languages/typescript.js';
 import { renderFindingsMarkdown } from '../report/markdown.js';
 import { renderSarif } from '../report/sarif.js';
 import { findProjectRoot, type TestRunResult } from '../sandbox/execute.js';
@@ -91,7 +92,7 @@ export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
       testFileDir: join(projectRoot, '.tmp-testbotpro', 'run'),
     };
     const barrierViolations = adapter ? adapter.lintBarrier(lintInput) : importBarrierLint(lintInput);
-    const hygieneNotes = adapter?.lintTestHygiene ? adapter.lintTestHygiene(testCode) : [];
+    const hygieneNotes = adapter ? (adapter.lintTestHygiene?.(testCode) ?? []) : seedLint(testCode);
     const notes = [...hygieneNotes, ...barrierViolations.map((v) => v.message)];
     const effectiveCap =
       barrierViolations.length > 0

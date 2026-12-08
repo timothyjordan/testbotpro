@@ -69,6 +69,8 @@ export interface UnitEntry {
   targetKind: TargetKind;
   /** Language adapter id for unit/property targets (defaults to 'typescript' when absent). */
   language?: string;
+  /** Per-unit import specifier (e.g. '@subject', '@target', '@cli', or custom adapter specifier). */
+  importSpecifier?: string;
   /** Absolute path to the implementation under test (unit targets only). */
   impl?: string;
   /** The running-app spec to boot (e2e-http targets only). */

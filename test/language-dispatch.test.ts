@@ -10,6 +10,7 @@ import {
   type LanguageAdapter,
 } from '../src/languages/index.js';
 import { runJudge } from '../src/pipeline/judge.js';
+import { listRequests } from '../src/pipeline/manifest.js';
 import { runPlan } from '../src/pipeline/plan.js';
 import type { GenerationRequestFile } from '../src/pipeline/types.js';
 
@@ -104,6 +105,15 @@ describe('LanguageAdapter pipeline dispatch', () => {
     expect(req.importSpecifier).toBe('subject_mod');
     expect(req.facade).toBe('def double(x: int) -> int: ...');
 
+    const requests = await listRequests(workDir);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toMatchObject({
+      unit: 'double',
+      mode: 'adversarial',
+      language: 'mocklang',
+      importSpecifier: 'subject_mod',
+    });
+
     await writeFile(join(workDir, u.testPath), 'import subject_mod\n', 'utf8');
     const judged = await runJudge({ work: workDir, reproduce: 2 });
 
@@ -135,12 +145,17 @@ describe('LanguageAdapter pipeline dispatch', () => {
     expect(userContent).toContain('Write the mocklang adversarial test now.');
   });
 
-  it('extractTestCode extracts fenced code blocks for any language tag', () => {
+  it('extractTestCode extracts fenced code blocks for any language tag and skips leading shell snippets', () => {
     const py = 'Here is the test:\n```python\nimport subject\n\ndef test_ok():\n    assert True\n```\n';
-    expect(extractTestCode(py)).toBe('import subject\n\ndef test_ok():\n    assert True');
+    expect(extractTestCode(py, 'python')).toBe('import subject\n\ndef test_ok():\n    assert True');
 
     const go = '```go\npackage subject_test\n```';
-    expect(extractTestCode(go)).toBe('package subject_test');
+    expect(extractTestCode(go, 'go')).toBe('package subject_test');
+
+    const bashThenTs =
+      'Install first:\n```bash\npnpm add -D fast-check\n```\n\n```ts\nimport { it } from "vitest";\n```\n';
+    expect(extractTestCode(bashThenTs)).toBe('import { it } from "vitest";');
+    expect(extractTestCode(bashThenTs, 'ts')).toBe('import { it } from "vitest";');
   });
 
   it('does not apply JS/Vitest failure heuristics when an adapter omits classifyFailure', async () => {

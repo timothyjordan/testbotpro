@@ -10,9 +10,52 @@
  *      starts a TS module, and trailing prose lines are dropped symmetrically.
  *   3. Nothing between the first and last code lines is ever modified.
  */
-export function extractTestCode(response: string): string {
-  const fenced = /```[a-zA-Z0-9_-]*\s*\n([\s\S]*?)```/.exec(response);
-  if (fenced && fenced[1]) return fenced[1].trim();
+const FENCE_RE = /```([a-zA-Z0-9_-]*)\s*\n([\s\S]*?)```/g;
+
+const NON_TEST_FENCE_TAGS = new Set([
+  'bash',
+  'sh',
+  'shell',
+  'zsh',
+  'console',
+  'json',
+  'yaml',
+  'yml',
+  'toml',
+  'text',
+  'txt',
+  'diff',
+]);
+
+const FENCE_ALIASES: Record<string, readonly string[]> = {
+  ts: ['ts', 'typescript', 'js', 'javascript'],
+  typescript: ['ts', 'typescript', 'js', 'javascript'],
+  js: ['js', 'javascript', 'ts', 'typescript'],
+  javascript: ['js', 'javascript', 'ts', 'typescript'],
+  py: ['py', 'python'],
+  python: ['py', 'python'],
+  rs: ['rs', 'rust'],
+  rust: ['rs', 'rust'],
+  rb: ['rb', 'ruby'],
+  ruby: ['rb', 'ruby'],
+};
+
+export function extractTestCode(response: string, preferredLang?: string): string {
+  const blocks = [...response.matchAll(FENCE_RE)]
+    .map((m) => ({ tag: (m[1] ?? '').toLowerCase(), body: (m[2] ?? '').trim() }))
+    .filter((b) => b.body.length > 0);
+
+  if (blocks.length > 0) {
+    if (preferredLang) {
+      const key = preferredLang.toLowerCase();
+      const accepted = new Set(FENCE_ALIASES[key] ?? [key]);
+      const exact = blocks.find((b) => accepted.has(b.tag));
+      if (exact) return exact.body;
+    }
+    const codeBlock = blocks.find((b) => !NON_TEST_FENCE_TAGS.has(b.tag));
+    if (codeBlock) return codeBlock.body;
+    return blocks[0]!.body;
+  }
 
   const lines = response.split('\n');
 
