@@ -20,6 +20,8 @@ export interface UnitTargetInput {
    * the runtime stays a separate `.js` entry, so split `.js`+`.d.ts` packages work.
    */
   types?: string;
+  /** Optional explicit language adapter id (e.g. 'typescript'). Auto-detected from file extension when omitted. */
+  language?: string;
   spec: string;
 }
 
@@ -53,6 +55,8 @@ export function isCliTarget(t: TargetInput): t is CLITargetInput {
 export interface GenerationRequestFile {
   unit: string;
   mode: GenerationMode;
+  /** Language adapter id for unit/property targets (defaults to 'typescript' when absent). */
+  language?: string;
   specText: string;
   facade: string;
   importSpecifier: string;
@@ -63,6 +67,8 @@ export interface UnitEntry {
   unit: string;
   mode: GenerationMode;
   targetKind: TargetKind;
+  /** Language adapter id for unit/property targets (defaults to 'typescript' when absent). */
+  language?: string;
   /** Absolute path to the implementation under test (unit targets only). */
   impl?: string;
   /** The running-app spec to boot (e2e-http targets only). */

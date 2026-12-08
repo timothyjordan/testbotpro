@@ -39,7 +39,7 @@ export class CommandGenerator implements TestGenerator, Completer {
   }
 
   async generate(req: GenerationRequest): Promise<GenerationResult> {
-    const stdout = await this.complete(loadSystemPrompt(req.mode), buildUserContent(req));
+    const stdout = await this.complete(loadSystemPrompt(req.mode, req.language), buildUserContent(req));
     return { mode: req.mode, unit: req.unit, testCode: extractTestCode(stdout), raw: stdout };
   }
 }

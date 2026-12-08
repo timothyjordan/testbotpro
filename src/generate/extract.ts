@@ -11,7 +11,7 @@
  *   3. Nothing between the first and last code lines is ever modified.
  */
 export function extractTestCode(response: string): string {
-  const fenced = /```(?:ts|typescript|js|javascript)?\s*\n([\s\S]*?)```/i.exec(response);
+  const fenced = /```[a-zA-Z0-9_-]*\s*\n([\s\S]*?)```/.exec(response);
   if (fenced && fenced[1]) return fenced[1].trim();
 
   const lines = response.split('\n');

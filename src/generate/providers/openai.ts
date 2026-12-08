@@ -54,7 +54,7 @@ export class OpenAIGenerator implements TestGenerator, Completer {
   }
 
   async generate(req: GenerationRequest): Promise<GenerationResult> {
-    const text = await this.complete(loadSystemPrompt(req.mode), buildUserContent(req));
+    const text = await this.complete(loadSystemPrompt(req.mode, req.language), buildUserContent(req));
     return { mode: req.mode, unit: req.unit, testCode: extractTestCode(text), raw: text };
   }
 }

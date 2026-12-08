@@ -28,6 +28,7 @@ export async function runGenerate(
     const result = await provider.generate({
       unit: request.unit,
       mode: request.mode,
+      ...(request.language ? { language: request.language } : {}),
       specText: request.specText,
       facade: request.facade,
     });
