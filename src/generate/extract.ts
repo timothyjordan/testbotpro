@@ -57,6 +57,12 @@ export function extractTestCode(response: string, preferredLang?: string): strin
     return blocks[0]!.body;
   }
 
+  // Only apply the TS/JS prose-trimming heuristic for TS/JS (or unspecified) targets;
+  // other languages start with `package`, `from ... import`, `use`, etc.
+  if (preferredLang && !FENCE_ALIASES.ts!.includes(preferredLang.toLowerCase())) {
+    return response.trim();
+  }
+
   const lines = response.split('\n');
 
   let start = 0;

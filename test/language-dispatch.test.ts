@@ -156,6 +156,12 @@ describe('LanguageAdapter pipeline dispatch', () => {
       'Install first:\n```bash\npnpm add -D fast-check\n```\n\n```ts\nimport { it } from "vitest";\n```\n';
     expect(extractTestCode(bashThenTs)).toBe('import { it } from "vitest";');
     expect(extractTestCode(bashThenTs, 'ts')).toBe('import { it } from "vitest";');
+
+    const unfencedGo = 'package subject_test\n\nimport "testing"';
+    expect(extractTestCode(unfencedGo, 'go')).toBe(unfencedGo);
+
+    const unfencedPy = 'from subject import double\n\ndef test_ok():\n    assert double(2) == 4';
+    expect(extractTestCode(unfencedPy, 'python')).toBe(unfencedPy);
   });
 
   it('does not apply JS/Vitest failure heuristics when an adapter omits classifyFailure', async () => {
