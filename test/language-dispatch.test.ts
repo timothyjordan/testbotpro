@@ -142,4 +142,47 @@ describe('LanguageAdapter pipeline dispatch', () => {
     const go = '```go\npackage subject_test\n```';
     expect(extractTestCode(go)).toBe('package subject_test');
   });
+
+  it('does not apply JS/Vitest failure heuristics when an adapter omits classifyFailure', async () => {
+    const bareAdapter: LanguageAdapter = {
+      ...mockAdapter,
+      id: 'barelang',
+      extensions: ['.bare'],
+      testFileExtension: '_test.bare',
+      classifyFailure: undefined,
+      async runUnitTest() {
+        return {
+          ran: true,
+          cases: [
+            {
+              name: 'reports missing module message from subject',
+              status: 'failed',
+              failureMessage: 'Cannot find module x',
+            },
+          ],
+        };
+      },
+    };
+    registerLanguageAdapter(bareAdapter);
+    try {
+      const implPath = join(FIXTURE_DIR, 'bare.bare');
+      const specPath = join(FIXTURE_DIR, 'bare-spec.md');
+      writeFileSync(implPath, 'stub\n', 'utf8');
+      writeFileSync(specPath, '# bare\n\n## Should\n- does not fail.\n', 'utf8');
+
+      const workDir = join(WORK, 'run-bare');
+      const manifest = await runPlan({
+        targets: [{ unit: 'bare', impl: implPath, spec: specPath }],
+        work: workDir,
+        modes: ['adversarial'],
+      });
+      await writeFile(join(workDir, manifest.units[0]!.testPath), 'test\n', 'utf8');
+
+      const judged = await runJudge({ work: workDir, reproduce: 2 });
+      expect(judged.findings).toHaveLength(1);
+      expect(judged.findings[0]?.classification).toBe('candidate-bug');
+    } finally {
+      unregisterLanguageAdapter('barelang');
+    }
+  });
 });

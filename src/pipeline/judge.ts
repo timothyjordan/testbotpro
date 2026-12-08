@@ -108,7 +108,7 @@ export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
               extractBlocks: (code) => adapter.extractTestBlocks(code),
               classifyFailure: adapter.classifyFailure
                 ? (msg) => adapter.classifyFailure!(msg)
-                : undefined,
+                : () => undefined,
             }
           : {}),
       }),
