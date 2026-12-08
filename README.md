@@ -374,6 +374,10 @@ secrets and a local, gitignored `.env.local`.
   snippet is injected at deploy time only, so the committed source stays clean and
   agent-readable.
 
+## Contributing
+
+Want to contribute or add unit and property testing support for another language (Python, Go, Rust, Ruby, etc.)? See [**CONTRIBUTING.md**](CONTRIBUTING.md) for local setup, the `LanguageAdapter` interface (`src/languages/`), the shared conformance test suite, and the PR checklist.
+
 ## License
 
 Apache-2.0, with an all-permissive dependency graph. Mutation testing uses **Stryker (Apache-2.0)**
