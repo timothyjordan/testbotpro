@@ -4,13 +4,13 @@ import type { CLITargetSpec } from './cliContract.js';
 /** The module specifier the e2e-cli test-writer uses to reach the CLI. */
 export const CLI_SPECIFIER = '@cli';
 
+const SCRIPT_EXT_RE = /\.(c|m)?[jt]s$|\.(py|rb|sh|pl|php|lua|go|rs|jar)$/i;
+
 /**
  * Resolve the CLI's argv to absolute form. Path-like entries (a script path) are
  * resolved against `appDir` so the binary runs correctly even when a test sets
  * its own working directory; bare commands like `node` are left untouched. Pure.
  */
-const SCRIPT_EXT_RE = /\.(c|m)?[jt]s$|\.(py|rb|sh|pl|php|lua|go|rs|jar)$/i;
-
 export function resolveBin(bin: string[], appDir: string): string[] {
   return bin.map((entry) => {
     const looksLikePath = entry.includes('/') || entry.includes('\\') || SCRIPT_EXT_RE.test(entry);

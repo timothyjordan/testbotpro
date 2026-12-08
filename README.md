@@ -55,12 +55,13 @@ build.
 - **Running the generated tests: Node 22 or newer**, whatever the subject is written in. testbotpro
   emits standard Vitest and Playwright files, so they run in your normal test command.
 
-For non-TypeScript projects, start from the copy-pasteable E2E templates in
+For non-TypeScript projects, copy
 [`examples/targets.e2e-http.example.json`](examples/targets.e2e-http.example.json) or
-[`examples/targets.e2e-cli.example.json`](examples/targets.e2e-cli.example.json):
+[`examples/targets.e2e-cli.example.json`](examples/targets.e2e-cli.example.json) to `targets.json`,
+write the spec file it references, point `start` (or `bin`) and `appDir` at your app, then run:
 
 ```bash
-npx testbotpro plan --targets examples/targets.e2e-http.example.json --modes e2e-http
+npx testbotpro plan --targets targets.json --modes e2e-http   # or --modes e2e-cli
 # Fill tests with your coding agent's clean subagent (no API key), then:
 npx testbotpro judge
 ```
