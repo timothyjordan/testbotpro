@@ -12,8 +12,9 @@ const SCRIPT_EXT_RE = /\.(c|m)?[jt]s$|\.(py|rb|sh|pl|php|lua|go|rs|jar)$/i;
  * its own working directory; bare commands like `node` are left untouched. Pure.
  */
 export function resolveBin(bin: string[], appDir: string): string[] {
-  return bin.map((entry) => {
-    const looksLikePath = entry.includes('/') || entry.includes('\\') || SCRIPT_EXT_RE.test(entry);
+  return bin.map((entry, index) => {
+    const hasSep = entry.includes('/') || entry.includes('\\');
+    const looksLikePath = hasSep || (index > 0 && SCRIPT_EXT_RE.test(entry));
     return looksLikePath && !isAbsolute(entry) ? resolve(appDir, entry) : entry;
   });
 }
