@@ -57,6 +57,7 @@ describe('resolveBin', () => {
     ]);
     expect(resolveBin(['deploy.sh'], '/abs/pkg')).toEqual(['deploy.sh']);
     expect(resolveBin(['./deploy.sh'], '/abs/pkg')).toEqual(['/abs/pkg/deploy.sh']);
+    expect(resolveBin(['cli.mjs'], '/abs/pkg')).toEqual(['/abs/pkg/cli.mjs']);
   });
 });
 

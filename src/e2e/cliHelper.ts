@@ -4,7 +4,8 @@ import type { CLITargetSpec } from './cliContract.js';
 /** The module specifier the e2e-cli test-writer uses to reach the CLI. */
 export const CLI_SPECIFIER = '@cli';
 
-const SCRIPT_EXT_RE = /\.(c|m)?[jt]s$|\.(py|rb|sh|pl|php|lua|go|rs|jar)$/i;
+const JS_TS_EXT_RE = /\.(c|m)?[jt]s$/i;
+const SCRIPT_EXT_RE = /\.(py|rb|sh|pl|php|lua|go|rs|jar)$/i;
 
 /**
  * Resolve the CLI's argv to absolute form. Path-like entries (a script path) are
@@ -14,7 +15,8 @@ const SCRIPT_EXT_RE = /\.(c|m)?[jt]s$|\.(py|rb|sh|pl|php|lua|go|rs|jar)$/i;
 export function resolveBin(bin: string[], appDir: string): string[] {
   return bin.map((entry, index) => {
     const hasSep = entry.includes('/') || entry.includes('\\');
-    const looksLikePath = hasSep || (index > 0 && SCRIPT_EXT_RE.test(entry));
+    const looksLikePath =
+      hasSep || JS_TS_EXT_RE.test(entry) || (index > 0 && SCRIPT_EXT_RE.test(entry));
     return looksLikePath && !isAbsolute(entry) ? resolve(appDir, entry) : entry;
   });
 }
