@@ -45,6 +45,20 @@ describe('resolveBin', () => {
       '/elsewhere/cli.js',
     ]);
   });
+
+  it('resolves non-JS script arguments against appDir while keeping bare bin[0] commands on PATH', () => {
+    expect(resolveBin(['python3', 'cli.py'], '/abs/pkg')).toEqual(['python3', '/abs/pkg/cli.py']);
+    expect(resolveBin(['python3', 'CLI.PY'], '/abs/pkg')).toEqual(['python3', '/abs/pkg/CLI.PY']);
+    expect(resolveBin(['ruby', 'app.rb'], '/abs/pkg')).toEqual(['ruby', '/abs/pkg/app.rb']);
+    expect(resolveBin(['java', '-jar', 'app.jar'], '/abs/pkg')).toEqual([
+      'java',
+      '-jar',
+      '/abs/pkg/app.jar',
+    ]);
+    expect(resolveBin(['deploy.sh'], '/abs/pkg')).toEqual(['deploy.sh']);
+    expect(resolveBin(['./deploy.sh'], '/abs/pkg')).toEqual(['/abs/pkg/deploy.sh']);
+    expect(resolveBin(['cli.mjs'], '/abs/pkg')).toEqual(['/abs/pkg/cli.mjs']);
+  });
 });
 
 describe('renderCliHelper (judge-time @cli binding)', () => {

@@ -66,7 +66,27 @@ whether or not testbotpro is installed.
 | `e2e-cli` | Any language | A binary to run. The contract is written from `--help` and your README. |
 | `e2e-browser` | Any backend | A running app and a URL. |
 
-Running the generated tests needs Node 22 or newer, whatever the subject is written in.
+Running the generated tests needs Node 22 or newer, whatever the subject is written in (your app itself does not need to use Node).
+
+### Two starting paths
+
+**Path 1: TypeScript / JavaScript project (unit + property + E2E)**
+
+```bash
+npx testbotpro plan --unit clamp --impl src/clamp.ts --spec specs/clamp.md --modes adversarial,property
+# Generate tests via your coding agent's clean subagent (no API key)
+npx testbotpro judge
+```
+
+**Path 2: Any other language (Python, Go, Rust, Ruby) for E2E**
+
+```bash
+# Copy examples/targets.e2e-http.example.json or examples/targets.e2e-cli.example.json
+# and point "start" / "bin" at your app (for example ["python3", "server.py"])
+npx testbotpro plan --targets targets.json --modes e2e-http
+# Generate tests via your coding agent's clean subagent (no API key)
+npx testbotpro judge
+```
 
 ## How it works
 

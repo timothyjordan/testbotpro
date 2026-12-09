@@ -1,0 +1,18 @@
+[
+  {
+    "kind": "e2e-cli",
+    "unit": "my-cli",
+    "spec": "specs/my-cli.spec.md",
+    "cli": {
+      "bin": ["python3", "cli.py"],
+      "appDir": ".",
+      "contract": {
+        "summary": "Command-line tool written in any language; prints output and exits non-zero on invalid flags.",
+        "usage": [
+          "greet <name>  Print a greeting and exit 0",
+          "--version     Print version and exit 0"
+        ]
+      }
+    }
+  }
+]
