@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { getLanguageAdapter } from '../../languages/registry.js';
 import { extractTestCode } from '../extract.js';
 import { buildUserContent, loadSystemPrompt } from '../prompts.js';
 import type { GenerationRequest, GenerationResult, TestGenerator } from '../types.js';
@@ -55,7 +56,8 @@ export class AnthropicGenerator implements TestGenerator, Completer {
   }
 
   async generate(req: GenerationRequest): Promise<GenerationResult> {
-    const text = await this.complete(loadSystemPrompt(req.mode), buildUserContent(req));
-    return { mode: req.mode, unit: req.unit, testCode: extractTestCode(text), raw: text };
+    const text = await this.complete(loadSystemPrompt(req.mode, req.language), buildUserContent(req));
+    const preferredLang = req.language ? getLanguageAdapter(req.language).codeFenceLang : 'ts';
+    return { mode: req.mode, unit: req.unit, testCode: extractTestCode(text, preferredLang), raw: text };
   }
 }

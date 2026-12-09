@@ -19,6 +19,8 @@ export type GenerationMode =
 export interface GenerationRequest {
   unit: string;
   mode: GenerationMode;
+  /** Optional language adapter id for unit/property modes (defaults to 'typescript'). */
+  language?: string;
   /** Spec text — required for adversarial (the oracle). */
   specText?: string;
   /**

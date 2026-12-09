@@ -1,0 +1,94 @@
+# Contributing to testbotpro
+
+Thank you for contributing to `testbotpro`. This guide covers local development, core architectural invariants, and how to add a new language adapter for unit and property testing.
+
+## Local Setup and Checks
+
+Requirements: Node.js 22+ and `pnpm`.
+
+```bash
+pnpm install
+pnpm lint
+pnpm typecheck
+pnpm test:unit
+```
+
+If you edit files under `site/`, also run:
+
+```bash
+pnpm site:agents
+pnpm site:agents:check
+pnpm check:agent-readability
+```
+
+Run the CLI from source with `pnpm exec tsx src/cli.ts <command>`.
+
+## Core Invariants
+
+Every contribution must preserve three architectural rules:
+
+1. **The oracle never comes from the code under test.** The test writer may only see the spec and a body-stripped public façade (signatures, types, docstrings). Implementation bodies must never appear in planned requests or failure diagnostics.
+2. **Keyless by default.** `plan`, `judge`, `triage`, and `report` run deterministically without any model API key. Only `generate` and `run --provider` call an external model API.
+3. **Apache-2.0 only.** Do not import, bundle, name, or recommend copyleft-licensed tools or dependencies.
+
+## Adding a New Language Adapter
+
+End-to-end modes (`e2e-http`, `e2e-browser`, `e2e-cli`) are already language-agnostic because they drive any running HTTP server or CLI binary.
+
+Unit and property testing (`adversarial`, `property`) are dispatched through the `LanguageAdapter` interface in [`src/languages/types.ts`](src/languages/types.ts). Adding a new language does not require changing `plan`, `judge`, or `triage` internals.
+
+### Step 1: Implement `LanguageAdapter`
+
+Create `src/languages/<language>.ts` (see [`src/languages/typescript.ts`](src/languages/typescript.ts) as the reference implementation) and implement:
+
+- `id`: stable lowercase identifier (for example `'python'`, `'go'`, `'rust'`).
+- `extensions`: handled source/stub extensions with leading dots (for example `['.py', '.pyi']`). Compound extensions (such as `.d.ts`) are matched before shorter suffixes.
+- `testFileExtension`: generated test filename suffix (for example `'_test.py'`, `'_test.go'`).
+- `codeFenceLang`: Markdown code-fence tag used in prompts (for example `'python'`, `'go'`).
+- `subjectSpecifier`: module/import specifier the generated test uses to reach the subject without knowing its real path on disk.
+- `generateFacade(sourcePath)`: returns only public signatures, type annotations, and docstrings with **every implementation body stripped**. Throw an error if a safe façade cannot be built.
+- `runUnitTest(opts)`: mounts the real implementation at runtime in an isolated temp directory, runs the generated test file with the language's native runner (for example `pytest`, `go test -json`, `cargo test`), and normalizes the outcome into `TestRunResult` (`{ ran, error?, cases }`).
+- `lintBarrier(input)`: statically detects imports, dynamic loads, or filesystem reads in generated tests that bypass `allowedSpecifier` to read `subjectPath` directly.
+- `extractTestBlocks(testCode)`: splits a test file into per-case `TestBlock` entries for per-test spec-fidelity linting (returning `[]` falls back cleanly to file-level fidelity).
+- `classifyFailure?(failureMessage)`: optional classifier returning `'environment'` (missing dependency / import error) or `'test-wrong'` (broken test harness/matcher) so mechanical triage demotes harness errors instead of reporting false bugs.
+- `loadSystemPrompt(mode)` and `buildClosingInstruction(mode)`: return the language-specific prompts for `'adversarial'`, `'property'`, and `'baseline'`.
+- `lintTestHygiene?(testCode)`: optional warnings (for example, unseeded property tests).
+
+### Step 2: Add Prompts
+
+Add system prompt files under `prompts/` (for example `prompts/python-adversarial-spec-only.md` and `prompts/python-property-spec-only.md`) targeting the ecosystem's idiomatic unit and property testing libraries (such as `pytest` + `Hypothesis`, `go test` + `rapid`, or Rust `#[test]` + `proptest`).
+
+### Step 3: Register the Adapter
+
+Register your adapter in [`src/languages/registry.ts`](src/languages/registry.ts) (using `registerLanguageAdapter` or adding it to the built-in `adapters` map) and export it from [`src/languages/index.ts`](src/languages/index.ts).
+
+### Step 4: Pass the Adapter Conformance Suite
+
+Create `test/language-adapter-<language>.test.ts` and call `runLanguageAdapterContractTests(...)` from [`test/helpers/languageAdapterContract.ts`](test/helpers/languageAdapterContract.ts). The conformance suite verifies:
+
+1. `generateFacade` exposes the public unit name and never leaks a body sentinel string.
+2. `runUnitTest` passes on a valid spec test and reports failures without leaking the body sentinel.
+3. `lintBarrier` accepts clean subject imports and flags direct path/file-read bypasses.
+4. `extractTestBlocks` extracts expected test case names.
+
+If the language runtime is not guaranteed on every contributor machine, check runtime availability cleanly and document the CI setup in your PR.
+
+### Step 5: Optional Follow-Ups
+
+These are not required to land a language adapter:
+
+- **Spec scaffolding:** `src/spec/scaffold.ts` and `src/spec/extract.ts` (for `testbotpro spec` draft generation).
+- **Mutation benchmarking:** a `MutationEngine` implementation under `src/mutation/` for `benchmark --mutation`.
+
+### Step 6: Update Documentation
+
+When a new language adapter is ready to ship:
+
+- Update the compatibility tables in `README.md`, `site/index.html`, `site/index.md`, `site/getting-started.html`, `site/getting-started.md`, `site/how-it-works.html`, `site/how-it-works.md`, `SKILL.md`, and `.agents/skills/testbotpro/SKILL.md`.
+- Run `pnpm site:agents` and confirm `pnpm site:agents:check` and `pnpm check:agent-readability` pass.
+
+## Pull Request Checklist
+
+- Branch from `main` (never commit directly to `main`).
+- Keep commits atomic and descriptive.
+- Confirm `pnpm lint`, `pnpm typecheck`, and `pnpm test:unit` all pass before opening a PR.

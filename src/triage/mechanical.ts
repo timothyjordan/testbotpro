@@ -8,6 +8,10 @@ export interface TriageInput {
   testCode: string;
   /** Concatenated spec claim text, used for the spec-fidelity lint. */
   specText: string;
+  /** Optional language-specific test block extractor (defaults to TS/JS Vitest). */
+  extractBlocks?: (testCode: string) => TestBlock[];
+  /** Optional language-specific failure classifier (defaults to TS/JS Vitest). */
+  classifyFailure?: (failureMessage: string | undefined) => 'environment' | 'test-wrong' | undefined;
 }
 
 /**
@@ -31,7 +35,8 @@ export function triage(input: TriageInput): Finding[] {
   // File-level fidelity remains the fallback when a case cannot be matched to
   // a block (it.each, templated names).
   const fileFidelity = specFidelityLint(input.testCode, input.specText);
-  const blocks = extractTestBlocks(input.testCode);
+  const blocks = (input.extractBlocks ?? extractTestBlocks)(input.testCode);
+  const classifyFailure = input.classifyFailure ?? classifyFailureMessage;
   const findings: Finding[] = [];
 
   for (const obs of input.observations) {
@@ -44,11 +49,7 @@ export function triage(input: TriageInput): Finding[] {
     const stable = failedRuns === totalRuns;
     const classification: Classification = !stable
       ? 'flaky'
-      : isEnvironmentError(obs.failureMessage)
-        ? 'environment'
-        : isSelfFailingAssertion(obs.failureMessage) || isMatcherCrash(obs.failureMessage)
-          ? 'test-wrong'
-          : 'candidate-bug';
+      : (classifyFailure(obs.failureMessage) ?? 'candidate-bug');
     const confidence =
       classification === 'candidate-bug'
         ? 1 * (fidelity.unsupportedLiterals.length === 0 ? 1 : 0.7)
@@ -73,7 +74,7 @@ export function triage(input: TriageInput): Finding[] {
   return findings;
 }
 
-interface TestBlock {
+export interface TestBlock {
   /** The it()/test() title (first string argument). */
   name: string;
   /** The call expression's full source text — the lint scope for this case. */
@@ -184,6 +185,15 @@ const MODULE_RESOLUTION_RE =
 export function isEnvironmentError(failureMessage: string | undefined): boolean {
   if (!failureMessage) return false;
   return MODULE_RESOLUTION_RE.test(failureMessage);
+}
+
+/** Classify a JS/Vitest failure message into environment or test-wrong, or undefined for candidate-bug. */
+export function classifyFailureMessage(
+  failureMessage: string | undefined,
+): 'environment' | 'test-wrong' | undefined {
+  if (isEnvironmentError(failureMessage)) return 'environment';
+  if (isSelfFailingAssertion(failureMessage) || isMatcherCrash(failureMessage)) return 'test-wrong';
+  return undefined;
 }
 
 const ASSERTION_RE = /\.(?:toBe|toEqual|toStrictEqual|toBeCloseTo)\(\s*([^),]+?)\s*[),]/g;

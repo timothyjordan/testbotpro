@@ -5,8 +5,8 @@ import { CLI_HANDLE_SIGNATURE, CLI_SPECIFIER } from '../e2e/cliHelper.js';
 import { renderContract } from '../e2e/contract.js';
 import { TARGET_HANDLE_SIGNATURE, TARGET_SPECIFIER } from '../e2e/targetHelper.js';
 import type { GenerationMode } from '../generate/types.js';
+import { resolveLanguageAdapter } from '../languages/registry.js';
 import { SUBJECT_SPECIFIER } from '../sandbox/execute.js';
-import { generateFacade } from '../sandbox/facade.js';
 import { parseSpecMarkdown } from '../spec/load.js';
 import { writeManifest } from './manifest.js';
 import {
@@ -101,9 +101,11 @@ export async function runPlan(opts: PlanOptions): Promise<Manifest> {
     }
 
     const impl = resolve(t.impl);
+    const facadeSource = resolve(t.types ?? t.impl);
+    const adapter = resolveLanguageAdapter({ language: t.language, filePath: facadeSource });
     // The façade comes from the type source (a .d.ts or typed source); the
     // runtime under judge stays `impl`. They default to the same file.
-    const facade = generateFacade(resolve(t.types ?? t.impl)); // once per target, shared across modes
+    const facade = adapter.generateFacade(facadeSource); // once per target, shared across modes
     const unitModes = requested.filter((m) => UNIT_MODES.includes(m));
     for (const mode of unitModes.length ? unitModes : ['adversarial' as GenerationMode]) {
       units.push(
@@ -111,10 +113,12 @@ export async function runPlan(opts: PlanOptions): Promise<Manifest> {
           unit: t.unit,
           mode,
           targetKind: 'unit',
+          language: adapter.id,
+          testFileExtension: adapter.testFileExtension,
           spec,
           specText,
           facade,
-          importSpecifier: SUBJECT_SPECIFIER,
+          importSpecifier: adapter.subjectSpecifier,
           extra: { impl },
         }),
       );
@@ -134,6 +138,8 @@ interface WriteRequestInput {
   unit: string;
   mode: GenerationMode;
   targetKind: UnitEntry['targetKind'];
+  language?: string;
+  testFileExtension?: string;
   spec: string;
   specText: string;
   facade: string;
@@ -143,10 +149,11 @@ interface WriteRequestInput {
 
 async function writeRequest(work: string, r: WriteRequestInput): Promise<UnitEntry> {
   const requestPath = join('requests', `${r.unit}.${r.mode}.json`);
-  const testPath = join('tests', `${r.unit}.${r.mode}.test.ts`);
+  const testPath = join('tests', `${r.unit}.${r.mode}${r.testFileExtension ?? '.test.ts'}`);
   const request: GenerationRequestFile = {
     unit: r.unit,
     mode: r.mode,
+    ...(r.language ? { language: r.language } : {}),
     specText: r.specText,
     facade: r.facade,
     importSpecifier: r.importSpecifier,
@@ -156,6 +163,8 @@ async function writeRequest(work: string, r: WriteRequestInput): Promise<UnitEnt
     unit: r.unit,
     mode: r.mode,
     targetKind: r.targetKind,
+    ...(r.language ? { language: r.language } : {}),
+    importSpecifier: r.importSpecifier,
     spec: r.spec,
     requestPath,
     testPath,

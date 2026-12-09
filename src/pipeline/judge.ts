@@ -3,9 +3,11 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ClassifyRequestFile } from '../classify/types.js';
 import { capFindingsConfidence } from '../harness/capabilities.js';
+import { DEFAULT_LANGUAGE_ID, getLanguageAdapter } from '../languages/registry.js';
+import { seedLint } from '../languages/typescript.js';
 import { renderFindingsMarkdown } from '../report/markdown.js';
 import { renderSarif } from '../report/sarif.js';
-import { findProjectRoot, runGeneratedTest, type TestRunResult } from '../sandbox/execute.js';
+import { findProjectRoot, type TestRunResult } from '../sandbox/execute.js';
 import { runGeneratedBrowserTest } from '../sandbox/executeBrowser.js';
 import { runGeneratedCLITest } from '../sandbox/executeCLI.js';
 import { runGeneratedE2ETest } from '../sandbox/executeE2E.js';
@@ -55,6 +57,8 @@ export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
     }
     const testCode = await readFile(testPathAbs, 'utf8');
     const specText = await readFile(u.spec, 'utf8');
+    const isE2E = Boolean(u.app || u.cli);
+    const adapter = isE2E ? undefined : getLanguageAdapter(u.language ?? DEFAULT_LANGUAGE_ID);
 
     let runs: TestRunResult[];
     if (u.app && u.mode === 'e2e-browser') {
@@ -72,28 +76,43 @@ export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
     } else {
       runs = [];
       for (let i = 0; i < reproduce; i++) {
-        runs.push(await runGeneratedTest({ testCode, subjectPath: u.impl! }));
+        runs.push(await adapter!.runUnitTest({ testCode, subjectPath: u.impl! }));
       }
     }
     const request = JSON.parse(
       await readFile(join(opts.work, u.requestPath), 'utf8'),
     ) as GenerationRequestFile;
     const projectRoot = findProjectRoot();
-    const barrierViolations = importBarrierLint({
+    const lintInput = {
       testCode,
       allowedSpecifier: request.importSpecifier || manifest.importSpecifier,
       subjectPath: u.impl ?? u.app?.appDir ?? u.cli?.appDir,
       subjectIsDir: !u.impl && Boolean(u.app?.appDir || u.cli?.appDir),
       cwd: projectRoot,
       testFileDir: join(projectRoot, '.tmp-testbotpro', 'run'),
-    });
-    const notes = [...seedLint(testCode), ...barrierViolations.map((v) => v.message)];
+    };
+    const barrierViolations = adapter ? adapter.lintBarrier(lintInput) : importBarrierLint(lintInput);
+    const hygieneNotes = adapter ? (adapter.lintTestHygiene?.(testCode) ?? []) : seedLint(testCode);
+    const notes = [...hygieneNotes, ...barrierViolations.map((v) => v.message)];
     const effectiveCap =
       barrierViolations.length > 0
         ? Math.min(opts.confidenceCap ?? 1, BARRIER_BYPASS_CONFIDENCE_CAP)
         : (opts.confidenceCap ?? 1);
     const findings = capFindingsConfidence(
-      triage({ unit: u.unit, observations: buildObservations(runs), testCode, specText }),
+      triage({
+        unit: u.unit,
+        observations: buildObservations(runs),
+        testCode,
+        specText,
+        ...(adapter
+          ? {
+              extractBlocks: (code) => adapter.extractTestBlocks(code),
+              classifyFailure: adapter.classifyFailure
+                ? (msg) => adapter.classifyFailure!(msg)
+                : () => undefined,
+            }
+          : {}),
+      }),
       effectiveCap,
     ).map((f, i) => ({
       ...f,
@@ -145,17 +164,4 @@ export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
 
   console.log(markdown);
   return { units, findings };
-}
-
-/**
- * Determinism lint for property tests: an `fc.assert` without a fixed `seed`
- * can produce a different counterexample (or none) on each reproduction run.
- * The flake demotion already protects the gate; this note explains WHY a
- * property finding may have demoted.
- */
-function seedLint(testCode: string): string[] {
-  if (/\bfc\.assert\s*\(/.test(testCode) && !/\bseed\s*:/.test(testCode)) {
-    return ['fc.assert without a fixed seed — property runs are not reproducible'];
-  }
-  return [];
 }
