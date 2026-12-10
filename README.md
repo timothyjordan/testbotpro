@@ -349,9 +349,10 @@ testbotpro collects **anonymous usage analytics** so we can see how it is used a
 it. It is opt-out, off in CI, and completely inert unless a Google Analytics destination is
 configured.
 
-**What is collected:** which command ran, its mode(s), success or failure, the testbotpro
-and Node versions, and the OS platform. **Never** your source code, spec or test content,
-file paths, or repository identifiers.
+**What is collected:** an anonymous random per-install `client-id` UUID (cached locally under
+`~/.config/testbotpro/client-id` or `$XDG_CONFIG_HOME/testbotpro/client-id`), which command ran,
+its outcome (success, failure, or error), the testbotpro and Node versions, and the OS platform.
+**Never** your source code, spec or test content, file paths, or repository identifiers.
 
 **Opt out** any time, honored on the CLI and the website:
 
@@ -363,9 +364,11 @@ export DO_NOT_TRACK=1
 Analytics is also disabled automatically when `CI` is set. A one-time notice is printed on
 first use when analytics is active.
 
-**Configuring the destination (maintainers).** Nothing is sent until these are set, so the
-published package ships inert. Secrets are never committed: they live only in GitHub Actions
-secrets and a local, gitignored `.env.local`.
+**Configuring the destination (maintainers).** Open-source clone-and-builds ship inert because
+no GA4 destination is configured in the repository. Official npm publishes bake in the GA4
+destination at publish time from GitHub Actions secrets (and honor the opt-out flags and `CI`
+above). Secrets are never committed: they live only in GitHub Actions secrets and a local,
+gitignored `.env.local`.
 
 - CLI (GA4 Measurement Protocol): the GA4 measurement id and Measurement Protocol API secret
   are baked into `dist/` at publish time by `scripts/inject-telemetry-config.mjs`, which reads

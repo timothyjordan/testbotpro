@@ -105,6 +105,44 @@ describe('classifier-precision benchmark (offline, fixture classifier, no key)',
     expect(adv.falseBlockRate).toBe(1); // the mistaken spec-violation verdict would have gated
   }, 60_000);
 
+  it.each([
+    ['spec-ambiguity', 0.95],
+    ['test-wrong', 0.9],
+    ['environment', 0.9],
+  ] as const)(
+    'never counts non-blocking %s verdict as a false block even at low gateConfidence',
+    async (classification, confidence) => {
+      const generator = new FixtureGenerator({ 'clamp:adversarial': ADVERSARIAL });
+      const classifier = new FixtureClassifier({
+        'clamp.adversarial.0': CORRECT_VIOLATION_VERDICT,
+        'clamp.adversarial.1': JSON.stringify({
+          findingId: 'clamp.adversarial.1',
+          classification,
+          violatedClaimId: null,
+          rationale: `Classified as ${classification} for gate predicate test.`,
+          confidence,
+        }),
+      });
+
+      const { classifierPrecision } = await runBenchmark(
+        {
+          corpus: 'ts-mini',
+          out: `.tmp-testbotpro/bench-classify-nonblocking-${classification}`,
+          only: ['clamp'],
+          classify: true,
+          gateConfidence: 0.1,
+        },
+        generator,
+        classifier,
+      );
+
+      const adv = classifierPrecision!.find((s) => s.mode === 'adversarial')!;
+      expect(adv.groundTruthWrongTests).toBe(1);
+      expect(adv.falseBlockRate).toBe(0);
+    },
+    60_000,
+  );
+
   it('rejects --mutation combined with --classify', async () => {
     const generator = new FixtureGenerator({ 'clamp:adversarial': ADVERSARIAL });
     await expect(

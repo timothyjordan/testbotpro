@@ -30,10 +30,11 @@ export interface PlanOptions {
   modes?: GenerationMode[];
 }
 
-const UNIT_MODES: GenerationMode[] = ['adversarial', 'property'];
-const E2E_MODES: GenerationMode[] = ['e2e-http', 'e2e-browser'];
-const CLI_MODES: GenerationMode[] = ['e2e-cli'];
-const PLANNABLE_MODES = [...UNIT_MODES, ...E2E_MODES, ...CLI_MODES];
+const UNIT_MODES = ['adversarial', 'property'] as const satisfies readonly GenerationMode[];
+const E2E_MODES = ['e2e-http', 'e2e-browser'] as const satisfies readonly GenerationMode[];
+const CLI_MODES = ['e2e-cli'] as const satisfies readonly GenerationMode[];
+export const PLANNABLE_MODES = [...UNIT_MODES, ...E2E_MODES, ...CLI_MODES] as const;
+export type PlannableMode = (typeof PLANNABLE_MODES)[number];
 
 const PLANNED_REQUEST_FILE_RE =
   /^[^/\\]+\.(?:adversarial|property|e2e-http|e2e-browser|e2e-cli)\.json$/;
@@ -73,14 +74,14 @@ async function cleanStalePlannedFiles(work: string): Promise<void> {
 }
 function modesForTarget(t: TargetInput, requested: GenerationMode[]): GenerationMode[] {
   if (isE2ETarget(t)) {
-    const e2eModes = requested.filter((m) => E2E_MODES.includes(m));
+    const e2eModes = requested.filter((m) => (E2E_MODES as readonly GenerationMode[]).includes(m));
     return e2eModes.length ? e2eModes : ['e2e-http'];
   }
   if (isCliTarget(t)) {
-    const cliModes = requested.filter((m) => CLI_MODES.includes(m));
+    const cliModes = requested.filter((m) => (CLI_MODES as readonly GenerationMode[]).includes(m));
     return cliModes.length ? cliModes : ['e2e-cli'];
   }
-  const unitModes = requested.filter((m) => UNIT_MODES.includes(m));
+  const unitModes = requested.filter((m) => (UNIT_MODES as readonly GenerationMode[]).includes(m));
   return unitModes.length ? unitModes : ['adversarial'];
 }
 
@@ -93,7 +94,7 @@ function modesForTarget(t: TargetInput, requested: GenerationMode[]): Generation
 export async function runPlan(opts: PlanOptions): Promise<Manifest> {
   const requested = opts.modes ?? ['adversarial'];
   for (const mode of requested) {
-    if (!PLANNABLE_MODES.includes(mode)) {
+    if (!(PLANNABLE_MODES as readonly GenerationMode[]).includes(mode)) {
       throw new Error(`mode "${mode}" cannot be planned; use one of: ${PLANNABLE_MODES.join(', ')}`);
     }
   }

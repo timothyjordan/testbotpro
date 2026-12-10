@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { runBenchmark } from '../src/benchmark/run.js';
 import { FixtureGenerator } from '../src/generate/fixture.js';
@@ -30,14 +31,30 @@ describe('benchmark end-to-end (e2e-mini, the running-app BOLA demo)', () => {
   it('catches the authorization bug on the buggy app and clears the correct app', async () => {
     const generator = new FixtureGenerator({ 'notes-api:e2e-http': E2E_TEST });
 
-    const { scoresByMode } = await runBenchmark(
-      { corpus: 'e2e-mini', out: '.tmp-testbotpro/bench-e2e-test', reproduce: 2 },
+    const outDir = '.tmp-testbotpro/bench-e2e-test';
+    const { markdown, scoresByMode } = await runBenchmark(
+      { corpus: 'e2e-mini', out: outDir, reproduce: 2 },
       generator,
     );
 
+    expect(Object.keys(scoresByMode)).toEqual(['e2e-http']);
     const e2e = scoresByMode['e2e-http']![0]!;
     expect(e2e.bugCaught).toBe(true); // the cross-user read fails on buggy...
     expect(e2e.bugCatchingTests.length).toBeGreaterThanOrEqual(1);
     expect(e2e.specFidelity).toBe(1); // ...and every test passes on the correct app
+
+    // Summary table and results JSON include only the executed e2e-http mode,
+    // without emitting all-zero unit-mode rows.
+    expect(markdown).toContain('| e2e-http | 1 | 1 | 100% | 100% |');
+    expect(markdown).not.toContain('| adversarial |');
+    expect(markdown).not.toContain('| property |');
+    expect(markdown).not.toContain('| baseline |');
+
+    const results = JSON.parse(readFileSync(`${outDir}/e2e-mini-results.json`, 'utf8')) as {
+      summaries: Array<{ mode: string; items: number; bugsCaught: number }>;
+    };
+    expect(results.summaries.map((s) => s.mode)).toEqual(['e2e-http']);
+    expect(results.summaries[0]!.items).toBe(1);
+    expect(results.summaries[0]!.bugsCaught).toBe(1);
   }, 120_000);
 });

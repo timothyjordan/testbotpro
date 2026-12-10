@@ -1,7 +1,7 @@
 import { composeConfidence } from '../classify/confidence.js';
 import type { Classifier, ClassifyRequestFile } from '../classify/types.js';
 import type { GenerationMode } from '../generate/types.js';
-import { DEFAULT_GATE_CONFIDENCE } from '../pipeline/gate.js';
+import { DEFAULT_GATE_CONFIDENCE, isBlockingClassification } from '../pipeline/gate.js';
 import { buildObservations } from '../pipeline/observe.js';
 import type { TestRunResult } from '../sandbox/execute.js';
 import { parseSpecMarkdown } from '../spec/load.js';
@@ -105,7 +105,9 @@ export async function scoreClassifierPrecision(
       }
     } else {
       score.groundTruthWrongTests++;
-      if (composed.confidence >= gateConfidence) score.wrongTestsFalseBlocked++;
+      if (isBlockingClassification(composed.classification, composed.confidence, gateConfidence)) {
+        score.wrongTestsFalseBlocked++;
+      }
     }
   }
 

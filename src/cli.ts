@@ -3,6 +3,7 @@ import { Command, InvalidArgumentError } from 'commander';
 import { NAME, VERSION } from './version.js';
 import type { ProviderId } from './generate/providers/types.js';
 import { resolveProvider } from './generate/providers/resolve.js';
+import { PLANNABLE_MODES, type PlannableMode } from './pipeline/plan.js';
 import { resolveNodeModulesPackageDir, resolvePackageTarget } from './pipeline/resolvePackage.js';
 import type { TargetInput } from './pipeline/types.js';
 import { loadDotenv } from './env.js';
@@ -19,9 +20,6 @@ interface TargetCliOpts {
   spec?: string;
   modes?: string;
 }
-
-const PLANNABLE_MODES = ['adversarial', 'property', 'e2e-http', 'e2e-browser', 'e2e-cli'] as const;
-type PlannableMode = (typeof PLANNABLE_MODES)[number];
 
 /** Parse and validate the --modes CSV (default adversarial). */
 function resolveModes(raw: string | undefined): PlannableMode[] {
@@ -437,7 +435,8 @@ maybeFirstRunNotice();
 program
   .parseAsync(process.argv)
   .then(async () => {
-    await trackCommand(invokedCommand, { outcome: 'success' });
+    const outcome = process.exitCode && process.exitCode !== 0 ? 'failure' : 'success';
+    await trackCommand(invokedCommand, { outcome });
   })
   .catch(async (err: unknown) => {
     await trackCommand(invokedCommand, { outcome: 'error' });
