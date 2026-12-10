@@ -3,9 +3,18 @@ import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { bootApp } from '../e2e/appProcess.js';
+import { type AppHandle, bootApp } from '../e2e/appProcess.js';
 import type { E2ETargetSpec } from '../e2e/contract.js';
+import { resetState, resolveSameOriginUrl } from '../e2e/url.js';
 import { findProjectRoot, type TestRunResult } from './execute.js';
+import {
+  buildSandboxEnv,
+  exitCodeFromClose,
+  resolveSandboxBaseDir,
+  signalChild,
+} from './processUtils.js';
+
+const DEFAULT_PLAYWRIGHT_TIMEOUT_MS = 120_000;
 
 export interface RunGeneratedBrowserTestOptions {
   /** The Playwright spec written by the adversary (uses @playwright/test + page). */
@@ -14,6 +23,8 @@ export interface RunGeneratedBrowserTestOptions {
   reproduce?: number;
   baseDir?: string;
   keepArtifacts?: boolean;
+  /** Max time per Playwright reproduction run in ms. Default 120_000. */
+  timeoutMs?: number;
 }
 
 /**
@@ -54,21 +65,39 @@ export async function runGeneratedBrowserTest(
   }
 
   const projectRoot = findProjectRoot();
-  const baseDir = opts.baseDir ?? join(projectRoot, '.tmp-testbotpro');
+  const baseDir = await resolveSandboxBaseDir(opts.baseDir, projectRoot);
   const workDir = join(baseDir, randomUUID());
   await mkdir(workDir, { recursive: true });
 
-  const boot = await bootApp({
-    start: opts.target.start,
-    appDir: opts.target.appDir,
-    healthPath: opts.target.healthPath,
-  });
-  if (!boot.ok) {
-    if (!opts.keepArtifacts) await rm(workDir, { recursive: true, force: true });
-    return Array.from({ length: reproduce }, () => ({ ran: false, error: boot.error, cases: [] }));
-  }
-
+  let app: AppHandle | undefined;
   try {
+    const boot = await bootApp({
+      start: opts.target.start,
+      appDir: opts.target.appDir,
+      healthPath: opts.target.healthPath,
+      env: opts.target.env,
+    });
+    if (!boot.ok) {
+      return Array.from({ length: reproduce }, () => ({
+        ran: false,
+        error: boot.error,
+        cases: [],
+      }));
+    }
+    app = boot.app;
+
+    let resetUrl: string;
+    try {
+      resetUrl = resolveSameOriginUrl(app.baseUrl, opts.target.resetPath);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      return Array.from({ length: reproduce }, () => ({
+        ran: false,
+        error: message,
+        cases: [],
+      }));
+    }
+
     const specPath = join(workDir, 'generated.spec.ts');
     const configPath = join(workDir, 'playwright.config.ts');
     const resultPath = join(workDir, 'pw-result.json');
@@ -85,19 +114,23 @@ export async function runGeneratedBrowserTest(
         // retries 0: the tool's own N-run reproduction is the single flake gate.
         `  retries: 0, fullyParallel: false, workers: 1,\n` +
         `  reporter: [['json', { outputFile: ${JSON.stringify(resultPath)} }]],\n` +
-        `  use: { baseURL: ${JSON.stringify(boot.app.baseUrl)}, headless: true },\n` +
+        `  use: { baseURL: ${JSON.stringify(app.baseUrl)}, headless: true },\n` +
         `});\n`,
       'utf8',
     );
 
     const runs: TestRunResult[] = [];
     for (let i = 0; i < reproduce; i++) {
-      await resetState(boot.app.baseUrl + opts.target.resetPath);
-      runs.push(await runPlaywright(projectRoot, configPath, resultPath));
+      const reset = await resetState(resetUrl);
+      if (!reset.ok) {
+        runs.push({ ran: false, error: reset.error, cases: [] });
+        continue;
+      }
+      runs.push(await runPlaywright(projectRoot, configPath, resultPath, opts.timeoutMs));
     }
     return runs;
   } finally {
-    await boot.app.stop();
+    if (app) await app.stop();
     if (!opts.keepArtifacts) await rm(workDir, { recursive: true, force: true });
   }
 }
@@ -106,10 +139,20 @@ async function runPlaywright(
   projectRoot: string,
   configPath: string,
   resultPath: string,
+  timeoutMs = DEFAULT_PLAYWRIGHT_TIMEOUT_MS,
 ): Promise<TestRunResult> {
   await rm(resultPath, { force: true });
   const bin = join(projectRoot, 'node_modules', '.bin', 'playwright');
-  const stderr = await spawnPlaywright(bin, ['test', '--config', configPath], projectRoot);
+  const { stderr, timedOut } = await spawnPlaywright(
+    bin,
+    ['test', '--config', configPath],
+    projectRoot,
+    timeoutMs,
+  );
+  if (timedOut) {
+    await rm(resultPath, { force: true });
+    return { ran: false, error: `playwright timed out after ${timeoutMs}ms`, cases: [] };
+  }
   if (!existsSync(resultPath)) {
     return { ran: false, error: stderr.trim() || 'playwright produced no result file', cases: [] };
   }
@@ -118,18 +161,43 @@ async function runPlaywright(
   return result;
 }
 
-function spawnPlaywright(bin: string, args: string[], cwd: string): Promise<string> {
-  const childEnv: NodeJS.ProcessEnv = { CI: 'true', NO_COLOR: '1' };
-  for (const [k, v] of Object.entries(process.env)) {
-    if (!k.startsWith('VITEST')) childEnv[k] = v;
-  }
+function spawnPlaywright(
+  bin: string,
+  args: string[],
+  cwd: string,
+  timeoutMs: number,
+): Promise<{ code: number; stderr: string; timedOut: boolean }> {
+  const childEnv = buildSandboxEnv();
+  const detached = process.platform !== 'win32';
   return new Promise((resolve) => {
-    const child = spawn(bin, args, { cwd, env: childEnv });
+    const child = spawn(bin, args, { cwd, env: childEnv, detached });
     let stderr = '';
+    let settled = false;
+    let timedOut = false;
+    let killTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const finish = (result: { code: number; stderr: string; timedOut: boolean }) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeoutTimer);
+      if (killTimer !== undefined) clearTimeout(killTimer);
+      resolve(result);
+    };
+
+    const timeoutTimer = setTimeout(() => {
+      timedOut = true;
+      signalChild(child, 'SIGTERM', detached);
+      killTimer = setTimeout(() => {
+        signalChild(child, 'SIGKILL', detached);
+      }, Math.min(2_000, Math.max(100, timeoutMs)));
+    }, timeoutMs);
+
     child.stderr.on('data', (d: Buffer) => (stderr += d.toString()));
-    child.stdout.on('data', () => {});
-    child.on('close', () => resolve(stderr));
-    child.on('error', (err) => resolve(String(err)));
+    child.stdout.resume();
+    child.on('close', (code, signal) =>
+      finish({ code: timedOut ? 124 : exitCodeFromClose(code, signal), stderr, timedOut }),
+    );
+    child.on('error', (err) => finish({ code: 1, stderr: String(err), timedOut }));
   });
 }
 
@@ -172,12 +240,4 @@ function parsePlaywrightJson(json: string): TestRunResult {
 
   if (cases.length === 0) return { ran: false, error: 'no playwright specs ran', cases: [] };
   return { ran: true, cases };
-}
-
-async function resetState(resetUrl: string): Promise<void> {
-  try {
-    await fetch(resetUrl, { method: 'POST' });
-  } catch {
-    // target without a reset endpoint runs against accumulated state
-  }
 }

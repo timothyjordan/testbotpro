@@ -10,6 +10,8 @@ export interface OpenAIGeneratorOptions {
   baseUrl: string;
   apiKey?: string;
   maxTokens?: number;
+  /** Request timeout in ms. Default 120_000. */
+  timeoutMs?: number;
   /** Injectable for tests; defaults to global fetch. */
   fetchImpl?: typeof fetch;
 }
@@ -35,6 +37,7 @@ export class OpenAIGenerator implements TestGenerator, Completer {
     const res = await f(url, {
       method: 'POST',
       headers,
+      signal: AbortSignal.timeout(this.opts.timeoutMs ?? 120_000),
       body: JSON.stringify({
         model: this.opts.model,
         max_tokens: this.opts.maxTokens ?? 16000,
