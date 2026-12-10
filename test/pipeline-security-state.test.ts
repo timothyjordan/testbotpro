@@ -66,11 +66,14 @@ function makeFinding(over: Partial<Finding> = {}): Finding {
 }
 
 describe('AUD-011: pipeline work-dir path traversal protection', () => {
-  it('assertSafeUnitName accepts safe identifiers and rejects traversal segments', () => {
+  it('assertSafeUnitName accepts safe identifiers (including # and $) and rejects traversal segments', () => {
     expect(() => assertSafeUnitName('clamp')).not.toThrow();
     expect(() => assertSafeUnitName('my_unit-1.2')).not.toThrow();
+    expect(() => assertSafeUnitName('Container#push')).not.toThrow();
+    expect(() => assertSafeUnitName('Container.static')).not.toThrow();
+    expect(() => assertSafeUnitName('$parse')).not.toThrow();
 
-    for (const bad of ['', '.', '..', '../evil', 'a/b', 'a\\b', 'unit name', 'a..b/c']) {
+    for (const bad of ['', '.', '..', '../evil', 'a/b', 'a\\b', 'unit name', 'a..b/c', 'a\0b']) {
       expect(() => assertSafeUnitName(bad)).toThrow(/invalid unit name/i);
     }
   });
@@ -85,7 +88,7 @@ describe('AUD-011: pipeline work-dir path traversal protection', () => {
     expect(() => resolveInside(base, '.')).toThrow(/escapes root/);
   });
 
-  it('runPlan rejects a target with a path-traversal unit name', async () => {
+  it('runPlan rejects a target with a path-traversal unit name and accepts member units like Container#push', async () => {
     const work = join(root, 'plan-traversal');
     await expect(
       runPlan({
@@ -93,6 +96,13 @@ describe('AUD-011: pipeline work-dir path traversal protection', () => {
         work,
       }),
     ).rejects.toThrow(/invalid unit name/i);
+
+    const memberWork = join(root, 'plan-member-unit');
+    await runPlan({
+      targets: [{ unit: 'Container#push', impl: corpus('clamp/buggy.ts'), spec: corpus('clamp/spec.md') }],
+      work: memberWork,
+    });
+    expect(existsSync(join(memberWork, 'requests', 'Container#push.adversarial.json'))).toBe(true);
   });
 
   it('listRequests, runGenerate, and runJudge reject escaping paths in manifest.json', async () => {
@@ -467,6 +477,15 @@ describe('AUD-018: extractTestCode outer-fence parsing and single invocation', (
       '```',
     ].join('\n');
     expect(extractTestCode(response, 'ts')).toBe(tsBody);
+  });
+
+  it('extracts four-backtick fences and indented fences (up to 3 spaces)', () => {
+    const inner = "import { it } from 'vitest';\nconst s = '```\\nhi\\n```';";
+    const fourTick = `Here is the test:\n\`\`\`\`ts\n${inner}\n\`\`\`\``;
+    expect(extractTestCode(fourTick, 'ts')).toBe(inner);
+
+    const indented = `1. Test file:\n   \`\`\`ts\n   import { it } from 'vitest';\n   \`\`\``;
+    expect(extractTestCode(indented, 'ts')).toBe("import { it } from 'vitest';");
   });
 
   it('extracts a fenced ts block preceded by a markdown bulleted prose list', () => {

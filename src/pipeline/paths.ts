@@ -2,17 +2,19 @@ import { randomUUID } from 'node:crypto';
 import { rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
-const SAFE_UNIT_NAME_RE = /^[A-Za-z0-9._-]+$/;
+// Reject path separators, whitespace, and ASCII control characters (including NUL).
+// eslint-disable-next-line no-control-regex
+const UNSAFE_UNIT_CHAR_RE = /[\s/\\\u0000-\u001f\u007f]/;
 
 /**
- * Validate that a unit name is a single safe path segment. Rejects slashes,
- * whitespace, control characters, `.`, and `..` so unit names can never
- * traverse outside the work directory when interpolated into filenames.
+ * Validate that a unit name is a single safe path segment. Rejects path
+ * separators, whitespace, control characters, `.`, and `..` while allowing
+ * member/identifier characters such as `#` (`Container#push`) and `$` (`$parse`).
  */
 export function assertSafeUnitName(unit: string): void {
-  if (!unit || unit === '.' || unit === '..' || !SAFE_UNIT_NAME_RE.test(unit)) {
+  if (!unit || unit === '.' || unit === '..' || UNSAFE_UNIT_CHAR_RE.test(unit)) {
     throw new Error(
-      `invalid unit name "${unit}": must match /^[A-Za-z0-9._-]+$/ and not be "." or ".."`,
+      `invalid unit name "${unit}": must be a single path segment without separators, whitespace, control characters, "." or ".."`,
     );
   }
 }

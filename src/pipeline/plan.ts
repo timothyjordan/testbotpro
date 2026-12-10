@@ -36,9 +36,9 @@ const CLI_MODES: GenerationMode[] = ['e2e-cli'];
 const PLANNABLE_MODES = [...UNIT_MODES, ...E2E_MODES, ...CLI_MODES];
 
 const PLANNED_REQUEST_FILE_RE =
-  /^[A-Za-z0-9._-]+\.(?:adversarial|property|e2e-http|e2e-browser|e2e-cli)\.json$/;
+  /^[^/\\]+\.(?:adversarial|property|e2e-http|e2e-browser|e2e-cli)\.json$/;
 const PLANNED_TEST_FILE_RE =
-  /^[A-Za-z0-9._-]+\.(?:adversarial|property|e2e-http|e2e-browser|e2e-cli)\.[^/\\]+$/;
+  /^[^/\\]+\.(?:adversarial|property|e2e-http|e2e-browser|e2e-cli)\.[^/\\]+$/;
 
 /**
  * Remove stale planned request and test files from an earlier testbotpro plan

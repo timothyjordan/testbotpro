@@ -12,8 +12,13 @@
  *      starts a TS module, and trailing prose lines are dropped symmetrically.
  *   3. Nothing between the first and last code lines is ever modified.
  */
-const OPEN_FENCE_LINE_RE = /^```([a-zA-Z0-9_-]*)\s*$/;
-const CLOSE_FENCE_LINE_RE = /^```\s*$/;
+const OPEN_FENCE_LINE_RE = /^ {0,3}(`{3,})([a-zA-Z0-9_-]*)\s*$/;
+const CLOSE_FENCE_LINE_RE = /^ {0,3}(`{3,})\s*$/;
+
+function isClosingFenceLine(line: string, minLen = 3): boolean {
+  const m = CLOSE_FENCE_LINE_RE.exec(line);
+  return m !== null && m[1]!.length >= minLen;
+}
 
 const NON_TEST_FENCE_TAGS = new Set([
   'bash',
@@ -85,12 +90,12 @@ function isProseBetweenFences(line: string): boolean {
  * trailing fenced blocks (tagged or untagged) that follow the test block after
  * prose.
  */
-function findOuterClosingFence(lines: string[], openIdx: number): number {
+function findOuterClosingFence(lines: string[], openIdx: number, openFenceLen: number): number {
   let searchEnd = lines.length - 1;
   while (searchEnd > openIdx) {
     let lastClose = -1;
     for (let j = searchEnd; j > openIdx; j--) {
-      if (CLOSE_FENCE_LINE_RE.test(lines[j]!)) {
+      if (isClosingFenceLine(lines[j]!, openFenceLen)) {
         lastClose = j;
         break;
       }
@@ -102,7 +107,8 @@ function findOuterClosingFence(lines: string[], openIdx: number): number {
     // only by prose/blank lines.
     let trailingOpen = -1;
     for (let k = lastClose - 1; k > openIdx; k--) {
-      if (OPEN_FENCE_LINE_RE.test(lines[k]!)) {
+      const m = OPEN_FENCE_LINE_RE.exec(lines[k]!);
+      if (m && m[1]!.length >= openFenceLen) {
         trailingOpen = k;
         break;
       }
@@ -111,7 +117,7 @@ function findOuterClosingFence(lines: string[], openIdx: number): number {
     if (trailingOpen !== -1) {
       let prevClose = -1;
       for (let p = trailingOpen - 1; p > openIdx; p--) {
-        if (CLOSE_FENCE_LINE_RE.test(lines[p]!)) {
+        if (isClosingFenceLine(lines[p]!, openFenceLen)) {
           prevClose = p;
           break;
         }
@@ -131,7 +137,7 @@ function findOuterClosingFence(lines: string[], openIdx: number): number {
   return -1;
 }
 
-const INLINE_CLOSE_FENCE_RE = /```\s*$/;
+const INLINE_CLOSE_FENCE_RE = /`{3,}\s*$/;
 
 export function extractTestCode(response: string, preferredLang?: string): string {
   const normalized = response.replace(/\r\n/g, '\n');
@@ -159,7 +165,8 @@ export function extractTestCode(response: string, preferredLang?: string): strin
     const openMatch = OPEN_FENCE_LINE_RE.exec(line);
     if (!openMatch) continue;
 
-    const tag = (openMatch[1] ?? '').toLowerCase();
+    const fenceLen = openMatch[1]!.length;
+    const tag = (openMatch[2] ?? '').toLowerCase();
     const isNonTestTag =
       NON_TEST_FENCE_TAGS.has(tag) && !(acceptedPreferred && acceptedPreferred.has(tag));
     const isOtherLangTag =
@@ -172,7 +179,7 @@ export function extractTestCode(response: string, preferredLang?: string): strin
       // past their closing fence, keeping the first as a fallback.
       let closeIdx = -1;
       for (let j = i + 1; j < lines.length; j++) {
-        if (CLOSE_FENCE_LINE_RE.test(lines[j]!)) {
+        if (isClosingFenceLine(lines[j]!, fenceLen)) {
           closeIdx = j;
           break;
         }
@@ -191,7 +198,7 @@ export function extractTestCode(response: string, preferredLang?: string): strin
 
     // Match the outer closing fence while preserving inner triple-backtick
     // fixtures and excluding trailing fenced blocks.
-    const lastClose = findOuterClosingFence(lines, i);
+    const lastClose = findOuterClosingFence(lines, i, fenceLen);
     if (lastClose !== -1) {
       const body = lines.slice(i + 1, lastClose).join('\n').trim();
       if (isUntaggedWithPreferred) {
