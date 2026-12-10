@@ -40,7 +40,7 @@ export function generateFacade(sourcePath: string): string {
   const emitted = new Map<string, string>();
   const host = ts.createCompilerHost(options);
   host.writeFile = (fileName, text) => {
-    if (fileName.endsWith('.d.ts')) emitted.set(resolve(fileName), text);
+    if (DTS_EXT_RE.test(fileName)) emitted.set(resolve(fileName), text);
   };
 
   const program = ts.createProgram([sourcePath], options, host);
@@ -81,15 +81,24 @@ export function generateFacade(sourcePath: string): string {
   return scoped;
 }
 
+const SOURCE_EXT_RE = /\.(d\.)?(tsx|ts|mts|cts|jsx|js|mjs|cjs)$/;
+const DTS_EXT_RE = /\.d\.[cm]?ts$/;
+
 function isDeclarationEntry(p: string): boolean {
-  return /\.d\.[cm]?ts$/.test(p);
+  return DTS_EXT_RE.test(p);
 }
 
-/** The emitted `.d.ts` for the entry source itself (declarations sit beside the source). */
+function stripSourceExt(p: string): string {
+  return p.replace(SOURCE_EXT_RE, '');
+}
+
+/** The emitted declaration file for the entry source itself (declarations sit beside the source). */
 function pickEntryDeclaration(emitted: Map<string, string>, sourcePath: string): string | undefined {
-  const want = resolve(sourcePath.replace(/\.(d\.)?(tsx|ts|mts|cts)$/, '.d.ts'));
-  const direct = emitted.get(want);
-  if (direct !== undefined) return direct;
+  const basePath = resolve(stripSourceExt(sourcePath));
+  for (const ext of ['.d.ts', '.d.mts', '.d.cts']) {
+    const direct = emitted.get(`${basePath}${ext}`);
+    if (direct !== undefined) return direct;
+  }
   // Fall back to a basename-stem match, then to the sole emitted file.
   const stem = stemOf(sourcePath);
   for (const [out, text] of emitted) {
@@ -100,7 +109,7 @@ function pickEntryDeclaration(emitted: Map<string, string>, sourcePath: string):
 
 function stemOf(p: string): string {
   const base = p.split(/[\\/]/).pop() ?? p;
-  return base.replace(/\.(d\.)?(tsx|ts|mts|cts)$/, '');
+  return stripSourceExt(base);
 }
 
 interface NamedDeclaration {
@@ -130,10 +139,10 @@ function scopeToUnit(
   const entryNames = new Set(entryDecls.map((d) => d.name));
 
   // Index type declarations from every non-entry emitted file by name.
-  const want = resolve(sourcePath.replace(/\.(d\.)?(tsx|ts|mts|cts)$/, '.d.ts'));
+  const entryBase = resolve(stripSourceExt(sourcePath));
   const externalTypes = new Map<string, NamedDeclaration>();
   for (const [out, text] of emitted) {
-    if (resolve(out) === want) continue;
+    if (resolve(stripSourceExt(out)) === entryBase) continue;
     for (const decl of parseDeclarations(text)) {
       if (decl.isType && !externalTypes.has(decl.name)) externalTypes.set(decl.name, decl);
     }
@@ -152,9 +161,9 @@ function scopeToUnit(
   }
 
   const head = stripImports(entryText);
-  if (needed.size === 0) return head;
-  const inlined = [...needed.values()].map((d) => d.text).join('\n\n');
-  return `${head}\n\n${inlined}`;
+  const assembled =
+    needed.size === 0 ? head : `${head}\n\n${[...needed.values()].map((d) => d.text).join('\n\n')}`;
+  return stripNonJsDocComments(assembled);
 }
 
 /** Parse top-level declarations out of a `.d.ts` text. */
@@ -223,13 +232,66 @@ function rootEntityName(name: ts.EntityName): string {
   return ts.isQualifiedName(name) ? rootEntityName(name.left) : name.text;
 }
 
-/** A declaration's text with its leading JSDoc comment, which carries intended behavior. */
+function isJsDocComment(comment: string): boolean {
+  return /^\/\*\*(?!\*|\/)/.test(comment);
+}
+
+/** A declaration's text with its immediately preceding JSDoc comment, which carries intended behavior. */
 function withLeadingJsDoc(node: ts.Node, fullText: string, sf: ts.SourceFile): string {
   const start = node.getStart(sf);
   const comments = ts.getLeadingCommentRanges(fullText, node.getFullStart()) ?? [];
-  const jsdoc = comments.filter((c) => c.kind === ts.SyntaxKind.MultiLineCommentTrivia);
-  const from = jsdoc.length > 0 ? jsdoc[0]!.pos : start;
+  let from = start;
+  for (let i = comments.length - 1; i >= 0; i--) {
+    const c = comments[i]!;
+    if (
+      c.kind === ts.SyntaxKind.MultiLineCommentTrivia &&
+      isJsDocComment(fullText.slice(c.pos, c.end))
+    ) {
+      from = c.pos;
+    } else {
+      break;
+    }
+  }
   return fullText.slice(from, node.getEnd());
+}
+
+/**
+ * Remove non-JSDoc comments (regular block comments and line comments) from
+ * declaration text using the TypeScript AST so string and template literal
+ * types (e.g. `${string}://${string}`) are never misread as comments.
+ */
+function stripNonJsDocComments(dts: string): string {
+  const sf = ts.createSourceFile('facade.d.ts', dts, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
+  const cutMap = new Map<string, [number, number]>();
+
+  const record = (ranges: ts.CommentRange[] | undefined): void => {
+    if (!ranges) return;
+    for (const r of ranges) {
+      if (
+        r.kind === ts.SyntaxKind.SingleLineCommentTrivia ||
+        (r.kind === ts.SyntaxKind.MultiLineCommentTrivia && !isJsDocComment(dts.slice(r.pos, r.end)))
+      ) {
+        cutMap.set(`${r.pos}:${r.end}`, [r.pos, r.end]);
+      }
+    }
+  };
+
+  const visit = (node: ts.Node): void => {
+    if (node.kind >= ts.SyntaxKind.FirstJSDocNode && node.kind <= ts.SyntaxKind.LastJSDocNode) {
+      return;
+    }
+    record(ts.getLeadingCommentRanges(dts, node.getFullStart()));
+    record(ts.getTrailingCommentRanges(dts, node.getEnd()));
+    for (const child of node.getChildren(sf)) visit(child);
+  };
+  visit(sf);
+
+  if (cutMap.size === 0) return dts;
+  let out = dts;
+  for (const [s, e] of [...cutMap.values()].sort((a, b) => b[0] - a[0])) {
+    out = out.slice(0, s) + out.slice(e);
+  }
+  return out.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 /** Remove top-level import statements; their referenced types are inlined instead. */
@@ -310,18 +372,21 @@ function resolveReExports(
   return collected.length > 0 ? `${out}\n\n${collected.join('\n\n')}`.trim() : out;
 }
 
-/** Resolve a re-export module specifier to a loaded `.d.ts` path in `emitted`. */
+/** Resolve a re-export module specifier to a loaded declaration path in `emitted`. */
 function resolveDtsSpecifier(
   entryPath: string,
   spec: string,
   emitted: Map<string, string>,
 ): string | undefined {
   const base = resolve(dirname(entryPath), spec);
+  const stripped = stripSourceExt(base);
   const candidates = [
-    base.replace(/\.(c|m)?js$/, '.d.ts'),
-    base.replace(/\.(c|m)?ts$/, '.d.ts'),
-    `${base}.d.ts`,
+    `${stripped}.d.ts`,
+    `${stripped}.d.mts`,
+    `${stripped}.d.cts`,
     join(base, 'index.d.ts'),
+    join(base, 'index.d.mts'),
+    join(base, 'index.d.cts'),
     base,
   ];
   for (const c of candidates) {

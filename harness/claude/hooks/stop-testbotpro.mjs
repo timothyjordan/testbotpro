@@ -11,19 +11,62 @@
 //         "command": "node harness/claude/hooks/stop-testbotpro.mjs" } ] }
 //     ]
 //   }
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
+
+const SOURCE_GLOBS = ['*.ts', '*.tsx', '*.js', '*.jsx', '*.mjs', '*.cjs'];
+
+function isValidBaseRef(ref) {
+  return typeof ref === 'string' && ref.length > 0 && !ref.startsWith('-') && !/[\0\r\n]/.test(ref);
+}
+
+function isSourceFile(filePath) {
+  return (
+    Boolean(filePath) &&
+    !filePath.includes('.test.') &&
+    !filePath.includes('.spec.') &&
+    !filePath.endsWith('.d.ts') &&
+    !filePath.endsWith('.d.mts') &&
+    !filePath.endsWith('.d.cts')
+  );
+}
+
+const MAX_GIT_BUFFER = 10 * 1024 * 1024;
 
 function changedSourceFiles() {
+  const base = process.env.TESTBOTPRO_BASE_REF || 'HEAD';
+  if (!isValidBaseRef(base)) return [];
+  let diffOut;
   try {
-    const base = process.env.TESTBOTPRO_BASE_REF || 'HEAD';
-    const out = execSync(`git diff --name-only ${base} -- '*.ts' '*.tsx'`, {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    });
-    return out.split('\n').filter((f) => f && !f.includes('.test.') && !f.endsWith('.d.ts'));
+    diffOut = execFileSync(
+      'git',
+      ['diff', '--name-only', '--relative', base, '--', ...SOURCE_GLOBS],
+      {
+        encoding: 'utf8',
+        maxBuffer: MAX_GIT_BUFFER,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      },
+    );
   } catch {
     return [];
   }
+
+  let untrackedOut = '';
+  try {
+    untrackedOut = execFileSync(
+      'git',
+      ['ls-files', '--others', '--exclude-standard', '--', ...SOURCE_GLOBS],
+      {
+        encoding: 'utf8',
+        maxBuffer: MAX_GIT_BUFFER,
+        stdio: ['ignore', 'pipe', 'ignore'],
+      },
+    );
+  } catch {
+    // Do not let an untracked-files listing failure (e.g. ENOBUFS) hide tracked diff results.
+  }
+
+  const combined = [...diffOut.split('\n'), ...untrackedOut.split('\n')].filter(isSourceFile);
+  return [...new Set(combined)];
 }
 
 const files = changedSourceFiles();

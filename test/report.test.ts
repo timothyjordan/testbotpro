@@ -11,6 +11,7 @@ import { runGenerate } from '../src/pipeline/generate.js';
 import { runJudge } from '../src/pipeline/judge.js';
 import { runPlan } from '../src/pipeline/plan.js';
 import { runReport } from '../src/pipeline/report.js';
+import { renderSarif } from '../src/report/sarif.js';
 
 const corpus = (p: string) =>
   fileURLToPath(new URL(`../benchmark/corpus/ts-mini/${p}`, import.meta.url));
@@ -138,11 +139,18 @@ describe('classify handshake + report (offline, no key)', () => {
 
     const sarif = JSON.parse(await readFile(join(WORK, 'findings.sarif'), 'utf8'));
     const sarifResults = sarif.runs[0].results as Array<{
+      ruleId: string;
+      level: string;
       properties: { classification: string; violatedClaimId?: string };
     }>;
-    // spec-violation + the invalid-capped candidate-bug appear; ambiguity does not.
-    expect(sarifResults).toHaveLength(2);
-    expect(sarifResults.some((r) => r.properties.classification === 'spec-violation')).toBe(true);
+    // spec-violation (error), invalid-capped candidate-bug (warning), and spec-ambiguity (note) all appear.
+    expect(sarifResults).toHaveLength(3);
+    const sarifViolation = sarifResults.find((r) => r.properties.classification === 'spec-violation');
+    const sarifAmbiguity = sarifResults.find((r) => r.properties.classification === 'spec-ambiguity');
+    const sarifCandidate = sarifResults.find((r) => r.properties.classification === 'candidate-bug');
+    expect(sarifViolation).toMatchObject({ ruleId: 'spec-violation', level: 'error' });
+    expect(sarifAmbiguity).toMatchObject({ ruleId: 'spec-ambiguity', level: 'note' });
+    expect(sarifCandidate).toMatchObject({ ruleId: 'spec-violation', level: 'warning' });
 
     // Only the confirmed spec-violation is tracked as a catch: the ambiguity
     // never blocked, and the garbage-classifier finding was capped below the
@@ -177,4 +185,98 @@ describe('classify handshake + report (offline, no key)', () => {
     const catchLog = await readCatchLog(work);
     expect(catchLog.catches).toHaveLength(result.findings.length);
   }, 120_000);
+});
+
+describe('renderSarif (AUD-020)', () => {
+  it('emits non-bug classifications as SARIF note results with distinct rule IDs', () => {
+    const baseFidelity = { assertedLiterals: [], unsupportedLiterals: [] };
+    const sarif = renderSarif([
+      {
+        unit: 'demo',
+        mode: 'adversarial',
+        impl: '/tmp/demo.ts',
+        testsPresent: true,
+        findings: [
+          {
+            unit: 'demo',
+            testName: 'confirmed bug',
+            classification: 'spec-violation',
+            failedRuns: 3,
+            totalRuns: 3,
+            specFidelity: baseFidelity,
+            confidence: 0.9,
+          },
+          {
+            unit: 'demo',
+            testName: 'low-confidence candidate',
+            classification: 'candidate-bug',
+            failedRuns: 3,
+            totalRuns: 3,
+            specFidelity: baseFidelity,
+            confidence: 0.7,
+          },
+          {
+            unit: 'demo',
+            testName: 'ambiguous case',
+            classification: 'spec-ambiguity',
+            failedRuns: 3,
+            totalRuns: 3,
+            specFidelity: baseFidelity,
+            confidence: 0.4,
+          },
+          {
+            unit: 'demo',
+            testName: 'flaky case',
+            classification: 'flaky',
+            failedRuns: 1,
+            totalRuns: 3,
+            specFidelity: baseFidelity,
+            confidence: 0.15,
+          },
+          {
+            unit: 'demo',
+            testName: 'wrong test case',
+            classification: 'test-wrong',
+            failedRuns: 3,
+            totalRuns: 3,
+            specFidelity: baseFidelity,
+            confidence: 0.2,
+          },
+          {
+            unit: 'demo',
+            testName: 'env failure case',
+            classification: 'environment',
+            failedRuns: 3,
+            totalRuns: 3,
+            failureMessage: 'missing browser',
+            specFidelity: baseFidelity,
+            confidence: 0.3,
+          },
+        ],
+      },
+    ]) as {
+      runs: Array<{
+        tool: { driver: { rules: Array<{ id: string }> } };
+        results: Array<{
+          ruleId: string;
+          level: string;
+          properties: { classification: string };
+        }>;
+      }>;
+    };
+
+    const run = sarif.runs[0]!;
+    const ruleIds = run.tool.driver.rules.map((r) => r.id);
+    expect(ruleIds).toEqual(
+      expect.arrayContaining(['spec-violation', 'spec-ambiguity', 'flaky', 'test-wrong', 'environment']),
+    );
+
+    const byClass = new Map(run.results.map((r) => [r.properties.classification, r]));
+    expect(byClass.get('spec-violation')).toMatchObject({ ruleId: 'spec-violation', level: 'error' });
+    expect(byClass.get('candidate-bug')).toMatchObject({ ruleId: 'spec-violation', level: 'warning' });
+    expect(byClass.get('spec-ambiguity')).toMatchObject({ ruleId: 'spec-ambiguity', level: 'note' });
+    expect(byClass.get('flaky')).toMatchObject({ ruleId: 'flaky', level: 'note' });
+    expect(byClass.get('test-wrong')).toMatchObject({ ruleId: 'test-wrong', level: 'note' });
+    expect(byClass.get('environment')).toMatchObject({ ruleId: 'environment', level: 'note' });
+  });
 });

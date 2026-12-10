@@ -1,9 +1,12 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { generateFacade } from '../src/sandbox/facade.js';
-import { parseVitestJson, runGeneratedTest } from '../src/sandbox/execute.js';
+import { parseVitestJson, runGeneratedTest, sanitizeFailureMessage } from '../src/sandbox/execute.js';
 import { buildObservations } from '../src/pipeline/observe.js';
-import { triage } from '../src/triage/mechanical.js';
+import { isMatcherCrash, triage } from '../src/triage/mechanical.js';
 
 const SUBJECT = fileURLToPath(new URL('./fixtures/sample-clamp.ts', import.meta.url));
 const CONNECTED_SUBJECT = fileURLToPath(
@@ -219,4 +222,232 @@ describe('parseVitestJson', () => {
       },
     ]);
   });
+});
+
+describe('generateFacade JS/ESM/CJS and .d.mts/.d.cts support (AUD-014)', () => {
+  it('generates a scoped facade for multi-file JSDoc .js modules', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tbp-facade-js-'));
+    try {
+      writeFileSync(
+        join(dir, 'b.js'),
+        [
+          '/** @typedef {{ id: string; score: number }} Item */',
+          '/** @typedef {{ unused: boolean }} UnusedType */',
+          'export const SIBLING_SECRET = 12345;',
+          '/** @param {Item} item */',
+          'export function helperScore(item) { return item.score * 2; }',
+        ].join('\n'),
+        'utf8',
+      );
+      writeFileSync(
+        join(dir, 'a.js'),
+        [
+          "import { helperScore } from './b.js';",
+          '/** @typedef {import("./b.js").Item} Item */',
+          '/** Compute total score for an item. @param {Item} item @returns {number} */',
+          'export function totalScore(item) { return helperScore(item) + 1; }',
+        ].join('\n'),
+        'utf8',
+      );
+
+      const facade = generateFacade(join(dir, 'a.js'));
+      expect(facade).toMatch(/function totalScore/);
+      expect(facade).toMatch(/Compute total score/);
+      expect(facade).not.toMatch(/SIBLING_SECRET/);
+      expect(facade).not.toMatch(/helperScore/);
+      expect(facade).not.toMatch(/UnusedType/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('generates facades for .mts and .mjs modules (.d.mts output)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tbp-facade-esm-'));
+    try {
+      writeFileSync(
+        join(dir, 'calc.mts'),
+        [
+          '/** Double a number. */',
+          'export function doubleMts(n: number): number { return n * 2; }',
+        ].join('\n'),
+        'utf8',
+      );
+      writeFileSync(
+        join(dir, 'calc.mjs'),
+        [
+          '/** Triple a number. @param {number} n @returns {number} */',
+          'export function tripleMjs(n) { return n * 3; }',
+        ].join('\n'),
+        'utf8',
+      );
+
+      const mtsFacade = generateFacade(join(dir, 'calc.mts'));
+      expect(mtsFacade).toMatch(/function doubleMts\(n: number\): number/);
+      expect(mtsFacade).toMatch(/Double a number/);
+      expect(mtsFacade).not.toMatch(/return n \* 2/);
+
+      const mjsFacade = generateFacade(join(dir, 'calc.mjs'));
+      expect(mjsFacade).toMatch(/function tripleMjs\(n: number\): number/);
+      expect(mjsFacade).toMatch(/Triple a number/);
+      expect(mjsFacade).not.toMatch(/return n \* 3/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('spec-only isolation sanitization (AUD-027)', () => {
+  it('excludes non-JSDoc block comments and line comments from facades', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tbp-facade-jsdoc-'));
+    try {
+      writeFileSync(
+        join(dir, 'types.ts'),
+        [
+          '/* INTERNAL_TYPE_BLOCK_SECRET */',
+          '/** Public payload description. */',
+          'export interface Payload { value: number; }',
+          '/** Detached JSDoc before line comment. */',
+          '// INTERNAL_INTERLEAVED_LINE_SECRET',
+          'export interface Extra { flag: boolean; }',
+        ].join('\n'),
+        'utf8',
+      );
+      writeFileSync(
+        join(dir, 'entry.ts'),
+        [
+          "import type { Payload, Extra } from './types.js';",
+          '/* INTERNAL_ENTRY_BLOCK_SECRET */',
+          '// INTERNAL_ENTRY_LINE_SECRET',
+          '/** Public process description. */',
+          'export function processPayload(p: Payload, e: Extra): number {',
+          '  return e.flag ? p.value : 0;',
+          '}',
+        ].join('\n'),
+        'utf8',
+      );
+
+      const facade = generateFacade(join(dir, 'entry.ts'));
+      expect(facade).toMatch(/Public process description/);
+      expect(facade).toMatch(/Public payload description/);
+      expect(facade).not.toMatch(/INTERNAL_TYPE_BLOCK_SECRET/);
+      expect(facade).not.toMatch(/INTERNAL_INTERLEAVED_LINE_SECRET/);
+      expect(facade).not.toMatch(/INTERNAL_ENTRY_BLOCK_SECRET/);
+      expect(facade).not.toMatch(/INTERNAL_ENTRY_LINE_SECRET/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('preserves template literal types containing // and strips member comments in sibling .d.ts files', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tbp-facade-tpl-'));
+    try {
+      writeFileSync(
+        join(dir, 'sibling.d.ts'),
+        [
+          'export interface SiblingConfig {',
+          '  /** Public member docs. */',
+          '  endpoint: string;',
+          '  // SECRET_MEMBER_LINE_COMMENT',
+          '  /* SECRET_MEMBER_BLOCK_COMMENT */',
+          '  retries: number;',
+          '  // SECRET_TRAILING_BEFORE_BRACE',
+          '}',
+        ].join('\n'),
+        'utf8',
+      );
+      writeFileSync(
+        join(dir, 'entry.d.ts'),
+        [
+          "import type { SiblingConfig } from './sibling.js';",
+          'export type Url = `${string}://${string}`;',
+          '/** @param {number} n // count */',
+          'export declare function connect(url: Url, cfg: SiblingConfig, n: number): void;',
+        ].join('\n'),
+        'utf8',
+      );
+
+      const facade = generateFacade(join(dir, 'entry.d.ts'));
+      expect(facade).toContain('export type Url = `${string}://${string}`;');
+      expect(facade).toContain('/** @param {number} n // count */');
+      expect(facade).toContain('export declare function connect(url: Url, cfg: SiblingConfig, n: number): void;');
+      expect(facade).toMatch(/Public member docs/);
+      expect(facade).not.toMatch(/SECRET_MEMBER_LINE_COMMENT/);
+      expect(facade).not.toMatch(/SECRET_MEMBER_BLOCK_COMMENT/);
+      expect(facade).not.toMatch(/SECRET_TRAILING_BEFORE_BRACE/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('strips subjectPath stack frames and paths from failureMessage while keeping assertions', () => {
+    const subjectPath = '/tmp/repo/src/secret-impl.ts';
+    const raw = [
+      'Error: invalid input for /tmp/repo/src/secret-impl.ts',
+      '    at secretHelper (/tmp/repo/src/secret-impl.ts:42:11)',
+      ' ❯ secretHelper /tmp/repo/src/secret-impl.ts:42:11',
+      '    at generated.test.ts:10:5',
+    ].join('\n');
+
+    const sanitized = sanitizeFailureMessage(raw, subjectPath);
+    expect(sanitized).not.toContain(subjectPath);
+    expect(sanitized).not.toContain('secretHelper');
+    expect(sanitized).toContain('Error: invalid input for @subject');
+    expect(sanitized).toContain('    at @subject');
+    expect(sanitized).toContain('generated.test.ts:10:5');
+  });
+
+  it('preserves subject crash classification when a getter throws inside chai toEqual', () => {
+    const subjectPath = '/tmp/repo/src/secret-impl.ts';
+    const raw = [
+      'TypeError: getter boom',
+      '    at Object.get value (/tmp/repo/src/secret-impl.ts:9:11)',
+      '    at deepEqual (/tmp/repo/node_modules/chai/index.js:123:5)',
+      '    at generated.test.ts:5:18',
+    ].join('\n');
+
+    const sanitized = sanitizeFailureMessage(raw, subjectPath);
+    expect(sanitized).not.toContain(subjectPath);
+    expect(sanitized).not.toContain('get value');
+    expect(isMatcherCrash(sanitized)).toBe(false);
+  });
+
+  it('does not rewrite unrelated node_modules frames matching a root-level basename like index.js', () => {
+    const subjectPath = join(process.cwd(), 'index.js');
+    const raw = [
+      'TypeError: invalid property path',
+      '    at deepEqual (/x/node_modules/@vitest/expect/dist/index.js:1:1)',
+      '    at generated.test.ts:5:18',
+    ].join('\n');
+
+    const sanitized = sanitizeFailureMessage(raw, subjectPath);
+    expect(sanitized).toContain('/x/node_modules/@vitest/expect/dist/index.js:1:1');
+    expect(isMatcherCrash(sanitized)).toBe(true);
+  });
+
+  it('runGeneratedTest never leaks subjectPath when the subject throws', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tbp-exec-sanitize-'));
+    const subjectFile = join(dir, 'throwing-subject.ts');
+    try {
+      writeFileSync(
+        subjectFile,
+        'export function boom(): never { throw new Error("kaboom"); }\n',
+        'utf8',
+      );
+      const testCode = `
+        import { describe, it, expect } from 'vitest';
+        import { boom } from '@subject';
+        describe('boom', () => {
+          it('returns a value', () => { expect(boom()).toBe(1); });
+        });
+      `;
+      const result = await runGeneratedTest({ testCode, subjectPath: subjectFile });
+      expect(result.ran).toBe(true);
+      expect(result.cases).toHaveLength(1);
+      expect(result.cases[0]!.status).toBe('failed');
+      expect(result.cases[0]!.failureMessage).toContain('kaboom');
+      expect(result.cases[0]!.failureMessage).not.toContain(subjectFile);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 30_000);
 });

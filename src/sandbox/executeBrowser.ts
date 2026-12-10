@@ -2,7 +2,9 @@ import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { type AppHandle, bootApp } from '../e2e/appProcess.js';
 import type { E2ETargetSpec } from '../e2e/contract.js';
 import { resetState, resolveSameOriginUrl } from '../e2e/url.js';
@@ -28,6 +30,39 @@ export interface RunGeneratedBrowserTestOptions {
   timeoutMs?: number;
 }
 
+async function loadPlaywrightTest(
+  cwd: string = process.cwd(),
+): Promise<typeof import('@playwright/test') | undefined> {
+  try {
+    return await import('@playwright/test');
+  } catch {
+    // Fall back to resolving @playwright/test from the user's workspace (cwd).
+  }
+  try {
+    const cwdRequire = createRequire(join(cwd, 'package.json'));
+    const resolved = cwdRequire.resolve('@playwright/test');
+    return (await import(pathToFileURL(resolved).href)) as typeof import('@playwright/test');
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Locate the Playwright CLI binary, checking testbotpro's own projectRoot first
+ * and falling back to the user's workspace (cwd) when installed there instead.
+ */
+export function resolvePlaywrightBin(
+  projectRoot: string,
+  cwd: string = process.cwd(),
+): { bin: string; cwd: string } | undefined {
+  const binName = process.platform === 'win32' ? 'playwright.cmd' : 'playwright';
+  const ownBin = join(projectRoot, 'node_modules', '.bin', binName);
+  if (existsSync(ownBin)) return { bin: ownBin, cwd: projectRoot };
+  const cwdBin = join(cwd, 'node_modules', '.bin', binName);
+  if (existsSync(cwdBin)) return { bin: cwdBin, cwd };
+  return undefined;
+}
+
 /**
  * Is a Playwright browser actually installed? The browser path is OPTIONAL: when
  * the browser cannot be launched (common in headless CI without
@@ -35,10 +70,11 @@ export interface RunGeneratedBrowserTestOptions {
  * than failing. Authorization invariants live in the HTTP path, so the
  * security-critical coverage never depends on this.
  */
-export async function browserAvailable(): Promise<boolean> {
+export async function browserAvailable(cwd: string = process.cwd()): Promise<boolean> {
   try {
-    const { chromium } = await import('@playwright/test');
-    const path = chromium.executablePath();
+    const pw = await loadPlaywrightTest(cwd);
+    if (!pw) return false;
+    const path = pw.chromium.executablePath();
     return typeof path === 'string' && existsSync(path);
   } catch {
     return false;
@@ -66,7 +102,19 @@ export async function runGeneratedBrowserTest(
   }
 
   const projectRoot = findProjectRoot();
-  const baseDir = await resolveSandboxBaseDir(opts.baseDir, projectRoot);
+  const resolvedPw = resolvePlaywrightBin(projectRoot);
+  if (!resolvedPw) {
+    return Array.from({ length: reproduce }, () => ({
+      ran: false,
+      error: 'playwright CLI binary not found in project or workspace node_modules/.bin',
+      cases: [],
+    }));
+  }
+
+  // Place the ephemeral work dir under the root that owns Playwright so both
+  // playwright.config.ts and generated.spec.ts resolve `@playwright/test` from
+  // the same node_modules tree as the Playwright CLI binary.
+  const baseDir = await resolveSandboxBaseDir(opts.baseDir, resolvedPw.cwd);
   const workDir = join(baseDir, randomUUID());
   await mkdir(workDir, { recursive: true });
 
@@ -127,7 +175,7 @@ export async function runGeneratedBrowserTest(
         runs.push({ ran: false, error: reset.error, cases: [] });
         continue;
       }
-      runs.push(await runPlaywright(projectRoot, configPath, resultPath, opts.timeoutMs));
+      runs.push(await runPlaywright(resolvedPw, configPath, resultPath, opts.timeoutMs));
     }
     return runs;
   } finally {
@@ -137,18 +185,17 @@ export async function runGeneratedBrowserTest(
 }
 
 async function runPlaywright(
-  projectRoot: string,
+  resolved: { bin: string; cwd: string },
   configPath: string,
   resultPath: string,
   timeoutMs?: number,
 ): Promise<TestRunResult> {
   const effectiveTimeoutMs = resolveRunTimeoutMs(timeoutMs);
   await rm(resultPath, { force: true });
-  const bin = join(projectRoot, 'node_modules', '.bin', 'playwright');
   const { stderr, timedOut } = await spawnPlaywright(
-    bin,
+    resolved.bin,
     ['test', '--config', configPath],
-    projectRoot,
+    resolved.cwd,
     effectiveTimeoutMs,
   );
   if (timedOut) {

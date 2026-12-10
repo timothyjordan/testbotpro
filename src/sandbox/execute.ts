@@ -2,8 +2,8 @@ import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   buildSandboxEnv,
   exitCodeFromClose,
@@ -87,10 +87,91 @@ export async function runGeneratedTest(opts: RunGeneratedTestOptions): Promise<T
       'utf8',
     );
 
-    return await runVitestConfig(workDir, configPath, opts.timeoutMs, opts.env);
+    const result = await runVitestConfig(workDir, configPath, opts.timeoutMs, opts.env);
+    return sanitizeTestRunResult(result, subjectAbs, projectRoot);
   } finally {
     if (!opts.keepArtifacts) await rm(workDir, { recursive: true, force: true });
   }
+}
+
+const STACK_FRAME_RE = /^\s*(?:at\s+|❯\s*)/;
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Strip stack frames and paths referencing the implementation file so neither
+ * runner output nor stage-2 classification requests leak the subject's path or
+ * internal stack frames while keeping assertion messages intact.
+ */
+export function sanitizeFailureMessage(
+  message: string,
+  subjectPath: string,
+  rootDir: string = findProjectRoot(),
+): string {
+  const subjectAbs = resolve(subjectPath);
+  const subjectSlash = subjectAbs.replace(/\\/g, '/');
+  const subjectUrl = pathToFileURL(subjectAbs).href;
+  const relFromRoot = relative(rootDir, subjectAbs).replace(/\\/g, '/');
+  const relFromCwd = relative(process.cwd(), subjectAbs).replace(/\\/g, '/');
+
+  const absNeedles = [...new Set([subjectUrl, subjectAbs, subjectSlash])]
+    .filter(Boolean)
+    .sort((a, b) => b.length - a.length);
+  const relNeedles = [...new Set([relFromRoot, relFromCwd])]
+    .filter((p) => Boolean(p) && !p.startsWith('..'))
+    .sort((a, b) => b.length - a.length);
+  const relPatterns = relNeedles.map(
+    (n) => new RegExp(`(?<![\\w./\\\\@-])${escapeRegExp(n)}`, 'g'),
+  );
+
+  const sanitizedLines: string[] = [];
+  for (const line of message.split('\n')) {
+    const referencesAbs = absNeedles.some((n) => line.includes(n));
+    const referencesRel = relPatterns.some((re) => {
+      re.lastIndex = 0;
+      return re.test(line);
+    });
+    const referencesSubject = referencesAbs || referencesRel;
+    if (referencesSubject && STACK_FRAME_RE.test(line)) {
+      // Preserve a non-assertion-library frame marker so isMatcherCrash does not
+      // misclassify a crash inside the subject (e.g. a throwing getter under toEqual)
+      // as a matcher crash in chai/@vitest.
+      sanitizedLines.push(`    at ${SUBJECT_SPECIFIER}`);
+      continue;
+    }
+    let next = line;
+    if (referencesAbs) {
+      for (const n of absNeedles) {
+        next = next.split(n).join(SUBJECT_SPECIFIER);
+      }
+    }
+    if (referencesRel) {
+      for (const re of relPatterns) {
+        re.lastIndex = 0;
+        next = next.replace(re, SUBJECT_SPECIFIER);
+      }
+    }
+    sanitizedLines.push(next);
+  }
+  return sanitizedLines.join('\n').trim();
+}
+
+function sanitizeTestRunResult(
+  result: TestRunResult,
+  subjectAbs: string,
+  projectRoot: string,
+): TestRunResult {
+  return {
+    ...result,
+    ...(result.error ? { error: sanitizeFailureMessage(result.error, subjectAbs, projectRoot) } : {}),
+    cases: result.cases.map((c) =>
+      c.failureMessage
+        ? { ...c, failureMessage: sanitizeFailureMessage(c.failureMessage, subjectAbs, projectRoot) }
+        : c,
+    ),
+  };
 }
 
 /**
