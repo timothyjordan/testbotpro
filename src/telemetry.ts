@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { linkSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { homedir, platform } from 'node:os';
 import { join } from 'node:path';
 import { NAME, VERSION } from './version.js';
@@ -76,20 +76,27 @@ export function clientId(): string {
     }
     const id = randomUUID();
     mkdirSync(dir, { recursive: true });
+    const tmp = join(dir, `client-id.${process.pid}.${randomUUID()}.tmp`);
+    writeFileSync(tmp, `${id}\n`, { flag: 'wx' });
     try {
-      writeFileSync(file, `${id}\n`, { flag: 'wx' });
+      // Link the fully populated temp file into place so client-id never exists empty.
+      linkSync(tmp, file);
       return id;
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code === 'EEXIST') {
         const existing = readFileSync(file, 'utf8').trim();
         if (existing) return existing;
-        // Empty/truncated file left behind by an interrupted write: atomically replace it.
-        const tmp = join(dir, `client-id.${process.pid}.${randomUUID()}.tmp`);
-        writeFileSync(tmp, `${id}\n`, { flag: 'wx' });
+        // Empty/truncated file: atomically replace and re-read so concurrent callers converge.
         renameSync(tmp, file);
-        return id;
+        return readFileSync(file, 'utf8').trim() || id;
       }
       throw err;
+    } finally {
+      try {
+        unlinkSync(tmp);
+      } catch {
+        // Already moved by renameSync or removed.
+      }
     }
   } catch {
     // Home not writable (sandbox, read-only fs): use an ephemeral id for this run only.
@@ -105,14 +112,20 @@ export function maybeFirstRunNotice(): void {
   try {
     mkdirSync(dir, { recursive: true });
     writeFileSync(marker, 'shown\n', { flag: 'wx' });
+  } catch (err) {
+    // Already shown by this or a concurrent process: suppress duplicate notice.
+    if ((err as NodeJS.ErrnoException).code === 'EEXIST') return;
+    // Non-writable home directory (EACCES, EROFS, etc.): fall through and print the
+    // notice anyway because trackCommand() still sends events with an ephemeral id.
+  }
+  try {
     process.stderr.write(
       `\n${NAME} collects anonymous usage analytics (which commands run, success/failure, ` +
         `${NAME} + Node version, OS) to improve the tool. No code, file paths, or content are sent.\n` +
         `Opt out any time with TESTBOTPRO_NO_ANALYTICS=1 (or DO_NOT_TRACK=1). Details: ${INFO_URL}\n\n`,
     );
   } catch {
-    // Non-fatal: EEXIST (already shown by this or a concurrent process) or a
-    // non-writable home directory must never print duplicates or block the CLI.
+    // Non-fatal: a stderr write failure must never block the CLI.
   }
 }
 
