@@ -2,12 +2,13 @@
 #
 # The site/ directory is prebuilt static HTML, and the site is public (no gate), so there is
 # no Worker entrypoint: this is an assets-only Worker. The _headers and _redirects in site/
-# set the CSP, the .md content types, and the /index.html -> / and
-# /getting-started.html -> /getting-started canonical redirects.
+# set the CSP, the .md content types, and the /index.html -> /, /getting-started.html ->
+# /getting-started, and /how-it-works.html -> /how-it-works canonical redirects.
 #
 # Deploy is handled by Cloudflare Workers Builds: connect the repo in the dashboard
 # (Workers & Pages -> Create -> Workers -> Import a repository), production branch main,
-# deploy command `npx wrangler deploy`. No GitHub secrets required.
+# deploy command `npx wrangler deploy`, and Worker Previews enabled (`npx wrangler preview`)
+# for non-production branches and PRs. No GitHub secrets required.
 #
 # Build command: `node scripts/site/inject-analytics.mjs`. It injects the GA4-via-Partytown
 # snippet into site/*.html at deploy time when the build variable PUBLIC_GA_ID is set (set it
