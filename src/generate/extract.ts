@@ -49,21 +49,56 @@ const FENCE_ALIASES: Record<string, readonly string[]> = {
 };
 
 const FENCE_SCAN_CODE_START_RE =
-  /^\s*(?:import[\s{'"]|export[\s{]|\/\/|\/\*|describe\s*\(|it\s*\(|test\s*\(|const\s|let\s|var\s|function\s|async\s|await\s|class\s|type\s|interface\s|enum\s)/;
+  /^\s*(?:import[\s{'"]|export[\s{]|describe\s*\(|it\s*\(|test\s*\(|const\s|let\s|var\s|function\s|async\s|await\s|class\s|type\s|interface\s|enum\s)/;
 
 const NON_TS_CODE_START_RE =
   /^\s*(?:from\s+\S+\s+import\s|def\s|package\s|func\s|use\s|fn\s|pub\s|#\[)/;
 
-function countBackticksOutsideFences(lines: string[], start: number, end: number): number {
-  let count = 0;
+/**
+ * Return true if scanning `lines[start .. end)` (skipping string literals and
+ * comments) ends inside an unclosed JS/TS template literal. Used to distinguish
+ * an embedded triple-backtick fixture inside a template literal from a real
+ * outer closing fence.
+ */
+function endsInsideTemplateLiteral(lines: string[], start: number, end: number): boolean {
+  let state: 'code' | 'single' | 'double' | 'template' | 'blockComment' = 'code';
   for (let i = start; i < end; i++) {
     const line = lines[i]!;
-    if (OPEN_FENCE_LINE_RE.test(line)) continue;
+    if (state === 'template' && OPEN_FENCE_LINE_RE.test(line)) continue;
     for (let c = 0; c < line.length; c++) {
-      if (line[c] === '`') count++;
+      const ch = line[c]!;
+      const next = line[c + 1];
+      if (state === 'code') {
+        if (ch === '/' && next === '/') break;
+        if (ch === '/' && next === '*') {
+          state = 'blockComment';
+          c++;
+        } else if (ch === "'") {
+          state = 'single';
+        } else if (ch === '"') {
+          state = 'double';
+        } else if (ch === '`') {
+          state = 'template';
+        }
+      } else if (state === 'blockComment') {
+        if (ch === '*' && next === '/') {
+          state = 'code';
+          c++;
+        }
+      } else if (state === 'single') {
+        if (ch === '\\') c++;
+        else if (ch === "'") state = 'code';
+      } else if (state === 'double') {
+        if (ch === '\\') c++;
+        else if (ch === '"') state = 'code';
+      } else if (state === 'template') {
+        if (ch === '\\') c++;
+        else if (ch === '`') state = 'code';
+      }
     }
+    if (state === 'single' || state === 'double') state = 'code';
   }
-  return count;
+  return state === 'template';
 }
 
 /**
@@ -123,10 +158,7 @@ function findOuterClosingFence(lines: string[], openIdx: number, openFenceLen: n
         }
         if (!isProseBetweenFences(lines[p]!)) break;
       }
-      if (
-        prevClose !== -1 &&
-        countBackticksOutsideFences(lines, openIdx + 1, prevClose) % 2 === 0
-      ) {
+      if (prevClose !== -1 && !endsInsideTemplateLiteral(lines, openIdx + 1, prevClose)) {
         searchEnd = prevClose;
         continue;
       }

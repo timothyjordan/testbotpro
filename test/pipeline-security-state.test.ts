@@ -488,6 +488,28 @@ describe('AUD-018: extractTestCode outer-fence parsing and single invocation', (
     expect(extractTestCode(indented, 'ts')).toBe("import { it } from 'vitest';");
   });
 
+  it('excludes a trailing bash block even when the ts body contains a single quoted backtick', () => {
+    const tsBody = "import { it, expect } from 'vitest';\nit('backtick', () => expect('`').toBe('`'));";
+    const singleTickBody =
+      "import { it, expect } from 'vitest';\nit('backtick', () => expect(f('`')).toBe(true));";
+    const response = [
+      '```ts',
+      singleTickBody,
+      '```',
+      'Run it with:',
+      '```bash',
+      'pnpm vitest',
+      '```',
+    ].join('\n');
+    expect(extractTestCode(response, 'ts')).toBe(singleTickBody);
+    expect(extractTestCode(`\`\`\`ts\n${tsBody}\n\`\`\``, 'ts')).toBe(tsBody);
+  });
+
+  it('extracts a fenced ts block preceded by a filename comment line', () => {
+    const response = "// tests/x.test.ts\n```ts\nimport { it } from 'vitest';\n```";
+    expect(extractTestCode(response, 'ts')).toBe("import { it } from 'vitest';");
+  });
+
   it('extracts a fenced ts block preceded by a markdown bulleted prose list', () => {
     const tsBody = "import { it, expect } from 'vitest';\nit('covers NaN', () => expect(NaN).toBeNaN());";
     const response = [
