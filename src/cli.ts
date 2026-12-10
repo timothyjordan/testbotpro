@@ -1,17 +1,12 @@
 import { readFileSync } from 'node:fs';
-import { resolve as resolvePath } from 'node:path';
-import { Command } from 'commander';
+import { Command, InvalidArgumentError } from 'commander';
 import { NAME, VERSION } from './version.js';
 import type { ProviderId } from './generate/providers/types.js';
 import { resolveProvider } from './generate/providers/resolve.js';
-import { resolvePackageTarget } from './pipeline/resolvePackage.js';
+import { resolveNodeModulesPackageDir, resolvePackageTarget } from './pipeline/resolvePackage.js';
 import type { TargetInput } from './pipeline/types.js';
 import { loadDotenv } from './env.js';
 import { maybeFirstRunNotice, trackCommand } from './telemetry.js';
-
-// Pick up a local .env / .env.local (e.g. ANTHROPIC_API_KEY) before any command
-// resolves a provider. The real environment always wins; this only fills gaps.
-loadDotenv();
 
 const DEFAULT_WORK = '.testbotpro/work';
 
@@ -39,6 +34,28 @@ function resolveModes(raw: string | undefined): PlannableMode[] {
   return modes as PlannableMode[];
 }
 
+function parseProbability(value: string): number {
+  if (value.trim() === '') {
+    throw new InvalidArgumentError('Must be a finite number between 0 and 1.');
+  }
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0 || n > 1) {
+    throw new InvalidArgumentError('Must be a finite number between 0 and 1.');
+  }
+  return n;
+}
+
+function parsePositiveInt(value: string): number {
+  if (value.trim() === '') {
+    throw new InvalidArgumentError('Must be a finite integer >= 1.');
+  }
+  const n = Number(value);
+  if (!Number.isFinite(n) || !Number.isInteger(n) || n < 1) {
+    throw new InvalidArgumentError('Must be a finite integer >= 1.');
+  }
+  return n;
+}
+
 /** Resolve targets from either a --targets JSON file or single --unit/--impl/--spec flags. */
 function resolveTargets(opts: TargetCliOpts): TargetInput[] {
   if (opts.targets) {
@@ -47,7 +64,7 @@ function resolveTargets(opts: TargetCliOpts): TargetInput[] {
     return parsed;
   }
   if (opts.package && opts.unit && opts.spec) {
-    const dir = resolvePath(process.cwd(), 'node_modules', opts.package);
+    const dir = resolveNodeModulesPackageDir(process.cwd(), opts.package);
     const resolved = resolvePackageTarget(dir);
     if (!resolved) {
       throw new Error(
@@ -112,6 +129,7 @@ program
   .option('-w, --work <dir>', 'work directory', DEFAULT_WORK)
   .option('-p, --provider <id>', 'provider id (anthropic | openai | command)')
   .action(async (opts: { work: string; provider?: string }) => {
+    loadDotenv();
     const { runGenerate } = await import('./pipeline/generate.js');
     await runGenerate({ work: opts.work }, providerFrom(opts.provider));
     console.log(`Generated tests into ${opts.work}/tests`);
@@ -121,12 +139,16 @@ program
   .command('judge')
   .description('Run the produced tests against the implementation, triage, emit findings (no key).')
   .option('-w, --work <dir>', 'work directory', DEFAULT_WORK)
-  .option('-r, --reproduce <n>', 'reproduction runs', (v) => Number(v), 3)
-  .option('--confidence-cap <n>', 'cap finding confidence (use on the no-barrier fallback)', (v) =>
-    Number(v),
+  .option('-r, --reproduce <n>', 'reproduction runs', parsePositiveInt, 3)
+  .option(
+    '--confidence-cap <n>',
+    'cap finding confidence (use on the no-barrier fallback)',
+    parseProbability,
   )
-  .option('--gate-confidence <n>', 'block (exit 1) only on bugs at/above this confidence', (v) =>
-    Number(v),
+  .option(
+    '--gate-confidence <n>',
+    'block (exit 1) only on bugs at/above this confidence',
+    parseProbability,
   )
   .action(
     async (opts: {
@@ -156,8 +178,10 @@ program
   .option('-w, --work <dir>', 'work directory', DEFAULT_WORK)
   .option('-p, --provider <id>', 'provider id (anthropic | openai | command)')
   .option('--list', 'list pending classification requests as JSON for an agent to fill')
-  .option('--gate-confidence <n>', 'block (exit 1) only on findings at/above this confidence', (v) =>
-    Number(v),
+  .option(
+    '--gate-confidence <n>',
+    'block (exit 1) only on findings at/above this confidence',
+    parseProbability,
   )
   .action(
     async (opts: { work: string; provider?: string; list?: boolean; gateConfidence?: number }) => {
@@ -166,6 +190,7 @@ program
         console.log(JSON.stringify(await listClassifyRequests(opts.work), null, 2));
         return;
       }
+      loadDotenv();
       const { ProviderClassifier } = await import('./classify/provider.js');
       const { resolveCompleter } = await import('./generate/providers/resolve.js');
       const completer = resolveCompleter(opts.provider ? { id: opts.provider as ProviderId } : {});
@@ -173,7 +198,7 @@ program
       console.log(`Classified ${n} finding(s); merging into the report.`);
       const { runReport } = await import('./pipeline/report.js');
       const { shouldFail, DEFAULT_GATE_CONFIDENCE } = await import('./pipeline/gate.js');
-      const result = await runReport({ work: opts.work });
+      const result = await runReport({ work: opts.work, gateConfidence: opts.gateConfidence });
       if (shouldFail(result.findings, opts.gateConfidence ?? DEFAULT_GATE_CONFIDENCE)) {
         process.exitCode = 1;
       }
@@ -186,13 +211,15 @@ program
     'Merge classification verdicts into the findings, recompose confidence, rewrite reports (no key).',
   )
   .option('-w, --work <dir>', 'work directory', DEFAULT_WORK)
-  .option('--gate-confidence <n>', 'block (exit 1) only on findings at/above this confidence', (v) =>
-    Number(v),
+  .option(
+    '--gate-confidence <n>',
+    'block (exit 1) only on findings at/above this confidence',
+    parseProbability,
   )
   .action(async (opts: { work: string; gateConfidence?: number }) => {
     const { runReport } = await import('./pipeline/report.js');
     const { shouldFail, DEFAULT_GATE_CONFIDENCE } = await import('./pipeline/gate.js');
-    const result = await runReport({ work: opts.work });
+    const result = await runReport({ work: opts.work, gateConfidence: opts.gateConfidence });
     if (shouldFail(result.findings, opts.gateConfidence ?? DEFAULT_GATE_CONFIDENCE)) {
       process.exitCode = 1;
     }
@@ -237,10 +264,12 @@ addTargetOptions(
     .command('run')
     .description('plan -> generate(provider) -> judge in one shot (CI/headless).')
     .option('-p, --provider <id>', 'provider id (anthropic | openai | command)')
-    .option('-r, --reproduce <n>', 'reproduction runs', (v) => Number(v), 3)
-    .option('--confidence-cap <n>', 'cap finding confidence', (v) => Number(v))
-    .option('--gate-confidence <n>', 'block (exit 1) only on bugs at/above this confidence', (v) =>
-      Number(v),
+    .option('-r, --reproduce <n>', 'reproduction runs', parsePositiveInt, 3)
+    .option('--confidence-cap <n>', 'cap finding confidence', parseProbability)
+    .option(
+      '--gate-confidence <n>',
+      'block (exit 1) only on bugs at/above this confidence',
+      parseProbability,
     ),
 ).action(
   async (
@@ -252,13 +281,13 @@ addTargetOptions(
       gateConfidence?: number;
     },
   ) => {
+    loadDotenv();
     const { runPipeline } = await import('./pipeline/run.js');
+    const { ProviderClassifier } = await import('./classify/provider.js');
     const { shouldFail, DEFAULT_GATE_CONFIDENCE } = await import('./pipeline/gate.js');
-    const provider = providerFrom(opts.provider);
+    const provider = resolveProvider(opts.provider ? { id: opts.provider as ProviderId } : {});
     // With a provider in hand, the same model also classifies (one key, all steps).
-    const classifier = provider
-      ? new (await import('./classify/provider.js')).ProviderClassifier(provider)
-      : undefined;
+    const classifier = new ProviderClassifier(provider);
     const result = await runPipeline(
       {
         targets: resolveTargets(opts),
@@ -266,6 +295,7 @@ addTargetOptions(
         modes: resolveModes(opts.modes),
         reproduce: opts.reproduce,
         confidenceCap: opts.confidenceCap,
+        gateConfidence: opts.gateConfidence,
       },
       provider,
       classifier,
@@ -284,13 +314,15 @@ program
   .option('--only <csv>', 'restrict to these corpus item names (by directory)')
   .option('--mutation', 'mutation mode: score each suite by mutants killed (the eval spine)')
   .option('--engine <id>', 'mutation engine (stryker | builtin); default stryker')
-  .option('--max-mutants <n>', 'cap mutants scored per source', (v) => Number(v))
+  .option('--max-mutants <n>', 'cap mutants scored per source', parsePositiveInt)
   .option(
     '--classify',
     'classifier-precision mode: score the stage-2 classifier against corpus ground truth (needs a real provider key)',
   )
-  .option('--gate-confidence <n>', 'confidence a wrong test must clear to count as a false block (classify mode)', (v) =>
-    Number(v),
+  .option(
+    '--gate-confidence <n>',
+    'confidence a wrong test must clear to count as a false block (classify mode)',
+    parseProbability,
   )
   .action(
     async (opts: {
@@ -303,6 +335,7 @@ program
       classify?: boolean;
       gateConfidence?: number;
     }) => {
+      loadDotenv();
       const { runBenchmark } = await import('./benchmark/run.js');
       await runBenchmark({
         corpus: opts.corpus,
@@ -396,6 +429,9 @@ program.hook('preAction', (_thisCommand, actionCommand) => {
   invokedCommand = actionCommand.name();
 });
 
+// Honor analytics opt-out flags in .env / .env.local before printing the
+// first-run notice or sending telemetry. Opt-out flags only disable behavior.
+loadDotenv(process.cwd(), ['TESTBOTPRO_NO_ANALYTICS', 'DO_NOT_TRACK']);
 maybeFirstRunNotice();
 
 program

@@ -1,12 +1,19 @@
+import { execFile } from 'node:child_process';
 import { existsSync, rmSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { FixtureGenerator } from '../src/generate/fixture.js';
 import { runGenerate } from '../src/pipeline/generate.js';
 import { runJudge } from '../src/pipeline/judge.js';
 import { runPlan } from '../src/pipeline/plan.js';
+
+const execFileAsync = promisify(execFile);
+const BIN = fileURLToPath(new URL('../bin/testbotpro.mjs', import.meta.url));
+const REPO = fileURLToPath(new URL('..', import.meta.url));
 
 const corpus = (p: string) =>
   fileURLToPath(new URL(`../benchmark/corpus/ts-mini/${p}`, import.meta.url));
@@ -113,5 +120,148 @@ describe('clamp', () => {
     // Findings markdown surfaces the offending specifier to the user
     const md = await readFile(join(bypassWork, 'findings.md'), 'utf8');
     expect(md).toContain(implPath);
+  }, 60_000);
+
+  it('enforces TESTBOTPRO_HARNESS confidenceCap by default and lets explicit confidenceCap override it', async () => {
+    const capWork = join('.tmp-testbotpro', 'pipeline-harness-cap-test');
+    if (existsSync(capWork)) rmSync(capWork, { recursive: true, force: true });
+
+    // Avoid unsupported numeric literals in the assertion so uncapped stage-1 confidence is 1.0.
+    const cleanClampTest = `
+import { describe, it, expect } from 'vitest';
+import { clamp } from '@subject';
+describe('clamp', () => {
+  it('returns max when above max', () => {
+    const max = 10;
+    expect(clamp(15, 0, max)).toBe(max);
+  });
+});
+`;
+    await runPlan({
+      targets: [{ unit: 'clamp', impl: corpus('clamp/buggy.ts'), spec: corpus('clamp/spec.md') }],
+      work: capWork,
+    });
+    await runGenerate(
+      { work: capWork },
+      new FixtureGenerator({ 'clamp:adversarial': cleanClampTest }),
+    );
+
+    const prevHarness = process.env.TESTBOTPRO_HARNESS;
+    try {
+      delete process.env.TESTBOTPRO_HARNESS;
+      const uncappedResult = await runJudge({ work: capWork, reproduce: 2 });
+      expect(uncappedResult.findings).toHaveLength(1);
+      expect(uncappedResult.findings[0]!.confidence).toBe(1);
+
+      process.env.TESTBOTPRO_HARNESS = 'cursor';
+      const cursorResult = await runJudge({ work: capWork, reproduce: 2 });
+      expect(cursorResult.findings).toHaveLength(1);
+      expect(cursorResult.findings[0]!.confidence).toBe(0.7);
+
+      process.env.TESTBOTPRO_HARNESS = 'unknown-tool';
+      const unknownResult = await runJudge({ work: capWork, reproduce: 2 });
+      expect(unknownResult.findings).toHaveLength(1);
+      expect(unknownResult.findings[0]!.confidence).toBe(0.6);
+
+      // Explicit confidenceCap takes precedence over TESTBOTPRO_HARNESS.
+      const overrideResult = await runJudge({
+        work: capWork,
+        reproduce: 2,
+        confidenceCap: 0.9,
+      });
+      expect(overrideResult.findings).toHaveLength(1);
+      expect(overrideResult.findings[0]!.confidence).toBe(0.9);
+    } finally {
+      if (prevHarness === undefined) delete process.env.TESTBOTPRO_HARNESS;
+      else process.env.TESTBOTPRO_HARNESS = prevHarness;
+    }
+  }, 60_000);
+
+  it('CLI run executes stage-2 classification and report even when --provider is omitted', async () => {
+    const tmp = await mkdtemp(join(tmpdir(), 'tbp-cli-run-'));
+    const work = join(tmp, 'work');
+    const providerScript = join(tmp, 'fake-provider.mjs');
+    const cleanClampTest = `
+import { describe, it, expect } from 'vitest';
+import { clamp } from '@subject';
+describe('clamp', () => {
+  it('returns max when above max', () => {
+    const max = 10;
+    expect(clamp(15, 0, max)).toBe(max);
+  });
+});
+`;
+    await writeFile(
+      providerScript,
+      `
+import { readFileSync } from 'node:fs';
+const input = readFileSync(0, 'utf8');
+if (input.includes('Return the verdict JSON now.')) {
+  const idMatch = /findingId:\\s*(\\S+)/.exec(input);
+  const claimMatch = /- \\[([^\\]]+)\\]/.exec(input);
+  console.log(JSON.stringify({
+    findingId: idMatch ? idMatch[1] : 'clamp.adversarial.0',
+    classification: 'spec-violation',
+    violatedClaimId: claimMatch ? claimMatch[1] : null,
+    rationale: 'clamp failed to cap values above max',
+    confidence: 0.95,
+  }));
+} else {
+  console.log(${JSON.stringify(cleanClampTest)});
+}
+`,
+      'utf8',
+    );
+
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      TESTBOTPRO_PROVIDER: 'command',
+      TESTBOTPRO_GEN_COMMAND: `${process.execPath} ${JSON.stringify(providerScript)}`,
+    };
+    delete env.TESTBOTPRO_HARNESS;
+
+    try {
+      let exitCode = 0;
+      try {
+        await execFileAsync(
+          process.execPath,
+          [
+            BIN,
+            'run',
+            '--unit',
+            'clamp',
+            '--impl',
+            corpus('clamp/buggy.ts'),
+            '--spec',
+            corpus('clamp/spec.md'),
+            '--work',
+            work,
+            '--reproduce',
+            '2',
+          ],
+          { cwd: REPO, env },
+        );
+      } catch (err) {
+        exitCode = (err as { code?: number }).code ?? 1;
+      }
+
+      // Spec-violation at confidence 0.95 blocks the default gate (exit code 1).
+      expect(exitCode).toBe(1);
+      expect(existsSync(join(work, 'classify', 'responses', 'clamp.adversarial.0.json'))).toBe(true);
+      const findingsJson = JSON.parse(await readFile(join(work, 'findings.json'), 'utf8')) as {
+        units: Array<{
+          findings: Array<{
+            classification: string;
+            classifier?: { status: string; classification?: string };
+          }>;
+        }>;
+      };
+      const finding = findingsJson.units[0]?.findings[0];
+      expect(finding?.classification).toBe('spec-violation');
+      expect(finding?.classifier?.status).toBe('ok');
+      expect(finding?.classifier?.classification).toBe('spec-violation');
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   }, 60_000);
 });

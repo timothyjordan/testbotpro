@@ -55,6 +55,15 @@ describe('parseSpecMarkdown', () => {
     expect(negText.claims[0]?.kind).toBe('negative');
   });
 
+  it('classifies "## Behavior" as docs (authority 3), not gating spec authority 2', () => {
+    const docSpec = parseSpecMarkdown(
+      `# widget\n\n## Behavior\n- formats dates in ISO-8601\n`,
+    );
+    expect(docSpec.claims).toHaveLength(1);
+    expect(docSpec.claims[0]?.source).toBe('docs');
+    expect(docSpec.claims[0]?.authority).toBe(3);
+  });
+
   it('produces stable, unique claim ids', () => {
     const ids = bundle.claims.map((c) => c.id);
     expect(new Set(ids).size).toBe(ids.length);

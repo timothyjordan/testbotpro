@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { CLITargetSpec } from '../e2e/cliContract.js';
 import { CLI_SPECIFIER, renderCliHelper } from '../e2e/cliHelper.js';
 import { findProjectRoot, runVitestConfig, type TestRunResult } from './execute.js';
+import { resolveSandboxBaseDir } from './processUtils.js';
 
 export interface RunGeneratedCLITestOptions {
   /** The test source written by the adversary. Imports the CLI from '@cli'. */
@@ -14,6 +16,8 @@ export interface RunGeneratedCLITestOptions {
   reproduce?: number;
   baseDir?: string;
   keepArtifacts?: boolean;
+  /** Max time per Vitest reproduction run in ms. Default: 300_000 (or TESTBOTPRO_RUN_TIMEOUT_MS). */
+  timeoutMs?: number;
 }
 
 /**
@@ -30,31 +34,36 @@ export async function runGeneratedCLITest(
 ): Promise<TestRunResult[]> {
   const reproduce = opts.reproduce ?? 3;
   const projectRoot = findProjectRoot();
-  const baseDir = opts.baseDir ?? join(projectRoot, '.tmp-testbotpro');
+  const baseDir = await resolveSandboxBaseDir(opts.baseDir, projectRoot);
   const workDir = join(baseDir, randomUUID());
   await mkdir(workDir, { recursive: true });
+  // Keep CLI temp cwds outside any host project tree (git repo, package.json,
+  // etc.) so CLI behavior is never affected by ancestor config files, while
+  // still removing the entire root in finally.
+  const cliTempRoot = await mkdtemp(join(tmpdir(), 'tbp-cli-root-'));
 
   try {
     const helperPath = join(workDir, 'cli.helper.ts');
     const configPath = join(workDir, 'vitest.config.ts');
-    await writeFile(helperPath, renderCliHelper(opts.target), 'utf8');
+    await writeFile(helperPath, renderCliHelper(opts.target, { tempRoot: cliTempRoot }), 'utf8');
     await writeFile(join(workDir, 'generated.test.ts'), opts.testCode, 'utf8');
     await writeFile(
       configPath,
       `import { defineConfig } from 'vitest/config';\n` +
         `export default defineConfig({\n` +
         `  resolve: { alias: { ${JSON.stringify(CLI_SPECIFIER)}: ${JSON.stringify(helperPath)} } },\n` +
-        `  test: { root: ${JSON.stringify(workDir)}, include: ['generated.test.ts'] },\n` +
+        `  test: { root: ${JSON.stringify(workDir)}, include: ['generated.test.ts'], testTimeout: 35_000 },\n` +
         `});\n`,
       'utf8',
     );
 
     const runs: TestRunResult[] = [];
     for (let i = 0; i < reproduce; i++) {
-      runs.push(await runVitestConfig(workDir, configPath));
+      runs.push(await runVitestConfig(workDir, configPath, opts.timeoutMs));
     }
     return runs;
   } finally {
+    await rm(cliTempRoot, { recursive: true, force: true });
     if (!opts.keepArtifacts) await rm(workDir, { recursive: true, force: true });
   }
 }

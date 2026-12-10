@@ -22,6 +22,8 @@ export interface UnitTargetInput {
   types?: string;
   /** Optional explicit language adapter id (e.g. 'typescript'). Auto-detected from file extension when omitted. */
   language?: string;
+  /** Optional explicit environment variables passed to the sandboxed unit test runner. */
+  env?: Record<string, string>;
   spec: string;
 }
 
@@ -73,6 +75,8 @@ export interface UnitEntry {
   importSpecifier?: string;
   /** Absolute path to the implementation under test (unit targets only). */
   impl?: string;
+  /** Optional explicit environment variables for unit test execution. */
+  env?: Record<string, string>;
   /** The running-app spec to boot (e2e-http targets only). */
   app?: E2ETargetSpec;
   /** The CLI spec to drive (e2e-cli targets only). */

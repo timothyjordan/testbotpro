@@ -48,6 +48,8 @@ export interface E2ETargetSpec {
   healthPath: string;
   /** POST route that re-seeds state between reproduction runs. */
   resetPath: string;
+  /** Optional explicit environment variables passed to the target app process. */
+  env?: Record<string, string>;
   users: TestUser[];
   contract: HttpContract;
 }

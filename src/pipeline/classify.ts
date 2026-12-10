@@ -1,6 +1,7 @@
 import { readdir, readFile, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import type { Classifier, ClassifyRequestFile } from '../classify/types.js';
+import { resolveInside } from './paths.js';
 
 export interface ClassifyEntry {
   findingId: string;
@@ -26,11 +27,12 @@ export async function listClassifyRequests(work: string): Promise<ClassifyEntry[
 
   const entries: ClassifyEntry[] = [];
   for (const file of files.filter((f) => f.endsWith('.json')).sort()) {
-    const request = JSON.parse(await readFile(join(dir, file), 'utf8')) as ClassifyRequestFile;
+    const requestPath = resolveInside(dir, file);
+    const request = JSON.parse(await readFile(requestPath, 'utf8')) as ClassifyRequestFile;
     entries.push({
       findingId: request.findingId,
-      requestPath: resolve(work, 'classify', 'requests', file),
-      responsePath: resolve(work, request.responsePath),
+      requestPath,
+      responsePath: resolveInside(work, request.responsePath),
     });
   }
   return entries;
@@ -51,13 +53,11 @@ export async function runClassify(work: string, classifier: Classifier): Promise
   }
 
   for (const file of files) {
-    const request = JSON.parse(await readFile(join(dir, file), 'utf8')) as ClassifyRequestFile;
+    const requestPath = resolveInside(dir, file);
+    const request = JSON.parse(await readFile(requestPath, 'utf8')) as ClassifyRequestFile;
+    const responsePath = resolveInside(work, request.responsePath);
     const outcome = await classifier.classify(request);
-    await writeFile(
-      join(work, request.responsePath),
-      JSON.stringify(outcome, null, 2),
-      'utf8',
-    );
+    await writeFile(responsePath, JSON.stringify(outcome, null, 2), 'utf8');
   }
   return files.length;
 }

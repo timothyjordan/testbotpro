@@ -1,3 +1,5 @@
+import { getLanguageAdapter } from '../languages/registry.js';
+import { extractTestCode } from './extract.js';
 import type { GenerationRequest, GenerationResult, TestGenerator } from './types.js';
 
 /**
@@ -10,10 +12,16 @@ export class FixtureGenerator implements TestGenerator {
 
   generate(req: GenerationRequest): Promise<GenerationResult> {
     const key = `${req.unit}:${req.mode}`;
-    const testCode = this.fixtures[key];
-    if (testCode === undefined) {
+    const raw = this.fixtures[key];
+    if (raw === undefined) {
       return Promise.reject(new Error(`no fixture for ${key}`));
     }
-    return Promise.resolve({ mode: req.mode, unit: req.unit, testCode });
+    const preferredLang = req.language ? getLanguageAdapter(req.language).codeFenceLang : 'ts';
+    return Promise.resolve({
+      mode: req.mode,
+      unit: req.unit,
+      testCode: extractTestCode(raw, preferredLang),
+      raw,
+    });
   }
 }
