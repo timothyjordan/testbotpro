@@ -91,6 +91,56 @@ export function signalChild(proc: ChildProcess, sig: NodeJS.Signals, detached = 
   }
 }
 
+const activeTrackedProcs = new Map<ChildProcess, boolean>();
+let signalHooksAttached = false;
+
+function handleParentSignal(sig: NodeJS.Signals): void {
+  for (const [proc, detached] of activeTrackedProcs) {
+    signalChild(proc, sig, detached);
+  }
+  activeTrackedProcs.clear();
+  detachSignalHooks();
+  try {
+    process.kill(process.pid, sig);
+  } catch {
+    process.exit(1);
+  }
+}
+
+const onParentSigint = () => handleParentSignal('SIGINT');
+const onParentSigterm = () => handleParentSignal('SIGTERM');
+
+function attachSignalHooks(): void {
+  if (signalHooksAttached) return;
+  signalHooksAttached = true;
+  process.on('SIGINT', onParentSigint);
+  process.on('SIGTERM', onParentSigterm);
+}
+
+function detachSignalHooks(): void {
+  if (!signalHooksAttached) return;
+  signalHooksAttached = false;
+  process.off('SIGINT', onParentSigint);
+  process.off('SIGTERM', onParentSigterm);
+}
+
+/**
+ * Track an active child process so parent SIGINT/SIGTERM forwards the signal
+ * to the child (and its process group when detached). Hooks are removed as soon
+ * as no tracked children remain so process listeners never leak.
+ */
+export function trackChildProcess(proc: ChildProcess, detached: boolean): void {
+  if (activeTrackedProcs.size === 0) attachSignalHooks();
+  activeTrackedProcs.set(proc, detached);
+  proc.once('exit', () => untrackChildProcess(proc));
+  proc.once('close', () => untrackChildProcess(proc));
+}
+
+export function untrackChildProcess(proc: ChildProcess): void {
+  activeTrackedProcs.delete(proc);
+  if (activeTrackedProcs.size === 0) detachSignalHooks();
+}
+
 /**
  * Resolve the base directory for sandbox work dirs. Uses `explicitBaseDir` when
  * provided; otherwise prefers `<projectRoot>/.tmp-testbotpro` if writable,

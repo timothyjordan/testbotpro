@@ -1,5 +1,10 @@
 import { type ChildProcess, spawn } from 'node:child_process';
-import { buildSandboxEnv, signalChild } from '../sandbox/processUtils.js';
+import {
+  buildSandboxEnv,
+  signalChild,
+  trackChildProcess,
+  untrackChildProcess,
+} from '../sandbox/processUtils.js';
 import { resolveSameOriginUrl } from './url.js';
 
 export interface BootSpec {
@@ -25,50 +30,6 @@ export interface AppHandle {
 
 export type BootResult = { ok: true; app: AppHandle } | { ok: false; error: string };
 
-const activeProcs = new Set<ChildProcess>();
-let signalHooksAttached = false;
-
-function handleParentSignal(sig: NodeJS.Signals): void {
-  for (const proc of activeProcs) {
-    signalChild(proc, sig, true);
-  }
-  activeProcs.clear();
-  detachSignalHooks();
-  try {
-    process.kill(process.pid, sig);
-  } catch {
-    process.exit(1);
-  }
-}
-
-const onSigint = () => handleParentSignal('SIGINT');
-const onSigterm = () => handleParentSignal('SIGTERM');
-
-function attachSignalHooks(): void {
-  if (signalHooksAttached) return;
-  signalHooksAttached = true;
-  process.on('SIGINT', onSigint);
-  process.on('SIGTERM', onSigterm);
-}
-
-function detachSignalHooks(): void {
-  if (!signalHooksAttached) return;
-  signalHooksAttached = false;
-  process.off('SIGINT', onSigint);
-  process.off('SIGTERM', onSigterm);
-}
-
-function trackProc(proc: ChildProcess): void {
-  if (activeProcs.size === 0) attachSignalHooks();
-  activeProcs.add(proc);
-  proc.once('exit', () => untrackProc(proc));
-}
-
-function untrackProc(proc: ChildProcess): void {
-  activeProcs.delete(proc);
-  if (activeProcs.size === 0) detachSignalHooks();
-}
-
 /**
  * Boot a target app on an ephemeral port and wait until it is healthy. The app
  * MUST bind `:0` and print `TESTBOTPRO_PORT=<n>` on listen; reading the actual
@@ -86,7 +47,7 @@ export async function bootApp(spec: BootSpec): Promise<BootResult> {
   const detached = process.platform !== 'win32';
   // detached on POSIX so the whole process group can be signalled on teardown.
   const proc = spawn(cmd, args, { cwd: spec.appDir, env: childEnv, detached });
-  trackProc(proc);
+  trackChildProcess(proc, detached);
 
   const portResult = await readPort(proc, spec.bootTimeoutMs ?? 10_000);
   if (!portResult.ok) {
@@ -175,7 +136,7 @@ async function waitHealthy(url: string, timeoutMs: number): Promise<boolean> {
 function killProc(proc: ChildProcess, detached: boolean): Promise<void> {
   return new Promise((resolve) => {
     if (proc.exitCode !== null || proc.signalCode !== null || proc.pid === undefined) {
-      untrackProc(proc);
+      untrackChildProcess(proc);
       resolve();
       return;
     }
@@ -184,7 +145,7 @@ function killProc(proc: ChildProcess, detached: boolean): Promise<void> {
       if (done) return;
       done = true;
       clearTimeout(timer);
-      untrackProc(proc);
+      untrackChildProcess(proc);
       resolve();
     };
     proc.once('close', finish);

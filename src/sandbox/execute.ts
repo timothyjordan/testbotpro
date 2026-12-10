@@ -9,6 +9,8 @@ import {
   exitCodeFromClose,
   resolveSandboxBaseDir,
   signalChild,
+  trackChildProcess,
+  untrackChildProcess,
 } from './processUtils.js';
 
 /** The import specifier the test-writer uses to reach the unit under test. */
@@ -135,6 +137,7 @@ function spawnVitest(
 
   return new Promise((resolvePromise) => {
     const child = spawn(bin, args, { cwd, env: childEnv, detached });
+    trackChildProcess(child, detached);
     let stderr = '';
     let settled = false;
     let timedOut = false;
@@ -145,6 +148,7 @@ function spawnVitest(
       settled = true;
       clearTimeout(timeoutTimer);
       if (killTimer !== undefined) clearTimeout(killTimer);
+      untrackChildProcess(child);
       resolvePromise(result);
     };
 

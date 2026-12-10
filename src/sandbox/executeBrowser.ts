@@ -12,6 +12,8 @@ import {
   exitCodeFromClose,
   resolveSandboxBaseDir,
   signalChild,
+  trackChildProcess,
+  untrackChildProcess,
 } from './processUtils.js';
 
 const DEFAULT_PLAYWRIGHT_TIMEOUT_MS = 120_000;
@@ -171,6 +173,7 @@ function spawnPlaywright(
   const detached = process.platform !== 'win32';
   return new Promise((resolve) => {
     const child = spawn(bin, args, { cwd, env: childEnv, detached });
+    trackChildProcess(child, detached);
     let stderr = '';
     let settled = false;
     let timedOut = false;
@@ -181,6 +184,7 @@ function spawnPlaywright(
       settled = true;
       clearTimeout(timeoutTimer);
       if (killTimer !== undefined) clearTimeout(killTimer);
+      untrackChildProcess(child);
       resolve(result);
     };
 

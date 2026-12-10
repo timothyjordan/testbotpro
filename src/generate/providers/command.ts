@@ -1,6 +1,11 @@
 import { spawn } from 'node:child_process';
 import { getLanguageAdapter } from '../../languages/registry.js';
-import { exitCodeFromClose, signalChild } from '../../sandbox/processUtils.js';
+import {
+  exitCodeFromClose,
+  signalChild,
+  trackChildProcess,
+  untrackChildProcess,
+} from '../../sandbox/processUtils.js';
 import { extractTestCode } from '../extract.js';
 import { buildUserContent, loadSystemPrompt } from '../prompts.js';
 import type { GenerationRequest, GenerationResult, TestGenerator } from '../types.js';
@@ -56,6 +61,7 @@ function createDefaultRunner(timeoutMs: number): CommandRunner {
     new Promise((resolvePromise) => {
       const detached = process.platform !== 'win32';
       const child = spawn(command, { shell: true, detached });
+      trackChildProcess(child, detached);
       let stdout = '';
       let stderr = '';
       let settled = false;
@@ -67,6 +73,7 @@ function createDefaultRunner(timeoutMs: number): CommandRunner {
         settled = true;
         clearTimeout(timeoutTimer);
         if (killTimer !== undefined) clearTimeout(killTimer);
+        untrackChildProcess(child);
         resolvePromise(result);
       };
 

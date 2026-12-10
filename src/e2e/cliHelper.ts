@@ -105,13 +105,13 @@ async function run(args, opts = {}) {
   const env = buildChildEnv(opts.env);
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const hasInput = opts.input !== undefined;
-  const detached = process.platform !== 'win32';
 
   return await new Promise((resolvePromise) => {
+    // Stay in the caller's process group (not detached) so an outer Vitest
+    // timeout or SIGINT/SIGTERM group-kill also terminates this CLI child.
     const child = spawn(BIN[0], [...BIN.slice(1), ...args], {
       cwd,
       env,
-      detached,
       stdio: [hasInput ? 'pipe' : 'ignore', 'pipe', 'pipe'],
     });
     let stdout = '';
@@ -120,15 +120,7 @@ async function run(args, opts = {}) {
     let timedOut = false;
     let killTimer;
 
-    const signalTree = (sig) => {
-      if (detached && child.pid !== undefined) {
-        try {
-          process.kill(-child.pid, sig);
-          return;
-        } catch {
-          // fall back to direct signal
-        }
-      }
+    const signalChildDirect = (sig) => {
       try {
         child.kill(sig);
       } catch {
@@ -151,9 +143,9 @@ async function run(args, opts = {}) {
 
     const timeoutTimer = setTimeout(() => {
       timedOut = true;
-      signalTree('SIGTERM');
+      signalChildDirect('SIGTERM');
       killTimer = setTimeout(() => {
-        signalTree('SIGKILL');
+        signalChildDirect('SIGKILL');
       }, Math.min(2_000, Math.max(100, timeoutMs)));
     }, timeoutMs);
 
