@@ -9,10 +9,12 @@ import { GA4_MEASUREMENT_ID, GA4_MP_API_SECRET } from './generated/telemetry-con
  * Anonymous CLI usage analytics via the GA4 Measurement Protocol.
  *
  * Privacy posture: we send only an anonymous random per-install client-id UUID,
- * the command name, success/failure/error outcome, the testbotpro and Node versions,
- * and the OS platform. Never source code, spec/test content, file paths, or
- * repository identifiers. It is opt-out (see analyticsDisabled), off in CI, and
- * completely inert until a GA destination is configured.
+ * the command name, success/failure/error outcome, a per-run session_id timestamp
+ * and command duration (engagement_time_msec) so GA4 Realtime and Active Users
+ * count CLI runs, the testbotpro and Node versions, and the OS platform. Never
+ * source code, spec/test content, file paths, or repository identifiers. It is
+ * opt-out (see analyticsDisabled), off in CI, and completely inert until a GA
+ * destination is configured.
  */
 
 // GA4 destination, baked in at build time by scripts/inject-telemetry-config.mjs from the
@@ -55,6 +57,42 @@ export function buildEvent(
   params: Record<string, string | number | boolean>,
 ): { client_id: string; events: Array<{ name: string; params: Record<string, string | number | boolean> }> } {
   return { client_id: clientId, events: [{ name, params }] };
+}
+
+/**
+ * Build the event parameters for a `cli_command` Measurement Protocol event.
+ * Always includes positive integer `session_id` (Unix seconds) and
+ * `engagement_time_msec` (>= 1) so GA4 counts CLI events in Realtime and Active Users.
+ * Pure; does not mutate `extra`.
+ */
+export function buildCliCommandParams(
+  command: string,
+  extra: Record<string, string | number | boolean> = {},
+  nowMs: number = Date.now(),
+): Record<string, string | number | boolean> {
+  const safeNowMs = Number.isFinite(nowMs) && nowMs > 0 ? nowMs : Date.now();
+  const fallbackSessionId = Math.max(1, Math.floor(safeNowMs / 1000));
+  const rawSessionId = extra.session_id;
+  const sessionId =
+    typeof rawSessionId === 'number' && Number.isFinite(rawSessionId) && rawSessionId >= 1
+      ? Math.trunc(rawSessionId)
+      : fallbackSessionId;
+
+  const rawEngagement = extra.engagement_time_msec;
+  const engagementTimeMsec =
+    typeof rawEngagement === 'number' && Number.isFinite(rawEngagement)
+      ? Math.max(1, Math.round(rawEngagement))
+      : 1;
+
+  return {
+    command,
+    version: VERSION,
+    node: process.versions.node,
+    os: platform(),
+    ...extra,
+    session_id: sessionId,
+    engagement_time_msec: engagementTimeMsec,
+  };
 }
 
 function configDir(): string {
@@ -156,13 +194,7 @@ export async function trackCommand(
 ): Promise<void> {
   if (analyticsDisabled() || !isConfigured()) return;
   const body = JSON.stringify(
-    buildEvent(clientId(), 'cli_command', {
-      command,
-      version: VERSION,
-      node: process.versions.node,
-      os: platform(),
-      ...extra,
-    }),
+    buildEvent(clientId(), 'cli_command', buildCliCommandParams(command, extra)),
   );
   const url =
     `https://www.google-analytics.com/mp/collect` +
