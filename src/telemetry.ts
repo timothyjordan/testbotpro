@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir, platform } from 'node:os';
 import { join } from 'node:path';
 import { NAME, VERSION } from './version.js';
@@ -8,10 +8,11 @@ import { GA4_MEASUREMENT_ID, GA4_MP_API_SECRET } from './generated/telemetry-con
 /**
  * Anonymous CLI usage analytics via the GA4 Measurement Protocol.
  *
- * Privacy posture: we send only the command name, its mode(s), success/failure, the
- * testbotpro and Node versions, and the OS platform. Never source code, spec/test
- * content, file paths, or repository identifiers. It is opt-out (see analyticsDisabled),
- * off in CI, and completely inert until a GA destination is configured.
+ * Privacy posture: we send only an anonymous random per-install client-id UUID,
+ * the command name, success/failure/error outcome, the testbotpro and Node versions,
+ * and the OS platform. Never source code, spec/test content, file paths, or
+ * repository identifiers. It is opt-out (see analyticsDisabled), off in CI, and
+ * completely inert until a GA destination is configured.
  */
 
 // GA4 destination, baked in at build time by scripts/inject-telemetry-config.mjs from the
@@ -64,16 +65,27 @@ function configDir(): string {
 
 /** A stable, anonymous per-install id (random UUID), created once and cached on disk. */
 export function clientId(): string {
-  const file = join(configDir(), 'client-id');
+  const dir = configDir();
+  const file = join(dir, 'client-id');
   try {
-    if (existsSync(file)) {
+    try {
       const cached = readFileSync(file, 'utf8').trim();
       if (cached) return cached;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
     }
     const id = randomUUID();
-    mkdirSync(configDir(), { recursive: true });
-    writeFileSync(file, `${id}\n`);
-    return id;
+    mkdirSync(dir, { recursive: true });
+    try {
+      writeFileSync(file, `${id}\n`, { flag: 'wx' });
+      return id;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'EEXIST') {
+        const existing = readFileSync(file, 'utf8').trim();
+        if (existing) return existing;
+      }
+      throw err;
+    }
   } catch {
     // Home not writable (sandbox, read-only fs): use an ephemeral id for this run only.
     return randomUUID();
@@ -83,18 +95,19 @@ export function clientId(): string {
 /** Print the one-time analytics notice (once per install) when analytics is active. */
 export function maybeFirstRunNotice(): void {
   if (analyticsDisabled() || !isConfigured()) return;
-  const marker = join(configDir(), 'analytics-notice-shown');
+  const dir = configDir();
+  const marker = join(dir, 'analytics-notice-shown');
   try {
-    if (existsSync(marker)) return;
-    mkdirSync(configDir(), { recursive: true });
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(marker, 'shown\n', { flag: 'wx' });
     process.stderr.write(
       `\n${NAME} collects anonymous usage analytics (which commands run, success/failure, ` +
         `${NAME} + Node version, OS) to improve the tool. No code, file paths, or content are sent.\n` +
         `Opt out any time with TESTBOTPRO_NO_ANALYTICS=1 (or DO_NOT_TRACK=1). Details: ${INFO_URL}\n\n`,
     );
-    writeFileSync(marker, 'shown\n');
   } catch {
-    // Non-fatal: a missing notice must never block the CLI.
+    // Non-fatal: EEXIST (already shown by this or a concurrent process) or a
+    // non-writable home directory must never print duplicates or block the CLI.
   }
 }
 
