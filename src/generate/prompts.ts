@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CLI_SPECIFIER } from '../e2e/cliHelper.js';
+import { TARGET_SPECIFIER } from '../e2e/targetHelper.js';
 import { DEFAULT_LANGUAGE_ID, getLanguageAdapter } from '../languages/registry.js';
 import type { UnitGenerationMode } from '../languages/types.js';
 import { SUBJECT_SPECIFIER } from '../sandbox/execute.js';
@@ -36,12 +38,19 @@ export function loadSystemPrompt(mode: GenerationMode, language?: string): strin
 export function buildUserContent(req: GenerationRequest): string {
   const isE2E = req.mode === 'e2e-http' || req.mode === 'e2e-browser' || req.mode === 'e2e-cli';
   const adapter = isE2E ? undefined : getLanguageAdapter(req.language ?? DEFAULT_LANGUAGE_ID);
-  const importSpec = adapter?.subjectSpecifier ?? SUBJECT_SPECIFIER;
+  const importSpec =
+    req.mode === 'e2e-http'
+      ? TARGET_SPECIFIER
+      : req.mode === 'e2e-cli'
+        ? CLI_SPECIFIER
+        : req.mode === 'e2e-browser'
+          ? undefined
+          : (adapter?.subjectSpecifier ?? SUBJECT_SPECIFIER);
   const fenceLang = adapter?.codeFenceLang ?? 'ts';
 
   const header =
     `Unit under test: ${req.unit}\n` +
-    `Import it from the specifier \`${importSpec}\`.\n`;
+    (importSpec ? `Import it from the specifier \`${importSpec}\`.\n` : '');
 
   if (
     req.mode === 'adversarial' ||
