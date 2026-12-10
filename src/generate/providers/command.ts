@@ -11,7 +11,7 @@ import { buildUserContent, loadSystemPrompt } from '../prompts.js';
 import type { GenerationRequest, GenerationResult, TestGenerator } from '../types.js';
 import type { Completer } from './types.js';
 
-const DEFAULT_COMMAND_TIMEOUT_MS = 120_000;
+const DEFAULT_COMMAND_TIMEOUT_MS = 300_000;
 
 export interface CommandRunResult {
   stdout: string;
@@ -27,7 +27,7 @@ export interface CommandGeneratorOptions {
   command: string;
   /** Injectable for tests; defaults to a child_process spawn. */
   runner?: CommandRunner;
-  /** Max time to wait for the command in ms when using the default runner. Default 120_000. */
+  /** Max time to wait for the command in ms when using the default runner. Default 300_000. */
   timeoutMs?: number;
 }
 
