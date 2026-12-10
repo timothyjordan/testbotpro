@@ -1,0 +1,347 @@
+{
+  "skills": {
+    "a14y": {
+      "commit": "5ef40ec923caa520d39c327a40b5ea871840470c",
+      "computedHash": "e3a5d4638d21c15103e14d681652acb51e3c05b57074531b6e629895fe7b0991",
+      "source": "timothyjordan/a14y",
+      "sourceType": "github"
+    },
+    "accessibility": {
+      "commit": "afa8da942115f2961fdbfa80807ea0b232ff6c00",
+      "computedHash": "c668809f5df57feb87cc06f1bc37fb340d1d92e26bacb6edbeab9258d22e76a5",
+      "source": "addyosmani/web-quality-skills",
+      "sourceType": "github"
+    },
+    "animate": {
+      "commit": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
+      "computedHash": "c622e29fa956aea703dc4e2b8726d9a017d438beb284a60bc3fdb2540c602102",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "animate-expo": {
+      "commit": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
+      "computedHash": "f221c9cfe03d9255ac3e2383bfb8b1481036142fe2fe9567403eb071d21092bb",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "animation-performance": {
+      "commit": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
+      "computedHash": "1ff92f577fc2b7781ed622fd4eb5e514c252cf5cb95c3661743cd127ee01290a",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "animation-vocabulary": {
+      "commit": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
+      "computedHash": "e1d19134dc63dfb09379f7b42557b63b6123becdd36d15bae991d0b6ca5b2110",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "apple-design": {
+      "commit": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
+      "computedHash": "163ba8b42c7d9d5ccb08674266d4727c9ec610b9d876c906b1f29ce5e0d933da",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "best-practices": {
+      "commit": "afa8da942115f2961fdbfa80807ea0b232ff6c00",
+      "computedHash": "071ad7608cf92ad980330a6b1646f6bc568f5651d615e4c4a9fde225ceb9360c",
+      "source": "addyosmani/web-quality-skills",
+      "sourceType": "github"
+    },
+    "brainstorming": {
+      "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "computedHash": "a7424777b7f81e3eb9b4556d29fe233553736d8255780d3e1feea190fef61fef",
+      "source": "obra/superpowers",
+      "sourceType": "github"
+    },
+    "break-ui": {
+      "commit": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
+      "computedHash": "f089f3663e197fb4e106249df70e815a96e3236520a2e1c0919d1694816baca8",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "choreograph": {
+      "commit": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
+      "computedHash": "a33a7cf57eacff502f833778eed62244fb5a890bb25124dacde73bcf8716218c",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "codeql": {
+      "commit": "149d7b21f4067765b82e67029730b42d228ef4b4",
+      "computedHash": "3aa08ccca1566c1bfe34bf6b2259098ae40fa5d64dce7bb4f7267828ed080a36",
+      "source": "trailofbits/skills",
+      "sourceType": "github"
+    },
+    "core-web-vitals": {
+      "commit": "afa8da942115f2961fdbfa80807ea0b232ff6c00",
+      "computedHash": "de50c203aa9dafa8dee9dd8c06782e3fc610704b83c1c408e4c5ee2337c4cd2a",
+      "source": "addyosmani/web-quality-skills",
+      "sourceType": "github"
+    },
+    "diagnosing-superpowers": {
+      "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "computedHash": "44d0295c3d59d6418f80c96e40d8e7b7ece99513ab6e63e5d04b1cf87cc5bbab",
+      "source": "obra/superpowers",
+      "sourceType": "github"
+    },
+    "differential-review": {
+      "commit": "149d7b21f4067765b82e67029730b42d228ef4b4",
+      "computedHash": "41b93cf300a463adf697abb9467fc281fd0b6cdadee1092db8f11619e9be4362",
+      "source": "trailofbits/skills",
+      "sourceType": "github"
+    },
+    "dispatching-parallel-agents": {
+      "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "computedHash": "d799e464fdfb0edc80b3b7ad7cce03e64ee07fc5db231c988688a81438503659",
+      "source": "obra/superpowers",
+      "sourceType": "github"
+    },
+    "emil-design-eng": {
+      "commit": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
+      "computedHash": "e1b377ccde1d32743d1d3f7d8626629deb8055c9114d180c184697928cc66cc6",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "executing-plans": {
+      "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "computedHash": "58b364f6e3f64602c7cfd0b34ceaad9de95d41fe7e4b46b274843ba19fc01ccc",
+      "source": "obra/superpowers",
+      "sourceType": "github"
+    },
+    "find-animation-opportunities": {
+      "commit": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
+      "computedHash": "9ec1c8c622b2c3caf9bda1712440e25dd4f9bc6da1207db4fa80b784aa319186",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "finishing-a-development-branch": {
+      "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "computedHash": "7e24d821d45b8f10773edd9f1a4be2fac90eedae4f8fc8e70e34e27e44d3f3c0",
+      "source": "obra/superpowers",
+      "sourceType": "github"
+    },
+    "fix-layout-shift": {
+      "commit": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
+      "computedHash": "793dcba8da9e496154aafad4619f16bb1aeedf563e8c0491de1574f97ca8e3ea",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "fp-check": {
+      "commit": "149d7b21f4067765b82e67029730b42d228ef4b4",
+      "computedHash": "364313e5f7c4ae2c1116f5934bb9722ccfa45afc008a7824c24d8820f09f37c0",
+      "source": "trailofbits/skills",
+      "sourceType": "github"
+    },
+    "gestures": {
+      "commit": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
+      "computedHash": "fcf2c3e744a191683ce0d47697e248ad0f7e4a36d35f640d6c1dc5c72dc7eb16",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "humanizer": {
+      "commit": "a32f24407364c74c812b43c15926d638bee1e072",
+      "computedHash": "6da5d71e32eb66770b4c1ebe38b7e5c271bfca6290c9248aeb8449a84dbfe914",
+      "source": "blader/humanizer",
+      "sourceType": "github"
+    },
+    "impeccable": {
+      "commit": "160d91b474822861cdc0613f3d5d65738c2d97ac",
+      "computedHash": "aa961604eb0ff06cbb77a93957b8cdf3d250a9effcd76ef034f8504ef668a340",
+      "source": "pbakaus/impeccable",
+      "sourceType": "github"
+    },
+    "improve-animations": {
+      "commit": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
+      "computedHash": "5c33add82a79754bec0d7ee3376525e24e77b34575d5ae29d0c204f730356eab",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "learn-taste": {
+      "commit": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
+      "computedHash": "edaec540d02abdad48727b7d769574d0ee42e79304826c899a7aba90ef0197c1",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "mobile-native": {
+      "commit": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
+      "computedHash": "2f55a258f185314d585cb6a3514a66c15e9cfc8cd45c936284c4fb7374603d7e",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "performance": {
+      "commit": "afa8da942115f2961fdbfa80807ea0b232ff6c00",
+      "computedHash": "06902ebc4a8b91bfb8d1a99a03f186f0535b03d1a776ef751206104ef9b86c4c",
+      "source": "addyosmani/web-quality-skills",
+      "sourceType": "github"
+    },
+    "pick-ui-library": {
+      "commit": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
+      "computedHash": "088bfc6aea9057892a308b2a1d28daa91086afafbf59e60c73932c4bc6852d61",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "playwright-best-practices": {
+      "commit": "0b75b5835a87de1fdd202ba965f3bc5a27738fdf",
+      "computedHash": "111e9d3e9d63dea34814120fb6583c0b28ee45371662801d8e8d8bdf4b05dcb0",
+      "source": "currents-dev/playwright-best-practices-skill",
+      "sourceType": "github"
+    },
+    "property-based-testing": {
+      "commit": "149d7b21f4067765b82e67029730b42d228ef4b4",
+      "computedHash": "1fadba845ba4a8f8916bb58f5b61dda6142780851ffb6a5a5ff82574b7798bfa",
+      "source": "trailofbits/skills",
+      "sourceType": "github"
+    },
+    "prototype": {
+      "commit": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
+      "computedHash": "00fb13a91dbb746e2be91ae4dd67c4cc1f9907351f2d404a0cc6c849be1ebd95",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "receiving-code-review": {
+      "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "computedHash": "528d336858d6f7d22cfcb887a249409ce682cb7d37a939cb15a82f2576a35876",
+      "source": "obra/superpowers",
+      "sourceType": "github"
+    },
+    "remove-animations": {
+      "commit": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
+      "computedHash": "22491898575c9eed57fc1add66a072bfb5ed2cc946289c54f41c3d10b6be4204",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "reporig": {
+      "commit": "44aa5dff72245a8a31088bb434d5a92d7cfc1928",
+      "computedHash": "52ca75b316eb14038556f4d43f53c337559bb7b968aa99bb978cac7b6fb831bd",
+      "source": "timothyjordan/reporig",
+      "sourceType": "github"
+    },
+    "reporig-audit": {
+      "commit": "44aa5dff72245a8a31088bb434d5a92d7cfc1928",
+      "computedHash": "420951a7a47ab92be3e839abe593d12e6ac769b31dd4c0173496893d1b549f0e",
+      "source": "timothyjordan/reporig",
+      "sourceType": "github"
+    },
+    "requesting-code-review": {
+      "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "computedHash": "32bcc25e8c3315d0150f646ee0067c9d4bfbc7719c34012db9c202e17cce8a14",
+      "source": "obra/superpowers",
+      "sourceType": "github"
+    },
+    "review-animations": {
+      "commit": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
+      "computedHash": "50f1de2394b88bb3433eca1e30da6866a4e310963d872a66af20ca77fd77f07d",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "sarif-parsing": {
+      "commit": "149d7b21f4067765b82e67029730b42d228ef4b4",
+      "computedHash": "86b55fe4f5a443ac39bc8d62dc113a854e8df49b4d9efe2941d15766604baee1",
+      "source": "trailofbits/skills",
+      "sourceType": "github"
+    },
+    "security-audit": {
+      "commit": "c1c8a8c1471069fb0e188eeaff69b8e8db6564a8",
+      "computedHash": "8513eb3b2c39b8d05ef4f47b32ef4d18280b93a5efb91d8df6272f7435034af5",
+      "source": "cloudflare/security-audit-skill",
+      "sourceType": "github"
+    },
+    "semgrep": {
+      "commit": "149d7b21f4067765b82e67029730b42d228ef4b4",
+      "computedHash": "6ce4dd995d671502bec8f33fa13d66ddf3d0e23e2d91a7d9c0531ae9ac547985",
+      "source": "trailofbits/skills",
+      "sourceType": "github"
+    },
+    "seo": {
+      "commit": "afa8da942115f2961fdbfa80807ea0b232ff6c00",
+      "computedHash": "fa30e94756c5c40663f4527e8220a985393abbe3a6256e43d02589948027467e",
+      "source": "addyosmani/web-quality-skills",
+      "sourceType": "github"
+    },
+    "sharp-edges": {
+      "commit": "149d7b21f4067765b82e67029730b42d228ef4b4",
+      "computedHash": "fa36c2d4f9fa315eebcf03b4687dc760ff6b5805de69a3d2614a6b0fce695c6d",
+      "source": "trailofbits/skills",
+      "sourceType": "github"
+    },
+    "spec-to-code-compliance": {
+      "commit": "149d7b21f4067765b82e67029730b42d228ef4b4",
+      "computedHash": "73485ad724626ad99344c5ab6221c6fe20067827661c8d8e46137ee5d27f0f25",
+      "source": "trailofbits/skills",
+      "sourceType": "github"
+    },
+    "subagent-driven-development": {
+      "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "computedHash": "da0ad5e635b6ff70c2b6dbf25e51ae6ca1cad6beebfc61a791195675468c492e",
+      "source": "obra/superpowers",
+      "sourceType": "github"
+    },
+    "supply-chain-risk-auditor": {
+      "commit": "149d7b21f4067765b82e67029730b42d228ef4b4",
+      "computedHash": "8a15fe1e5cb75e02781bcf4d823a3ea32095c2e16c964c49182312f666aff866",
+      "source": "trailofbits/skills",
+      "sourceType": "github"
+    },
+    "systematic-debugging": {
+      "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "computedHash": "79ff0583175346e39431b0dc713b223edd1bd7a7ea2b6c8b78b2fb9a3fed6782",
+      "source": "obra/superpowers",
+      "sourceType": "github"
+    },
+    "test-driven-development": {
+      "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "computedHash": "2782702b2cf69ace085ed30d067b6f8bfd2d777ad51770fc5bdae9cb5c1b5c04",
+      "source": "obra/superpowers",
+      "sourceType": "github"
+    },
+    "using-git-worktrees": {
+      "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "computedHash": "b69324cb5e5ba5b846fc2ae2811616008dc6f19858245100e472713190d4c9e4",
+      "source": "obra/superpowers",
+      "sourceType": "github"
+    },
+    "using-superpowers": {
+      "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "computedHash": "6a9104fac7e16c3cec2bc118943aefd331cac35b4cfabd427cea4dc16337c6a5",
+      "source": "obra/superpowers",
+      "sourceType": "github"
+    },
+    "verification-before-completion": {
+      "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "computedHash": "09b0e3a4689c1c38a3b8fc6ef57a1d4165aa33c0013d546dbde9dd348941a319",
+      "source": "obra/superpowers",
+      "sourceType": "github"
+    },
+    "web-quality-audit": {
+      "commit": "afa8da942115f2961fdbfa80807ea0b232ff6c00",
+      "computedHash": "fed16ecc3591b557381b15f4c1659b5536f064cecea851799c2dad4668b325b4",
+      "source": "addyosmani/web-quality-skills",
+      "sourceType": "github"
+    },
+    "write-swift": {
+      "commit": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
+      "computedHash": "8e4baab8638930f60e44545f9cc2ec61b0ee18b1b9b18aafe29ebc0bdd6972b8",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "writing-guidelines": {
+      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+      "computedHash": "fe1390adbe2f7ba68d5fb85d3b14a1d55e71ce04cff5c175245c550d1c3a6f7e",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    },
+    "writing-plans": {
+      "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "computedHash": "ef082ddb5354d736059397133b3682e8a0c85c57906affe47c9da354cbb7c91e",
+      "source": "obra/superpowers",
+      "sourceType": "github"
+    },
+    "writing-skills": {
+      "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "computedHash": "50d87a4c2c6a9d60156ccfdbe844e0a11678968157e494a8a8c02377c273483a",
+      "source": "obra/superpowers",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

@@ -38,7 +38,8 @@ report, manifest, run) · `generate/` (prompt assembly, extraction, providers) �
 installer and its `registry.ts`) · `benchmark/` · `harness/`
 
 Tests sit flat in `test/`, one file per area. Docs that go stale with behavior
-changes: `README.md`, `SKILL.md`, `AGENTS.md`, `PRODUCT.md`, `DESIGN.md`.
+changes: `README.md`, `skills/testbotpro/SKILL.md` (mirrored at
+`.agents/skills/testbotpro/SKILL.md`), `AGENTS.md`, `PRODUCT.md`, `DESIGN.md`.
 
 ## What right-sized looks like here
 

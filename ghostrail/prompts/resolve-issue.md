@@ -33,7 +33,7 @@ settled and act on the answer; do not ask it again.
 testbotpro is an adversarial testing suite. It writes unit, property, and E2E
 tests from a spec-only perspective so the test oracle never comes from the code
 under test. It ships as an npm CLI (`npx testbotpro`) plus an agent skill
-(`SKILL.md`) that coding agents install.
+(`skills/testbotpro/SKILL.md`) that coding agents install.
 
 `AGENTS.md` is the contributor guide. Read it before you start; it is short and
 it is authoritative where it conflicts with this prompt.
@@ -71,7 +71,7 @@ it is authoritative where it conflicts with this prompt.
    that enforces this structurally. Do not weaken it, and do not add a code path
    that leaks implementation bodies into a generation prompt.
 2. **The CLI is keyless by default.** Generation is delegated to clean subagents
-   (see `SKILL.md`). Only `generate` and `run --provider` use an API key. Do not
+   (see `skills/testbotpro/SKILL.md`). Only `generate` and `run --provider` use an API key. Do not
    introduce a new command that requires a key by default.
 3. **No em-dashes** in any committed text: code, comments, docs, or commit
    messages. Use a comma, colon, period, or parentheses instead.
@@ -85,8 +85,10 @@ it is authoritative where it conflicts with this prompt.
 
 - **Version bumps.** Prefer bumping `version` in `package.json` in the same
   change that ships the feature or fix, so `main` stays ahead of the published
-  version. If you bump it, update `metadata.version` in `SKILL.md` to match;
-  `test/version.test.ts` fails otherwise. Patch for fixes, minor for features.
+  version. If you bump it, update `metadata.version` in both
+  `skills/testbotpro/SKILL.md` and `.agents/skills/testbotpro/SKILL.md` so they
+  stay identical and match `package.json`; `test/version.test.ts` fails
+  otherwise. Patch for fixes, minor for features.
 - **Skill installation.** Coding agent skill installation is delegated to
   `npx skills` (`vercel-labs/skills`) via `src/skill/shim.ts`, which builds the
   `npx -y skills` argument list for `testbotpro install` and `testbotpro skill`.
@@ -101,8 +103,9 @@ it is authoritative where it conflicts with this prompt.
 3. Add or update tests. Author them from the intent (the issue, the docs, the
    declared types), not from the implementation you just wrote. Delete tests for
    behavior you removed.
-4. Update `README.md`, `SKILL.md`, `AGENTS.md`, or `PRODUCT.md` if the change
-   makes any of them wrong.
+4. Update `README.md`, `skills/testbotpro/SKILL.md` (and keep
+   `.agents/skills/testbotpro/SKILL.md` identical), `AGENTS.md`, or `PRODUCT.md`
+   if the change makes any of them wrong.
 5. Run, in this order, and fix anything you touched:
 
    ```

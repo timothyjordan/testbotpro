@@ -84,7 +84,7 @@ These are not required to land a language adapter:
 
 When a new language adapter is ready to ship:
 
-- Update the compatibility tables in `README.md`, `site/index.html`, `site/index.md`, `site/getting-started.html`, `site/getting-started.md`, `site/how-it-works.html`, `site/how-it-works.md`, `SKILL.md`, and `.agents/skills/testbotpro/SKILL.md`.
+- Update the compatibility tables in `README.md`, `site/index.html`, `site/index.md`, `site/getting-started.html`, `site/getting-started.md`, `site/how-it-works.html`, `site/how-it-works.md`, `skills/testbotpro/SKILL.md`, and `.agents/skills/testbotpro/SKILL.md`.
 - Run `pnpm site:agents` and confirm `pnpm site:agents:check` and `pnpm check:agent-readability` pass.
 
 ## Pull Request Checklist

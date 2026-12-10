@@ -29,8 +29,9 @@ the contributor guide and is authoritative.
   the CLI stays keyless by default; no em-dashes in committed text; Apache-2.0
   so no copyleft dependencies; never hardcode the version (`src/version.ts`
   reads it from `package.json`).
-- If you bump `package.json` `version`, keep `SKILL.md` `metadata.version` in
-  sync or `test/version.test.ts` fails.
+- If you bump `package.json` `version`, keep `metadata.version` in both
+  `skills/testbotpro/SKILL.md` and `.agents/skills/testbotpro/SKILL.md`
+  identical and in sync, or `test/version.test.ts` fails.
 
 ## What to do
 
