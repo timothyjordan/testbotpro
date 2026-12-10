@@ -3,6 +3,7 @@
   { "unit": "buildEvent", "impl": "src/telemetry.ts", "types": "src/telemetry.ts", "spec": "test/analytics/specs/buildEvent.md" },
   { "unit": "isValidGaId", "impl": "scripts/site/analyticsInject.mjs", "types": "scripts/site/analyticsInject.d.mts", "spec": "test/analytics/specs/isValidGaId.md" },
   { "unit": "analyticsBlock", "impl": "scripts/site/analyticsInject.mjs", "types": "scripts/site/analyticsInject.d.mts", "spec": "test/analytics/specs/analyticsBlock.md" },
+  { "unit": "analyticsScript", "impl": "scripts/site/analyticsInject.mjs", "types": "scripts/site/analyticsInject.d.mts", "spec": "test/analytics/specs/analyticsScript.md" },
   { "unit": "injectHead", "impl": "scripts/site/analyticsInject.mjs", "types": "scripts/site/analyticsInject.d.mts", "spec": "test/analytics/specs/injectHead.md" },
   { "unit": "relaxCsp", "impl": "scripts/site/analyticsInject.mjs", "types": "scripts/site/analyticsInject.d.mts", "spec": "test/analytics/specs/relaxCsp.md" }
 ]

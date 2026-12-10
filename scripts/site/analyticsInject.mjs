@@ -1,8 +1,9 @@
-// Pure helpers for injecting GA4-via-Partytown into the static site at build time.
-// No I/O and no dependency on the partytown package, so they can be tested black-box.
-// The IO wrapper (inject-analytics.mjs) supplies the partytown loader snippet and writes
-// the files. Injection only happens at deploy time when PUBLIC_GA_ID is set, so the
-// committed source stays clean and agent-readable.
+// Pure helpers for injecting vanilla GA4 into the static site at build time.
+// No I/O and no third-party dependencies, so they can be tested black-box.
+// The IO wrapper (inject-analytics.mjs) writes site/analytics.js, injects the
+// deferred script tag into each HTML page, and relaxes site/_headers. Injection
+// only happens at deploy time when PUBLIC_GA_ID is set, so the committed source
+// stays clean and agent-readable.
 
 const GA_ID_RE = /^[A-Za-z0-9_-]+$/;
 const START = "<!-- analytics:start -->";
@@ -14,29 +15,42 @@ export function isValidGaId(id) {
 }
 
 /**
- * Build the `<head>` block that loads gtag through Partytown: the config, the partytown
- * loader snippet, and the two `text/partytown` gtag scripts. Returns "" for an invalid id.
+ * Build the `<head>` block that loads our generated same-origin analytics loader
+ * (`/analytics.js`) with `defer`. Returns "" for an invalid id.
  * @param {string} gaId
- * @param {string} snippetJs  the partytown loader snippet (from partytownSnippet())
  */
-export function analyticsBlock(gaId, snippetJs) {
+export function analyticsBlock(gaId) {
+  if (!isValidGaId(gaId)) return "";
+  return [START, '<script src="/analytics.js" defer></script>', END].join("\n");
+}
+
+/**
+ * Build the contents of the generated `/analytics.js` file that loads GA4 (`gtag.js`)
+ * unless browser privacy signals (DNT or GPC) are enabled. Returns "" for an invalid id.
+ * @param {string} gaId
+ */
+export function analyticsScript(gaId) {
   if (!isValidGaId(gaId)) return "";
   return [
-    START,
-    "<script>",
-    "if (!(navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl === true)) {",
-    "window.partytown = { forward: ['dataLayer.push'] };",
-    snippetJs,
-    "}",
-    "</script>",
-    `<script type="text/partytown" async src="https://www.googletagmanager.com/gtag/js?id=${gaId}"></script>`,
-    '<script type="text/partytown">',
-    "window.dataLayer = window.dataLayer || [];",
-    "function gtag(){dataLayer.push(arguments);}",
-    "gtag('js', new Date());",
-    `gtag('config', '${gaId}');`,
-    "</script>",
-    END,
+    "(function () {",
+    "  var dnt =",
+    "    (typeof navigator !== 'undefined' &&",
+    "      (navigator.doNotTrack === '1' || navigator.globalPrivacyControl === true)) ||",
+    "    window.doNotTrack === '1';",
+    "  if (dnt) return;",
+    "  window.dataLayer = window.dataLayer || [];",
+    "  function gtag() {",
+    "    window.dataLayer.push(arguments);",
+    "  }",
+    "  window.gtag = gtag;",
+    "  gtag('js', new Date());",
+    `  gtag('config', '${gaId}');`,
+    "  var s = document.createElement('script');",
+    "  s.async = true;",
+    `  s.src = 'https://www.googletagmanager.com/gtag/js?id=${gaId}';`,
+    "  (document.head || document.documentElement).appendChild(s);",
+    "})();",
+    "",
   ].join("\n");
 }
 
@@ -54,17 +68,27 @@ export function injectHead(html, block) {
 }
 
 /**
- * Relax a Content-Security-Policy so GA4 via Partytown works: allow the Google script and
- * beacon hosts, inline scripts for the partytown loader, and a blob web worker. Each source
- * is added only if missing, so it is safe to run more than once.
+ * Relax a Content-Security-Policy so vanilla GA4 (loaded via same-origin `/analytics.js`)
+ * works without `'unsafe-inline'`, `'unsafe-eval'`, or web workers: allow Google Tag
+ * scripts and GA4 collection endpoints (including regional subdomains). Each source is
+ * added only if missing, so it is safe to run more than once.
  * @param {string} csp  the value of the Content-Security-Policy header
  */
 export function relaxCsp(csp) {
   const additions = {
-    "script-src": ["'unsafe-inline'", "https://www.googletagmanager.com"],
-    "connect-src": ["'self'", "https://www.google-analytics.com", "https://www.googletagmanager.com"],
-    "img-src": ["https://www.google-analytics.com"],
-    "worker-src": ["'self'", "blob:"],
+    "script-src": ["'self'", "https://www.googletagmanager.com"],
+    "connect-src": [
+      "'self'",
+      "https://*.google-analytics.com",
+      "https://*.analytics.google.com",
+      "https://analytics.google.com",
+      "https://*.googletagmanager.com",
+    ],
+    "img-src": [
+      "'self'",
+      "https://*.google-analytics.com",
+      "https://*.googletagmanager.com",
+    ],
   };
   const dirs = csp
     .split(";")
@@ -75,7 +99,7 @@ export function relaxCsp(csp) {
       return { name: parts[0], values: parts.slice(1) };
     });
   for (const [name, values] of Object.entries(additions)) {
-    let dir = dirs.find((d) => d.name === name);
+    let dir = dirs.find((d) => d.name.toLowerCase() === name);
     if (!dir) {
       dir = { name, values: [] };
       dirs.push(dir);

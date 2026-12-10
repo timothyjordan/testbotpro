@@ -9,10 +9,10 @@
 # (Workers & Pages -> Create -> Workers -> Import a repository), production branch main,
 # deploy command `npx wrangler deploy`. No GitHub secrets required.
 #
-# Build command: `node scripts/site/inject-analytics.mjs`. It injects the GA4-via-Partytown
-# snippet into site/*.html at deploy time when the build variable PUBLIC_GA_ID is set (set it
-# in the Workers Builds project variables), and is a no-op when it is not. Leaving PUBLIC_GA_ID
-# unset ships the site clean, with no analytics.
+# Build command: `node scripts/site/inject-analytics.mjs`. It generates `site/analytics.js`
+# and injects a deferred script tag into `site/*.html` at deploy time when the build variable
+# PUBLIC_GA_ID is set (set it in the Workers Builds project variables), and is a no-op when
+# it is not. Leaving PUBLIC_GA_ID unset ships the site clean, with no analytics.
 #
 # Then attach the custom domain testbotpro.dev to the Worker.
 name = "testbotpro"

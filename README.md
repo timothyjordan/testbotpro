@@ -383,10 +383,10 @@ gitignored `.env.local`.
   To exercise it locally, put the same two keys in `.env.local` at the repo root; the injector
   reads it (real env vars win). When both are absent, the generated config is null and the CLI
   stays inert.
-- Website (GA4 via Partytown): set `PUBLIC_GA_ID` as a Cloudflare Workers Builds environment
-  variable and set the build command to `node scripts/site/inject-analytics.mjs`. The
-  snippet is injected at deploy time only, so the committed source stays clean and
-  agent-readable.
+- Website (GA4): set `PUBLIC_GA_ID` as a Cloudflare Workers Builds environment
+  variable and set the build command to `node scripts/site/inject-analytics.mjs`. It generates
+  `site/analytics.js` and injects a deferred same-origin script tag at deploy time only, so
+  the committed source stays clean and agent-readable.
 
 ## Contributing
 
