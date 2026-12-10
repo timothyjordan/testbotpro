@@ -213,6 +213,42 @@ describe('spec-only isolation sanitization (AUD-027)', () => {
     }
   });
 
+  it('preserves template literal types containing // and strips member comments in sibling .d.ts files', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tbp-facade-tpl-'));
+    try {
+      writeFileSync(
+        join(dir, 'sibling.d.ts'),
+        [
+          'export interface SiblingConfig {',
+          '  /** Public member docs. */',
+          '  endpoint: string;',
+          '  // SECRET_MEMBER_LINE_COMMENT',
+          '  /* SECRET_MEMBER_BLOCK_COMMENT */',
+          '  retries: number;',
+          '}',
+        ].join('\n'),
+        'utf8',
+      );
+      writeFileSync(
+        join(dir, 'entry.d.ts'),
+        [
+          "import type { SiblingConfig } from './sibling.js';",
+          'export type Url = `${string}://${string}`;',
+          'export declare function connect(url: Url, cfg: SiblingConfig): void;',
+        ].join('\n'),
+        'utf8',
+      );
+
+      const facade = generateFacade(join(dir, 'entry.d.ts'));
+      expect(facade).toContain('export type Url = `${string}://${string}`;');
+      expect(facade).toMatch(/Public member docs/);
+      expect(facade).not.toMatch(/SECRET_MEMBER_LINE_COMMENT/);
+      expect(facade).not.toMatch(/SECRET_MEMBER_BLOCK_COMMENT/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('strips subjectPath stack frames and paths from failureMessage while keeping assertions', () => {
     const subjectPath = '/tmp/repo/src/secret-impl.ts';
     const raw = [

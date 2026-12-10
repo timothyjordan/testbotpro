@@ -160,10 +160,10 @@ function scopeToUnit(
     queue.push(...decl.refs);
   }
 
-  const head = stripNonJsDocComments(stripImports(entryText));
-  if (needed.size === 0) return head;
-  const inlined = [...needed.values()].map((d) => d.text).join('\n\n');
-  return `${head}\n\n${inlined}`;
+  const head = stripImports(entryText);
+  const assembled =
+    needed.size === 0 ? head : `${head}\n\n${[...needed.values()].map((d) => d.text).join('\n\n')}`;
+  return stripNonJsDocComments(assembled);
 }
 
 /** Parse top-level declarations out of a `.d.ts` text. */
@@ -255,26 +255,39 @@ function withLeadingJsDoc(node: ts.Node, fullText: string, sf: ts.SourceFile): s
   return fullText.slice(from, node.getEnd());
 }
 
-/** Remove non-JSDoc comments (regular block comments and line comments) from emitted declaration text. */
+/**
+ * Remove non-JSDoc comments (regular block comments and line comments) from
+ * declaration text using the TypeScript AST so string and template literal
+ * types (e.g. `${string}://${string}`) are never misread as comments.
+ */
 function stripNonJsDocComments(dts: string): string {
-  const scanner = ts.createScanner(ts.ScriptTarget.ES2022, false, ts.LanguageVariant.Standard, dts);
-  const cuts: Array<[number, number]> = [];
-  let token = scanner.scan();
-  while (token !== ts.SyntaxKind.EndOfFileToken) {
-    if (token === ts.SyntaxKind.SingleLineCommentTrivia) {
-      cuts.push([scanner.getTokenPos(), scanner.getTextPos()]);
-    } else if (token === ts.SyntaxKind.MultiLineCommentTrivia) {
-      const start = scanner.getTokenPos();
-      const end = scanner.getTextPos();
-      if (!isJsDocComment(dts.slice(start, end))) {
-        cuts.push([start, end]);
+  const sf = ts.createSourceFile('facade.d.ts', dts, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
+  const cutMap = new Map<string, [number, number]>();
+
+  const record = (ranges: ts.CommentRange[] | undefined): void => {
+    if (!ranges) return;
+    for (const r of ranges) {
+      if (
+        r.kind === ts.SyntaxKind.SingleLineCommentTrivia ||
+        (r.kind === ts.SyntaxKind.MultiLineCommentTrivia && !isJsDocComment(dts.slice(r.pos, r.end)))
+      ) {
+        cutMap.set(`${r.pos}:${r.end}`, [r.pos, r.end]);
       }
     }
-    token = scanner.scan();
-  }
-  if (cuts.length === 0) return dts;
+  };
+
+  const visit = (node: ts.Node): void => {
+    record(ts.getLeadingCommentRanges(dts, node.getFullStart()));
+    record(ts.getTrailingCommentRanges(dts, node.getEnd()));
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+
+  if (cutMap.size === 0) return dts;
   let out = dts;
-  for (const [s, e] of cuts.sort((a, b) => b[0] - a[0])) out = out.slice(0, s) + out.slice(e);
+  for (const [s, e] of [...cutMap.values()].sort((a, b) => b[0] - a[0])) {
+    out = out.slice(0, s) + out.slice(e);
+  }
   return out.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 

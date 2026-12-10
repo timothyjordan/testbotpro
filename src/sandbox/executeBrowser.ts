@@ -90,7 +90,19 @@ export async function runGeneratedBrowserTest(
   }
 
   const projectRoot = findProjectRoot();
-  const baseDir = opts.baseDir ?? join(projectRoot, '.tmp-testbotpro');
+  const resolvedPw = resolvePlaywrightBin(projectRoot);
+  if (!resolvedPw) {
+    return Array.from({ length: reproduce }, () => ({
+      ran: false,
+      error: 'playwright CLI binary not found in project or workspace node_modules/.bin',
+      cases: [],
+    }));
+  }
+
+  // Place the ephemeral work dir under the root that owns Playwright so both
+  // playwright.config.ts and generated.spec.ts resolve `@playwright/test` from
+  // the same node_modules tree as the Playwright CLI binary.
+  const baseDir = opts.baseDir ?? join(resolvedPw.cwd, '.tmp-testbotpro');
   const workDir = join(baseDir, randomUUID());
   await mkdir(workDir, { recursive: true });
 
@@ -129,7 +141,7 @@ export async function runGeneratedBrowserTest(
     const runs: TestRunResult[] = [];
     for (let i = 0; i < reproduce; i++) {
       await resetState(boot.app.baseUrl + opts.target.resetPath);
-      runs.push(await runPlaywright(projectRoot, configPath, resultPath));
+      runs.push(await runPlaywright(resolvedPw, configPath, resultPath));
     }
     return runs;
   } finally {
@@ -139,19 +151,11 @@ export async function runGeneratedBrowserTest(
 }
 
 async function runPlaywright(
-  projectRoot: string,
+  resolved: { bin: string; cwd: string },
   configPath: string,
   resultPath: string,
 ): Promise<TestRunResult> {
   await rm(resultPath, { force: true });
-  const resolved = resolvePlaywrightBin(projectRoot);
-  if (!resolved) {
-    return {
-      ran: false,
-      error: 'playwright CLI binary not found in project or workspace node_modules/.bin',
-      cases: [],
-    };
-  }
   const stderr = await spawnPlaywright(resolved.bin, ['test', '--config', configPath], resolved.cwd);
   if (!existsSync(resultPath)) {
     return { ran: false, error: stderr.trim() || 'playwright produced no result file', cases: [] };
