@@ -147,6 +147,7 @@ export function parseVitestJson(json: string): TestRunResult {
     };
     const assertions = file.assertionResults ?? [];
     let fileHasFailure = false;
+    const skippedNames: string[] = [];
     for (const aRaw of assertions) {
       const a = aRaw as {
         title?: string;
@@ -154,25 +155,39 @@ export function parseVitestJson(json: string): TestRunResult {
         status?: string;
         failureMessages?: string[];
       };
-      // Ignore skipped, pending, todo, or disabled assertions so they are
-      // never misclassified as failing candidate-bug findings.
-      if (a.status !== 'passed' && a.status !== 'failed') continue;
-      if (a.status === 'failed') fileHasFailure = true;
-      cases.push({
-        name: a.fullName || a.title || 'unnamed test',
-        status: a.status,
-        failureMessage:
-          a.status === 'passed' ? undefined : (a.failureMessages ?? []).join('\n').trim() || undefined,
-      });
+      if (a.status === 'passed' || a.status === 'failed') {
+        if (a.status === 'failed') fileHasFailure = true;
+        cases.push({
+          name: a.fullName || a.title || 'unnamed test',
+          status: a.status,
+          failureMessage:
+            a.status === 'passed'
+              ? undefined
+              : (a.failureMessages ?? []).join('\n').trim() || undefined,
+        });
+      } else if (a.status === 'skipped' || a.status === 'pending') {
+        skippedNames.push(a.fullName || a.title || 'unnamed test');
+      }
+      // Deliberate todo/disabled assertions (and skipped/pending assertions in
+      // non-failing files) are ignored so they never false-block triage.
     }
     if (file.status === 'failed' && !fileHasFailure) {
-      // The test file failed to load/compile (e.g. wrong API, ADVERSARY_HIDDEN)
-      // or a suite hook (such as beforeAll) threw and skipped all tests.
-      fileError = file.message || 'suite failed with no failing assertions';
+      const msg = file.message?.trim() || 'suite failed with no failing assertions';
+      if (skippedNames.length > 0) {
+        // A suite hook (such as beforeAll) threw, causing Vitest to mark tests
+        // as skipped and attach the error at file level. Surface them as failed
+        // cases so triage reports the crash instead of treating the run as clean.
+        for (const name of skippedNames) {
+          cases.push({ name, status: 'failed', failureMessage: msg });
+        }
+      } else {
+        // The test file failed to load/compile (e.g. wrong API, ADVERSARY_HIDDEN).
+        fileError = msg;
+      }
     }
   }
 
-  if (fileError && !cases.some((c) => c.status === 'failed')) {
+  if (cases.length === 0 && fileError) {
     return { ran: false, error: fileError, cases: [] };
   }
   return { ran: true, cases };

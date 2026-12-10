@@ -125,20 +125,34 @@ describe('runGeneratedTest (two-process execution)', () => {
     expect(findings).toHaveLength(0);
   }, 30_000);
 
-  it('does not treat a throwing beforeAll hook as a clean run', async () => {
+  it('surfaces a throwing beforeAll hook as failed cases that reach triage while keeping sibling passes', async () => {
     const testCode = `
       import { beforeAll, describe, it, expect } from 'vitest';
       import { clamp } from '@subject';
-      describe('clamp', () => {
+      describe('ok suite', () => {
+        it('passes', () => { expect(clamp(5, 0, 10)).toBe(5); });
+      });
+      describe('broken setup suite', () => {
         beforeAll(() => { throw new Error('setup boom'); });
-        it('never runs', () => { expect(clamp(5, 0, 10)).toBe(5); });
+        it('blocked by hook', () => { expect(clamp(5, 0, 10)).toBe(5); });
       });
     `;
-    const result = await runGeneratedTest({ testCode, subjectPath: SUBJECT });
-    expect(result.ran === false || result.cases.some((c) => c.status === 'failed')).toBe(true);
-    if (!result.ran) {
-      expect(result.error).toBeTruthy();
-    }
+    const run1 = await runGeneratedTest({ testCode, subjectPath: SUBJECT });
+    const run2 = await runGeneratedTest({ testCode, subjectPath: SUBJECT });
+
+    expect(run1.ran).toBe(true);
+    expect(run1.cases.some((c) => c.status === 'passed' && c.name.includes('passes'))).toBe(true);
+    const failed = run1.cases.filter((c) => c.status === 'failed');
+    expect(failed.length).toBeGreaterThanOrEqual(1);
+    expect(failed[0]?.failureMessage).toBeTruthy();
+
+    const findings = triage({
+      unit: 'clamp',
+      observations: buildObservations([run1, run2]),
+      testCode,
+      specText: 'Clamp a number to [min, max].',
+    });
+    expect(findings.length).toBeGreaterThanOrEqual(1);
   }, 30_000);
 });
 
@@ -166,21 +180,28 @@ describe('parseVitestJson', () => {
     ]);
   });
 
-  it('reports ran: false when a failed file has only skipped assertions (e.g. beforeAll throw)', () => {
+  it('converts skipped assertions into failed cases when a failed file has no failing assertions', () => {
     const json = JSON.stringify({
       testResults: [
         {
           status: 'failed',
           message: 'Error: setup boom',
           assertionResults: [
-            { fullName: 'suite skipped by hook', status: 'skipped', failureMessages: [] },
+            { fullName: 'ok suite passes', status: 'passed', failureMessages: [] },
+            { fullName: 'broken suite skipped by hook', status: 'skipped', failureMessages: [] },
           ],
         },
       ],
     });
     const parsed = parseVitestJson(json);
-    expect(parsed.ran).toBe(false);
-    expect(parsed.error).toContain('setup boom');
-    expect(parsed.cases).toEqual([]);
+    expect(parsed.ran).toBe(true);
+    expect(parsed.cases).toEqual([
+      { name: 'ok suite passes', status: 'passed', failureMessage: undefined },
+      {
+        name: 'broken suite skipped by hook',
+        status: 'failed',
+        failureMessage: 'Error: setup boom',
+      },
+    ]);
   });
 });
