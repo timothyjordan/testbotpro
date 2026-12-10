@@ -15,6 +15,8 @@ export interface AnthropicGeneratorOptions {
   /** Override the model. Defaults to TESTBOTPRO_MODEL or claude-opus-4-8. */
   model?: string;
   maxTokens?: number;
+  /** Per-request timeout in ms. Uses Anthropic SDK default when omitted. */
+  timeoutMs?: number;
 }
 
 /**
@@ -31,23 +33,30 @@ export class AnthropicGenerator implements TestGenerator, Completer {
   private client: Anthropic | undefined;
   private readonly model: string;
   private readonly maxTokens: number;
+  private readonly timeoutMs: number | undefined;
 
   constructor(opts: AnthropicGeneratorOptions = {}) {
     this.client = opts.client;
     this.model = opts.model ?? DEFAULT_MODEL;
     this.maxTokens = opts.maxTokens ?? 16000;
+    this.timeoutMs = opts.timeoutMs;
   }
 
   async complete(system: string, user: string): Promise<string> {
-    this.client ??= new Anthropic(); // reads ANTHROPIC_API_KEY here, not at construction
+    this.client ??= new Anthropic(
+      this.timeoutMs !== undefined ? { timeout: this.timeoutMs } : undefined,
+    ); // reads ANTHROPIC_API_KEY here, not at construction
 
-    const response = await this.client.messages.create({
-      model: this.model,
-      max_tokens: this.maxTokens,
-      thinking: { type: 'adaptive' },
-      system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
-      messages: [{ role: 'user', content: user }],
-    });
+    const response = await this.client.messages.create(
+      {
+        model: this.model,
+        max_tokens: this.maxTokens,
+        thinking: { type: 'adaptive' },
+        system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
+        messages: [{ role: 'user', content: user }],
+      },
+      this.timeoutMs !== undefined ? { timeout: this.timeoutMs } : undefined,
+    );
 
     return response.content
       .filter((b): b is Anthropic.TextBlock => b.type === 'text')

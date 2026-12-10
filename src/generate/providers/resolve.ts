@@ -36,7 +36,11 @@ export function resolveProvider(overrides: Partial<ProviderSpec> = {}): TestGene
 
   switch (spec.id) {
     case 'anthropic':
-      return new AnthropicGenerator({ model: spec.model, maxTokens: spec.maxTokens });
+      return new AnthropicGenerator({
+        model: spec.model,
+        maxTokens: spec.maxTokens,
+        timeoutMs: spec.timeoutMs,
+      });
     case 'openai': {
       if (!spec.baseUrl) throw new Error('openai provider requires TESTBOTPRO_BASE_URL');
       if (!spec.model) throw new Error('openai provider requires TESTBOTPRO_MODEL');
