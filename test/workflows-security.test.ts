@@ -11,6 +11,46 @@ function loadWorkflows(): Array<{ name: string; content: string }> {
     .map((name) => ({ name, content: readFileSync(join(WORKFLOWS_DIR, name), 'utf8') }));
 }
 
+function hasScopedPermissions(content: string): boolean {
+  const lines = content.split('\n');
+  if (lines.some((line) => /^permissions:/.test(line))) return true;
+
+  let inJobs = false;
+  let jobIndent: number | null = null;
+  let currentJobHasPermissions = false;
+  let jobCount = 0;
+
+  for (const raw of lines) {
+    const line = raw.replace(/\r$/, '');
+    const trimmed = line.trim();
+    if (trimmed === '' || trimmed.startsWith('#')) continue;
+
+    if (!inJobs) {
+      if (/^jobs:\s*$/.test(line)) inJobs = true;
+      continue;
+    }
+
+    const indent = (/^(\s*)/.exec(line)?.[1] ?? '').length;
+    if (indent === 0) break;
+
+    if (jobIndent === null || indent === jobIndent) {
+      if (jobCount > 0 && !currentJobHasPermissions) return false;
+      if (/^[A-Za-z0-9_-]+:\s*$/.test(trimmed)) {
+        jobIndent = indent;
+        jobCount += 1;
+        currentJobHasPermissions = false;
+      }
+      continue;
+    }
+
+    if (indent > jobIndent && /^permissions:/.test(trimmed)) {
+      currentJobHasPermissions = true;
+    }
+  }
+
+  return jobCount > 0 && currentJobHasPermissions;
+}
+
 describe('GitHub Actions workflow hardening (TJ-2225)', () => {
   it('pins every external action to a 40-character commit SHA', () => {
     for (const { name, content } of loadWorkflows()) {
@@ -27,10 +67,25 @@ describe('GitHub Actions workflow hardening (TJ-2225)', () => {
     }
   });
 
-  it('declares explicit permissions in every workflow', () => {
+  it('declares top-level permissions or per-job permissions on every job', () => {
     for (const { name, content } of loadWorkflows()) {
-      expect(content, `${name} must declare explicit permissions:`).toMatch(/^\s*permissions:/m);
+      expect(hasScopedPermissions(content), `${name} must declare top-level permissions or permissions on every job`).toBe(
+        true,
+      );
     }
+
+    const unguardedSecondJob = [
+      'name: test',
+      'on: push',
+      'jobs:',
+      '  first:',
+      '    permissions:',
+      '      contents: read',
+      '    runs-on: ubuntu-latest',
+      '  second:',
+      '    runs-on: ubuntu-latest',
+    ].join('\n');
+    expect(hasScopedPermissions(unguardedSecondJob)).toBe(false);
   });
 
   it('never interpolates workflow_dispatch inputs directly inside run blocks', () => {
