@@ -22,4 +22,6 @@ export interface ProviderSpec {
   /** Shell command for the `command` provider (receives the prompt on stdin). */
   command?: string;
   maxTokens?: number;
+  /** Per-request generation timeout in ms (env: TESTBOTPRO_GEN_TIMEOUT_MS). */
+  timeoutMs?: number;
 }

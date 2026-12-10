@@ -25,6 +25,7 @@ const unitEntrySchema = z.object({
   impl: z.string().optional(),
   app: z.record(z.string(), z.unknown()).optional(),
   cli: z.record(z.string(), z.unknown()).optional(),
+  env: z.record(z.string(), z.string()).optional(),
   spec: z.string(),
   requestPath: z.string(),
   testPath: z.string(),

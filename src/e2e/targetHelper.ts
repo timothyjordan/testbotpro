@@ -63,23 +63,56 @@ const BASE_URL = ${JSON.stringify(baseUrl)};
 const LOGIN_PATH = ${JSON.stringify(target.contract.loginPath)};
 const RESET_PATH = ${JSON.stringify(target.resetPath)};
 
+function resolveSameOriginUrl(baseUrl, path) {
+  if (typeof path !== 'string' || !path.startsWith('/') || path.startsWith('//')) {
+    throw new Error(\`E2E path must start with a single '/': \${JSON.stringify(path)}\`);
+  }
+  const base = new URL(baseUrl);
+  const resolved = new URL(path, base);
+  if (resolved.origin !== base.origin) {
+    throw new Error(
+      \`E2E path \${JSON.stringify(path)} resolved to cross-origin URL \${resolved.origin} (expected \${base.origin})\`,
+    );
+  }
+  return resolved.href;
+}
+
+function resolveClientUrl(baseUrl, path) {
+  if (typeof path !== 'string' || !path.startsWith('/')) {
+    throw new Error(\`E2E client path must start with '/': \${JSON.stringify(path)}\`);
+  }
+  const base = new URL(baseUrl);
+  // Prefixing base.origin keeps same-origin double-slash paths (such as '//admin'
+  // in path-normalization tests) on the target host while still asserting origin.
+  const resolved = new URL(base.origin + path);
+  if (resolved.origin !== base.origin) {
+    throw new Error(
+      \`E2E client path \${JSON.stringify(path)} resolved to cross-origin URL \${resolved.origin} (expected \${base.origin})\`,
+    );
+  }
+  return resolved.href;
+}
+
 function makeUser(handle, owns) {
   return {
     handle,
     owns,
     async client() {
-      const res = await fetch(BASE_URL + LOGIN_PATH, {
+      const res = await fetch(resolveSameOriginUrl(BASE_URL, LOGIN_PATH), {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ handle }),
       });
       const setCookie = res.headers.get('set-cookie') || '';
       const cookie = setCookie.split(';')[0];
-      return (path, init = {}) =>
-        fetch(BASE_URL + path, {
+      return async (path, init = {}) => {
+        const headers = new Headers(init.headers);
+        if (cookie) headers.set('cookie', cookie);
+        return fetch(resolveClientUrl(BASE_URL, path), {
           ...init,
-          headers: { ...(init.headers || {}), cookie },
+          headers,
         });
+      };
     },
   };
 }
@@ -90,7 +123,13 @@ export const target = {
 ${usersLiteral}
   },
   async reset() {
-    await fetch(BASE_URL + RESET_PATH, { method: 'POST' });
+    const res = await fetch(resolveSameOriginUrl(BASE_URL, RESET_PATH), {
+      method: 'POST',
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!res.ok) {
+      throw new Error(\`reset endpoint returned HTTP \${res.status}\`);
+    }
   },
 };
 `;

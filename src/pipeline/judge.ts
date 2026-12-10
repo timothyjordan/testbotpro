@@ -103,7 +103,7 @@ export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
     } else {
       runs = [];
       for (let i = 0; i < reproduce; i++) {
-        runs.push(await adapter!.runUnitTest({ testCode, subjectPath: u.impl! }));
+        runs.push(await adapter!.runUnitTest({ testCode, subjectPath: u.impl!, env: u.env }));
       }
     }
     const request = JSON.parse(

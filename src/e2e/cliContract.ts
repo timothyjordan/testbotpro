@@ -25,6 +25,8 @@ export interface CLITargetSpec {
   bin: string[];
   /** Absolute path the CLI belongs to: used to resolve `bin` and as context. */
   appDir: string;
+  /** Optional explicit environment variables passed to the target CLI process. */
+  env?: Record<string, string>;
   contract: CliContract;
 }
 
