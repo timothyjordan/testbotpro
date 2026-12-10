@@ -1,6 +1,6 @@
 import type { ChildProcess } from 'node:child_process';
-import { constants as fsConstants } from 'node:fs';
-import { access, mkdir } from 'node:fs/promises';
+import { constants as fsConstants, existsSync, rmSync } from 'node:fs';
+import { access, mkdir, mkdtemp } from 'node:fs/promises';
 import { constants as osConstants, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -141,11 +141,31 @@ export function untrackChildProcess(proc: ChildProcess): void {
   if (activeTrackedProcs.size === 0) detachSignalHooks();
 }
 
+let cachedFallbackBaseDir: string | undefined;
+
+async function getPrivateFallbackBaseDir(): Promise<string> {
+  if (cachedFallbackBaseDir && existsSync(cachedFallbackBaseDir)) {
+    return cachedFallbackBaseDir;
+  }
+  // mkdtemp creates an unpredictable directory with mode 0700 owned by the
+  // current user, preventing pre-created shared-/tmp symlink or hijack attacks.
+  const dir = await mkdtemp(join(tmpdir(), 'testbotpro-sandbox-'));
+  cachedFallbackBaseDir = dir;
+  process.once('exit', () => {
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch {
+      // best effort cleanup on exit
+    }
+  });
+  return dir;
+}
+
 /**
  * Resolve the base directory for sandbox work dirs. Uses `explicitBaseDir` when
  * provided; otherwise prefers `<projectRoot>/.tmp-testbotpro` if writable,
- * falling back to `<tmpdir>/testbotpro-sandbox` (for read-only installs such as
- * global npm/npx directories).
+ * falling back to a private 0700 `mkdtemp` directory under `os.tmpdir()` (for
+ * read-only installs such as global npm/npx directories).
  */
 export async function resolveSandboxBaseDir(
   explicitBaseDir: string | undefined,
@@ -158,8 +178,6 @@ export async function resolveSandboxBaseDir(
     await access(preferred, fsConstants.W_OK);
     return preferred;
   } catch {
-    const fallback = join(tmpdir(), 'testbotpro-sandbox');
-    await mkdir(fallback, { recursive: true });
-    return fallback;
+    return getPrivateFallbackBaseDir();
   }
 }

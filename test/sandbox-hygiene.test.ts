@@ -1,4 +1,4 @@
-import { chmod, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { chmod, lstat, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { constants as osConstants, tmpdir } from 'node:os';
@@ -289,12 +289,19 @@ describe('AUD-016: temp directory cleanup and unwritable baseDir fallback', () =
     expect(await readdir(baseDir)).toEqual([]);
   }, 30_000);
 
-  it('resolveSandboxBaseDir falls back to tmpdir when projectRoot is read-only', async () => {
+  it('resolveSandboxBaseDir falls back to a private 0700 mkdtemp dir when projectRoot is read-only', async () => {
     const readOnlyRoot = await makeTempDir('tbp-ro-root-');
     await chmod(readOnlyRoot, 0o555);
     const resolved = await resolveSandboxBaseDir(undefined, readOnlyRoot);
     if (process.getuid?.() !== 0) {
-      expect(resolved).toBe(join(tmpdir(), 'testbotpro-sandbox'));
+      expect(resolved).not.toBe(join(tmpdir(), 'testbotpro-sandbox'));
+      expect(resolved.startsWith(join(tmpdir(), 'testbotpro-sandbox-'))).toBe(true);
+      const st = await lstat(resolved);
+      expect(st.isDirectory()).toBe(true);
+      expect(st.isSymbolicLink()).toBe(false);
+      if (process.platform !== 'win32') {
+        expect(st.mode & 0o077).toBe(0);
+      }
     }
   });
 

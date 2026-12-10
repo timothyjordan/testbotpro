@@ -8,6 +8,7 @@
       "appDir": ".",
       "healthPath": "/health",
       "resetPath": "/reset",
+      "env": { "APP_MODE": "test" },
       "users": [
         { "handle": "alice", "owns": ["note-alice"] },
         { "handle": "bob", "owns": ["note-bob"] }

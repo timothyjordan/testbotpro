@@ -49,10 +49,12 @@ export async function bootApp(spec: BootSpec): Promise<BootResult> {
   const proc = spawn(cmd, args, { cwd: spec.appDir, env: childEnv, detached });
   trackChildProcess(proc, detached);
 
+  const envHint =
+    ' (sandboxed apps receive only an allowlisted host env; pass required variables via target.env)';
   const portResult = await readPort(proc, spec.bootTimeoutMs ?? 10_000);
   if (!portResult.ok) {
     await killProc(proc, detached);
-    return { ok: false, error: portResult.error };
+    return { ok: false, error: `${portResult.error}${envHint}` };
   }
 
   const baseUrl = `http://127.0.0.1:${portResult.port}`;
@@ -67,7 +69,7 @@ export async function bootApp(spec: BootSpec): Promise<BootResult> {
   const healthy = await waitHealthy(healthUrl, spec.healthTimeoutMs ?? 5_000);
   if (!healthy) {
     await killProc(proc, detached);
-    return { ok: false, error: `app did not become healthy at ${spec.healthPath}` };
+    return { ok: false, error: `app did not become healthy at ${spec.healthPath}${envHint}` };
   }
 
   return {
