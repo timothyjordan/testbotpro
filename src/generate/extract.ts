@@ -81,15 +81,11 @@ function isProseBetweenFences(line: string): boolean {
 
 /**
  * Find the closing fence for an outer opening fence at `openIdx`, preserving
- * embedded triple-backtick fixtures inside the code while excluding trailing
- * non-test or untagged fenced blocks (such as a `bash` run snippet or an
- * "Expected output:" block) that follow the test block after prose.
+ * embedded triple-backtick fixtures inside the code while excluding any
+ * trailing fenced blocks (tagged or untagged) that follow the test block after
+ * prose.
  */
-function findOuterClosingFence(
-  lines: string[],
-  openIdx: number,
-  acceptedPreferred: Set<string> | undefined,
-): number {
+function findOuterClosingFence(lines: string[], openIdx: number): number {
   let searchEnd = lines.length - 1;
   while (searchEnd > openIdx) {
     let lastClose = -1;
@@ -101,17 +97,13 @@ function findOuterClosingFence(
     }
     if (lastClose === -1) return -1;
 
-    // Check whether `lastClose` closes a trailing non-test or untagged fenced
-    // block that follows an earlier closing fence separated only by prose.
+    // Check whether `lastClose` closes a separate trailing fenced block
+    // (any tag or untagged) that follows an earlier closing fence separated
+    // only by prose/blank lines.
     let trailingOpen = -1;
     for (let k = lastClose - 1; k > openIdx; k--) {
-      const m = OPEN_FENCE_LINE_RE.exec(lines[k]!);
-      if (m) {
-        const tag = (m[1] ?? '').toLowerCase();
-        const isTrailingTag =
-          tag === '' ||
-          (NON_TEST_FENCE_TAGS.has(tag) && !(acceptedPreferred && acceptedPreferred.has(tag)));
-        if (isTrailingTag) trailingOpen = k;
+      if (OPEN_FENCE_LINE_RE.test(lines[k]!)) {
+        trailingOpen = k;
         break;
       }
     }
@@ -138,6 +130,8 @@ function findOuterClosingFence(
   }
   return -1;
 }
+
+const INLINE_CLOSE_FENCE_RE = /```\s*$/;
 
 export function extractTestCode(response: string, preferredLang?: string): string {
   const normalized = response.replace(/\r\n/g, '\n');
@@ -187,11 +181,20 @@ export function extractTestCode(response: string, preferredLang?: string): strin
     }
 
     // Match the outer closing fence while preserving inner triple-backtick
-    // fixtures and excluding trailing non-test blocks (e.g. bash snippets).
-    const lastClose = findOuterClosingFence(lines, i, acceptedPreferred);
+    // fixtures and excluding trailing fenced blocks.
+    const lastClose = findOuterClosingFence(lines, i);
     if (lastClose !== -1) {
       const body = lines.slice(i + 1, lastClose).join('\n').trim();
       if (body.length > 0) return body;
+    }
+
+    // Fallback: closing fence glued to the end of the last code line (e.g. `});``` `).
+    for (let j = lines.length - 1; j > i; j--) {
+      if (INLINE_CLOSE_FENCE_RE.test(lines[j]!)) {
+        const lastLine = lines[j]!.replace(INLINE_CLOSE_FENCE_RE, '');
+        const body = [...lines.slice(i + 1, j), lastLine].join('\n').trim();
+        if (body.length > 0) return body;
+      }
     }
     break;
   }

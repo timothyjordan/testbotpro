@@ -415,6 +415,26 @@ describe('AUD-018: extractTestCode outer-fence parsing and single invocation', (
     expect(extractTestCode(response, 'ts')).toBe(tsBody);
   });
 
+  it('returns only the first ts block when followed by a second ts block after prose', () => {
+    const firstBody = "import { it, expect } from 'vitest';\nit('works', () => expect(1).toBe(1));";
+    const response = [
+      '```ts',
+      firstBody,
+      '```',
+      '',
+      'Optional vitest config:',
+      '```ts',
+      'export default {};',
+      '```',
+    ].join('\n');
+    expect(extractTestCode(response, 'ts')).toBe(firstBody);
+  });
+
+  it('handles a closing fence glued to the end of the last code line', () => {
+    const response = "```ts\nimport { it } from 'vitest';\nit('ok', () => {});```";
+    expect(extractTestCode(response, 'ts')).toBe("import { it } from 'vitest';\nit('ok', () => {});");
+  });
+
   it('extracts a fenced ts block preceded by a markdown bulleted prose list', () => {
     const tsBody = "import { it, expect } from 'vitest';\nit('covers NaN', () => expect(NaN).toBeNaN());";
     const response = [
