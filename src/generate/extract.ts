@@ -43,7 +43,72 @@ const FENCE_ALIASES: Record<string, readonly string[]> = {
   ruby: ['rb', 'ruby'],
 };
 
-const NON_TS_CODE_START_RE = /^\s*(?:from\s+\S+\s+import\s|def\s|package\s|func\s|use\s|fn\s|pub\s|#\[)/;
+const FENCE_SCAN_CODE_START_RE =
+  /^\s*(?:import[\s{'"]|export[\s{]|\/\/|\/\*|describe\s*\(|it\s*\(|test\s*\(|const\s|let\s|var\s|function\s|async\s|await\s|class\s|type\s|interface\s|enum\s)/;
+
+const NON_TS_CODE_START_RE =
+  /^\s*(?:from\s+\S+\s+import\s|def\s|package\s|func\s|use\s|fn\s|pub\s|#\[)/;
+
+/**
+ * Find the closing fence for an outer opening fence at `openIdx`, preserving
+ * embedded triple-backtick fixtures inside the code while excluding trailing
+ * non-test fenced blocks (such as a `bash` run snippet) that follow the test
+ * block after prose.
+ */
+function findOuterClosingFence(
+  lines: string[],
+  openIdx: number,
+  acceptedPreferred: Set<string> | undefined,
+): number {
+  let searchEnd = lines.length - 1;
+  while (searchEnd > openIdx) {
+    let lastClose = -1;
+    for (let j = searchEnd; j > openIdx; j--) {
+      if (CLOSE_FENCE_LINE_RE.test(lines[j]!)) {
+        lastClose = j;
+        break;
+      }
+    }
+    if (lastClose === -1) return -1;
+
+    // Check whether `lastClose` closes a trailing non-test fenced block that
+    // follows an earlier closing fence separated only by prose/blank lines.
+    let trailingOpen = -1;
+    for (let k = lastClose - 1; k > openIdx; k--) {
+      if (CLOSE_FENCE_LINE_RE.test(lines[k]!)) break;
+      const m = OPEN_FENCE_LINE_RE.exec(lines[k]!);
+      if (m) {
+        const tag = (m[1] ?? '').toLowerCase();
+        if (
+          tag.length > 0 &&
+          NON_TEST_FENCE_TAGS.has(tag) &&
+          !(acceptedPreferred && acceptedPreferred.has(tag))
+        ) {
+          trailingOpen = k;
+        }
+        break;
+      }
+    }
+
+    if (trailingOpen !== -1) {
+      let prevClose = -1;
+      for (let p = trailingOpen - 1; p > openIdx; p--) {
+        if (CLOSE_FENCE_LINE_RE.test(lines[p]!)) {
+          prevClose = p;
+          break;
+        }
+        if (!isTrailingProse(lines[p]!)) break;
+      }
+      if (prevClose !== -1) {
+        searchEnd = prevClose;
+        continue;
+      }
+    }
+
+    return lastClose;
+  }
+  return -1;
+}
 
 export function extractTestCode(response: string, preferredLang?: string): string {
   const normalized = response.replace(/\r\n/g, '\n');
@@ -59,7 +124,10 @@ export function extractTestCode(response: string, preferredLang?: string): strin
   // Scan lines before any code line for an outer line-anchored opening fence.
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
-    if (CODE_START_RE.test(line) || (!isTsOrUnspecified && NON_TS_CODE_START_RE.test(line))) {
+    if (
+      FENCE_SCAN_CODE_START_RE.test(line) ||
+      (!isTsOrUnspecified && NON_TS_CODE_START_RE.test(line))
+    ) {
       break;
     }
 
@@ -89,15 +157,9 @@ export function extractTestCode(response: string, preferredLang?: string): strin
       break;
     }
 
-    // Match the LAST line-anchored closing fence so inner triple-backtick
-    // fixtures inside the test code are preserved verbatim.
-    let lastClose = -1;
-    for (let j = lines.length - 1; j > i; j--) {
-      if (CLOSE_FENCE_LINE_RE.test(lines[j]!)) {
-        lastClose = j;
-        break;
-      }
-    }
+    // Match the outer closing fence while preserving inner triple-backtick
+    // fixtures and excluding trailing non-test blocks (e.g. bash snippets).
+    const lastClose = findOuterClosingFence(lines, i, acceptedPreferred);
     if (lastClose !== -1) {
       const body = lines.slice(i + 1, lastClose).join('\n').trim();
       if (body.length > 0) return body;

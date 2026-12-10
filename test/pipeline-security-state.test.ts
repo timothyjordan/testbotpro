@@ -246,6 +246,19 @@ describe('AUD-017: pipeline work-dir state integrity and idempotent report', () 
     ).rejects.toThrow(/duplicate target/i);
     expect(existsSync(staleTest)).toBe(true);
 
+    // A failing plan (e.g. missing spec file) must also leave prior state untouched.
+    await expect(
+      runPlan({
+        targets: [
+          { unit: 'clamp', impl: corpus('clamp/buggy.ts'), spec: join(root, 'missing-spec.md') },
+        ],
+        work,
+      }),
+    ).rejects.toThrow();
+    expect(existsSync(staleTest)).toBe(true);
+    expect(existsSync(staleReq)).toBe(true);
+    expect(existsSync(join(work, 'requests', 'clamp.adversarial.json'))).toBe(true);
+
     // Valid re-plan cleans stale requests/ and tests/.
     await runPlan({
       targets: [{ unit: 'clamp', impl: corpus('clamp/buggy.ts'), spec: corpus('clamp/spec.md') }],
@@ -371,6 +384,35 @@ describe('AUD-018: extractTestCode outer-fence parsing and single invocation', (
     const fenced = `Here is the test:\n\`\`\`ts\n${inner}\n\`\`\`\nThanks!`;
     expect(extractTestCode(fenced, 'ts')).toBe(inner);
     expect(extractTestCode(extractTestCode(fenced, 'ts'), 'ts')).toBe(inner);
+  });
+
+  it('does not absorb a trailing bash block after a fenced ts block', () => {
+    const tsBody = "import { it, expect } from 'vitest';\nit('works', () => expect(1).toBe(1));";
+    const response = [
+      'Here is the test file:',
+      '```ts',
+      tsBody,
+      '```',
+      'Run it with:',
+      '```bash',
+      'pnpm vitest',
+      '```',
+    ].join('\n');
+    expect(extractTestCode(response, 'ts')).toBe(tsBody);
+  });
+
+  it('extracts a fenced ts block preceded by a markdown bulleted prose list', () => {
+    const tsBody = "import { it, expect } from 'vitest';\nit('covers NaN', () => expect(NaN).toBeNaN());";
+    const response = [
+      'This suite covers:',
+      '* covers NaN inputs',
+      '* covers boundary values',
+      '',
+      '```ts',
+      tsBody,
+      '```',
+    ].join('\n');
+    expect(extractTestCode(response, 'ts')).toBe(tsBody);
   });
 
   it('runGenerate writes provider testCode directly without double-extracting', async () => {

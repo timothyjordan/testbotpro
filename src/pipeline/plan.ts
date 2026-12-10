@@ -62,29 +62,22 @@ export async function runPlan(opts: PlanOptions): Promise<Manifest> {
   }
   if (new Set(requested).size !== requested.length) throw new Error('duplicate modes');
 
-  // Validate unit names and reject duplicate (unit, mode) pairs before
-  // mutating the work directory so an invalid plan never wipes prior state.
+  // Validate targets and build all planned request payloads in memory before
+  // mutating the work directory, so a bad spec or facade failure never wipes
+  // an existing work dir.
   const seenPairs = new Set<string>();
+  const planned: WriteRequestInput[] = [];
   for (const t of opts.targets) {
     assertSafeUnitName(t.unit);
-    for (const mode of modesForTarget(t, requested)) {
+    const targetModes = modesForTarget(t, requested);
+    for (const mode of targetModes) {
       const key = `${t.unit}::${mode}`;
       if (seenPairs.has(key)) {
         throw new Error(`duplicate target for unit "${t.unit}" and mode "${mode}"`);
       }
       seenPairs.add(key);
     }
-  }
 
-  // Clear stale requests and tests from any earlier plan so judge never
-  // executes leftover test files.
-  await rm(join(opts.work, 'requests'), { recursive: true, force: true });
-  await rm(join(opts.work, 'tests'), { recursive: true, force: true });
-  await mkdir(join(opts.work, 'requests'), { recursive: true });
-  await mkdir(join(opts.work, 'tests'), { recursive: true });
-
-  const units: UnitEntry[] = [];
-  for (const t of opts.targets) {
     const spec = resolve(t.spec);
     const specText = await readFile(spec, 'utf8');
     parseSpecMarkdown(specText); // validate the spec up front
@@ -92,19 +85,17 @@ export async function runPlan(opts: PlanOptions): Promise<Manifest> {
     if (isE2ETarget(t)) {
       const app = { ...t.app, appDir: resolve(t.app.appDir) };
       const facade = `${TARGET_HANDLE_SIGNATURE}\n\n## HTTP contract\n${renderContract(app)}`;
-      for (const mode of modesForTarget(t, requested)) {
-        units.push(
-          await writeRequest(opts.work, {
-            unit: t.unit,
-            mode,
-            targetKind: 'e2e-http',
-            spec,
-            specText,
-            facade,
-            importSpecifier: TARGET_SPECIFIER,
-            extra: { app },
-          }),
-        );
+      for (const mode of targetModes) {
+        planned.push({
+          unit: t.unit,
+          mode,
+          targetKind: 'e2e-http',
+          spec,
+          specText,
+          facade,
+          importSpecifier: TARGET_SPECIFIER,
+          extra: { app },
+        });
       }
       continue;
     }
@@ -112,19 +103,17 @@ export async function runPlan(opts: PlanOptions): Promise<Manifest> {
     if (isCliTarget(t)) {
       const cli = { ...t.cli, appDir: resolve(t.cli.appDir) };
       const facade = `${CLI_HANDLE_SIGNATURE}\n\n## CLI contract\n${renderCliContract(cli)}`;
-      for (const mode of modesForTarget(t, requested)) {
-        units.push(
-          await writeRequest(opts.work, {
-            unit: t.unit,
-            mode,
-            targetKind: 'e2e-cli',
-            spec,
-            specText,
-            facade,
-            importSpecifier: CLI_SPECIFIER,
-            extra: { cli },
-          }),
-        );
+      for (const mode of targetModes) {
+        planned.push({
+          unit: t.unit,
+          mode,
+          targetKind: 'e2e-cli',
+          spec,
+          specText,
+          facade,
+          importSpecifier: CLI_SPECIFIER,
+          extra: { cli },
+        });
       }
       continue;
     }
@@ -135,22 +124,32 @@ export async function runPlan(opts: PlanOptions): Promise<Manifest> {
     // The facade comes from the type source (a .d.ts or typed source); the
     // runtime under judge stays `impl`. They default to the same file.
     const facade = adapter.generateFacade(facadeSource); // once per target, shared across modes
-    for (const mode of modesForTarget(t, requested)) {
-      units.push(
-        await writeRequest(opts.work, {
-          unit: t.unit,
-          mode,
-          targetKind: 'unit',
-          language: adapter.id,
-          testFileExtension: adapter.testFileExtension,
-          spec,
-          specText,
-          facade,
-          importSpecifier: adapter.subjectSpecifier,
-          extra: { impl },
-        }),
-      );
+    for (const mode of targetModes) {
+      planned.push({
+        unit: t.unit,
+        mode,
+        targetKind: 'unit',
+        language: adapter.id,
+        testFileExtension: adapter.testFileExtension,
+        spec,
+        specText,
+        facade,
+        importSpecifier: adapter.subjectSpecifier,
+        extra: { impl },
+      });
     }
+  }
+
+  // Clear stale requests and tests from any earlier plan only after every
+  // target has been validated and built cleanly.
+  await rm(join(opts.work, 'requests'), { recursive: true, force: true });
+  await rm(join(opts.work, 'tests'), { recursive: true, force: true });
+  await mkdir(join(opts.work, 'requests'), { recursive: true });
+  await mkdir(join(opts.work, 'tests'), { recursive: true });
+
+  const units: UnitEntry[] = [];
+  for (const item of planned) {
+    units.push(await writeRequest(opts.work, item));
   }
 
   const manifest: Manifest = {
