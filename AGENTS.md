@@ -10,14 +10,14 @@
 
 ### Conventions
 
-- The CLI is **keyless by default**: generation is delegated to clean subagents (see `SKILL.md`). Only `generate` and `run --provider` use an API key.
+- The CLI is **keyless by default**: generation is delegated to clean subagents (see `skills/testbotpro/SKILL.md`). Only `generate` and `run --provider` use an API key.
 - The test oracle must never come from the code under test. `src/sandbox/facade.ts` (the body-stripped facade) is the structural barrier; keep it intact.
 - License is Apache-2.0; do not name, import, or suggest a copyleft-licensed tool.
 - ESLint and Prettier ignore `.agents/`.
 
 ## Context map
 
-- `.agents/references/releasing.md`: npm release process, version bump checklist, and `SKILL.md` version sync.
+- `.agents/references/releasing.md`: npm release process, version bump checklist, and `skills/testbotpro/SKILL.md` version sync.
 - `.agents/skills/testbotpro/SKILL.md`: adversarial test-writing flow for unit, property, and E2E tests.
 
 <!-- reporig:start -->

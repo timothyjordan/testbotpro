@@ -106,7 +106,7 @@ CI path (one provider call per test), never for the in-agent flow below.
 
 ## Install the skill
 
-Install the [agent skill](SKILL.md) with one command (delegates to `npx skills add timothyjordan/testbotpro --skill testbotpro` across 75+ coding agents, and works in read-only VMs without touching global npm directories):
+Install the [agent skill](skills/testbotpro/SKILL.md) with one command (delegates to `npx skills add timothyjordan/testbotpro --skill testbotpro` across 75+ coding agents, and works in read-only VMs without touching global npm directories):
 
 ```bash
 npx testbotpro install
@@ -246,7 +246,7 @@ already have a suite, these join it.
 Findings land in `.testbotpro/work/findings.{md,json,sarif}`. Every gate-worthy finding `report`
 confirms also lands in `.testbotpro/work/catches.{json,md}`, a persistent, append-only log across runs,
 so `testbotpro catches` always shows the running tally of bugs your regular test suite never ran. See
-[`SKILL.md`](SKILL.md) for the full agent flow, [`harness/claude/README.md`](harness/claude/README.md)
+[`skills/testbotpro/SKILL.md`](skills/testbotpro/SKILL.md) for the full agent flow, [`harness/claude/README.md`](harness/claude/README.md)
 for the exact subagent dispatch, and [`HOWITWORKS.md`](HOWITWORKS.md) for what each step is doing and
 why.
 

@@ -8,7 +8,7 @@ Releases are automated by `release-please` and npm Trusted Publishing (OIDC) in 
 2. On push to `main`, `release-please` opens or updates a Release PR that bumps:
    - `package.json` (`version`)
    - `CHANGELOG.md`
-   - `SKILL.md` (`metadata.version`, via `# x-release-please-start-version` markers)
+   - `skills/testbotpro/SKILL.md` (`metadata.version`, via `# x-release-please-start-version` markers)
    - `.agents/skills/testbotpro/SKILL.md` (`metadata.version`)
 3. Review the Release PR. Note that when `release-please` runs with the default `GITHUB_TOKEN`, GitHub does not automatically trigger `ci.yml` on the Release PR (add a `RELEASE_PLEASE_TOKEN` repository secret if branch protection requires PR checks on Release PRs). Regardless, the `publish` job runs `pnpm lint`, `pnpm typecheck`, and `pnpm test:unit` (including `test/version.test.ts`) before publishing.
 4. Merge the Release PR. `release-please` tags `v<version>` and creates a GitHub Release, then the `publish` job runs tests, upgrades `npm`, and runs `npm publish --provenance --access public` (which runs `prepublishOnly` to build `dist/`).

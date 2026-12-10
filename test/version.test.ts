@@ -8,7 +8,10 @@ const pkg = JSON.parse(
   readFileSync(fileURLToPath(new URL('../package.json', import.meta.url)), 'utf8'),
 ) as { name: string; version: string };
 
-const skillText = readFileSync(fileURLToPath(new URL('../SKILL.md', import.meta.url)), 'utf8');
+const skillText = readFileSync(
+  fileURLToPath(new URL('../skills/testbotpro/SKILL.md', import.meta.url)),
+  'utf8',
+);
 
 describe('version', () => {
   it('reads name and version from package.json (no drift)', () => {
