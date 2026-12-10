@@ -14,8 +14,9 @@ All of that value depends on where the claim came from.
 
 Ask a coding agent to test the code it just wrote and the cheapest path is to run the
 function, look at what comes out, and assert that. Nothing about this is malicious. It is
-the shortest route to a green suite, and a green suite is what it was asked for. But a
-test written that way is guaranteed to pass. It records the current behavior, bugs
+the shortest route to a green suite, and a green suite is what it was asked for.
+
+But a test written that way is guaranteed to pass. It records the current behavior, bugs
 included, and then guards the bug. If the function forgets to reject a malformed input,
 the test records that malformed input is accepted, and every future run confirms it. The
 bug becomes the oracle.
@@ -39,28 +40,26 @@ fail a build.
 
 ## Contents
 
-- [How testbotpro works](#how-testbotpro-works)
-  - [Why this exists](#why-this-exists)
-  - [Contents](#contents)
-  - [The one invariant](#the-one-invariant)
-  - [Who does what](#who-does-what)
-  - [What you end up with](#what-you-end-up-with)
-  - [1. Spec generation (the oracle)](#1-spec-generation-the-oracle)
-    - [Limitations of generated drafts](#limitations-of-generated-drafts)
-    - [Headings decide how much a claim can matter](#headings-decide-how-much-a-claim-can-matter)
-    - [Negative claims](#negative-claims)
-  - [2. The façade (the structural barrier)](#2-the-façade-the-structural-barrier)
-  - [3. Plan: the request file is the writer's entire universe](#3-plan-the-request-file-is-the-writers-entire-universe)
-  - [4. Isolation in the subagent](#4-isolation-in-the-subagent)
-  - [5. Judge: run against the real code, in a separate process](#5-judge-run-against-the-real-code-in-a-separate-process)
-  - [6. How it detects that the writer cheated or misfired](#6-how-it-detects-that-the-writer-cheated-or-misfired)
-  - [7. Stage 2 classifier, also blind](#7-stage-2-classifier-also-blind)
-  - [8. Confidence composition and the gate](#8-confidence-composition-and-the-gate)
-  - [9. The empirical proof](#9-the-empirical-proof)
-  - [10. How solid the barrier is](#10-how-solid-the-barrier-is)
-    - [The honest gaps](#the-honest-gaps)
-  - [The short version](#the-short-version)
-  - [Glossary](#glossary)
+- [Why this exists](#why-this-exists)
+- [The one invariant](#the-one-invariant)
+- [Who does what](#who-does-what)
+- [What you end up with](#what-you-end-up-with)
+- [1. Spec generation (the oracle)](#1-spec-generation-the-oracle)
+  - [Limitations of generated drafts](#limitations-of-generated-drafts)
+  - [Headings decide how much a claim can matter](#headings-decide-how-much-a-claim-can-matter)
+  - [Negative claims](#negative-claims)
+- [2. The façade (the structural barrier)](#2-the-façade-the-structural-barrier)
+- [3. Plan: the request file is the writer's entire universe](#3-plan-the-request-file-is-the-writers-entire-universe)
+- [4. Isolation in the subagent](#4-isolation-in-the-subagent)
+- [5. Judge: run against the real code, in a separate process](#5-judge-run-against-the-real-code-in-a-separate-process)
+- [6. How it detects that the writer cheated or misfired](#6-how-it-detects-that-the-writer-cheated-or-misfired)
+- [7. Stage 2 classifier, also blind](#7-stage-2-classifier-also-blind)
+- [8. Confidence composition and the gate](#8-confidence-composition-and-the-gate)
+- [9. The empirical proof](#9-the-empirical-proof)
+- [10. How solid the barrier is](#10-how-solid-the-barrier-is)
+  - [The honest gaps](#the-honest-gaps)
+- [The short version](#the-short-version)
+- [Glossary](#glossary)
 
 ## The one invariant
 
@@ -90,8 +89,8 @@ and it cannot see your code.
 Writing a test needs a model. The question is which one, and who pays for it. In the
 in-agent flow, no model runs inside the CLI at all: `spec`, `plan`, `judge`, and `report`
 assemble files, run vitest in a child process, and do arithmetic, and every step that
-needs judgment is handed to the host agent or to a subagent it spawns, billed to your
-existing Claude Code subscription.
+needs judgment is handed to the host agent or to a subagent it spawns, billed to the
+subscription you already have.
 
 There is a second path for CI, where no agent exists to hand the work to. There `generate`
 and `run` call a model provider directly, and that is the one place an API key is needed.
@@ -188,10 +187,10 @@ that claim (section 8).
 
 Authority is fixed in the spec before any test exists, so nothing downstream can raise it.
 The agent that writes a test cannot make its own claim count for more, and neither can the
-one that later classifies the failure. One failure, reproduced in every run and asserting only values the
-spec mentions, scores 0.85 under `## Acceptance criteria` and fails the build. The same
-failure scores 0.72 under `## Notes` and only gets reported. Same bug, same test,
-different heading.
+one that later classifies the failure. One failure, reproduced in every run, asserting
+only values the spec mentions, and classified at 0.85 confidence, scores 0.85 under
+`## Acceptance criteria` and fails the build. The same failure scores 0.72 under
+`## Notes` and only gets reported. Same bug, same test, different heading.
 
 This is why promoting claims matters. A scaffolded draft sits at authority 3 or weaker, so
 a spec left exactly as generated can report findings but can never block a build. Moving a
@@ -260,8 +259,10 @@ Two more details worth knowing:
   dropped.
 - **JSDoc survives deliberately.** A docstring is intent, not implementation, so it stays.
 
-The façade also handles `.d.ts` entries, JSDoc-typed JavaScript, and named re-export
-barrels up to depth 5. `export *` renames are dropped rather than guessed.
+The façade also handles `.d.ts` entries, JSDoc-typed JavaScript, named re-export barrels,
+and plain `export * from './mod'` re-exports up to depth 5. Namespace re-exports
+(`export * as ns`) and renamed re-exports (`export { a as b }`) are dropped rather than
+guessed.
 
 For the E2E modes the equivalent barrier is a rendered contract instead of a façade: the
 observable HTTP surface (routes, auth scheme, which seeded user owns what) or the
@@ -272,10 +273,11 @@ the request.
 ## 3. Plan: the request file is the writer's entire universe
 
 The `plan` step is deterministic and keyless. For every unit and every mode, it writes one
-request file (`src/pipeline/plan.ts`) with five fields:
+request file (`src/pipeline/plan.ts`) with six fields for unit targets (E2E targets omit
+`language`):
 
 ```json
-{ "unit": "...", "mode": "...", "specText": "...", "facade": "...", "importSpecifier": "@subject" }
+{ "unit": "...", "mode": "...", "language": "...", "specText": "...", "facade": "...", "importSpecifier": "@subject" }
 ```
 
 Here is a real one, produced by running `plan` against the `clamp` example that ships in
@@ -285,6 +287,7 @@ this repo:
 {
   "unit": "clamp",
   "mode": "adversarial",
+  "language": "typescript",
   "specText": "# clamp\n\n> Constrain a number to the inclusive range [min, max].\n\n## Should\n- return the value unchanged when it is within [min, max]\n- return min when the value is below min\n- return max when the value is above max\n\n## Should not\n- never return a value greater than max\n- never return a value less than min\n",
   "facade": "/** Constrain a number to the inclusive range [min, max]. */\nexport declare function clamp(value: number, min: number, max: number): number;",
   "importSpecifier": "@subject"
@@ -330,12 +333,12 @@ sees these requests.
 Whether the barrier is structural depends on the agent driving it, so testbotpro asks. `npx testbotpro capabilities --harness <id>` (for example, `claude-code` or `antigravity`) reads a declared capability
 table (`harness/common/capabilities.json`, `src/harness/capabilities.ts`):
 
-```json
-"claude-code":       { "cleanSubagent": true,  "fileDeny": true,  "confidenceCap": 1.0 }
-"antigravity":       { "cleanSubagent": true,  "fileDeny": false, "confidenceCap": 1.0 }
-"codex" / "cursor":  { "cleanSubagent": false, "fileDeny": false, "confidenceCap": 0.7 }
-"unknown":           { "cleanSubagent": false, "fileDeny": false, "confidenceCap": 0.6 }
-```
+| Harness | `cleanSubagent` | `fileDeny` | `confidenceCap` |
+| --- | --- | --- | --- |
+| `claude-code` | `true` | `true` | `1.0` |
+| `antigravity` | `true` | `false` | `1.0` |
+| `codex` / `cursor` | `false` | `false` | `0.7` |
+| `unknown` | `false` | `false` | `0.6` |
 
 An unrecognized agent falls back to `unknown`, the most cautious row. The confidence cap
 is what gives that row teeth. On an agent that cannot isolate a subagent, every finding is
@@ -372,11 +375,20 @@ mechanical triage (`src/pipeline/judge.ts`).
 
 ## 6. How it detects that the writer cheated or misfired
 
-These are mechanical checks on the test file the subagent produced, all in one place
-(`src/triage/mechanical.ts`). Each one looks at what the test did and what the runner
-printed. No model is asked to grade anyone's honesty.
+These are mechanical checks on the test file the subagent produced
+(`src/triage/mechanical.ts` and `src/triage/importLint.ts`). Each one looks at what the
+test did and what the runner printed. No model is asked to grade anyone's honesty.
 
-**Spec-fidelity lint** is the cheat detector. It collects every literal value the test
+**Barrier-bypass lint** catches direct source access (`src/triage/importLint.ts`, wired
+into `src/pipeline/judge.ts`). It inspects the TypeScript AST for module specifiers or
+filesystem reads that bypass the sandbox alias (`@subject`, `@target`, or `@cli`):
+absolute POSIX or Windows paths, `file://` URLs, `../` escapes, dynamic `import()`,
+`require()`, `vi.mock`/`vi.importActual` calls, and `fs` reads targeting the subject path.
+Any violation caps the unit's findings at 0.5 (`BARRIER_BYPASS_CONFIDENCE_CAP`) and skips
+Stage-2 classification, so a bypassed test reports as a warning and can never block a
+build.
+
+**Spec-fidelity lint** is the assertion-level cheat detector. It collects every literal value the test
 asserts on and flags any that appears nowhere in the spec. The reasoning is simple: a test
 derived from the spec asserts the spec's expected values, while a test that transcribed
 the implementation asserts values the spec never mentions. Unsupported literals multiply
@@ -405,7 +417,8 @@ bug.
 
 **Seed lint.** A property-based assertion with no fixed seed draws different inputs every
 run, so it can fail once and pass the next time. The finding carries a note explaining why
-the flake demotion probably hit it (`src/pipeline/judge.ts`).
+the flake demotion probably hit it (`src/languages/typescript.ts`, called from
+`src/pipeline/judge.ts`).
 
 ## 7. Stage 2 classifier, also blind
 
@@ -478,17 +491,19 @@ The barrier is five layers, and they are not equally strong. Knowing which is wh
 difference between trusting this and trusting it blindly.
 
 1. **The request is built mechanically.** The compiler strips the bodies, the request file
-   carries five fields, and your implementation path is written to a separate manifest that
-   the test writer never receives. No model takes part in deciding what the writer sees, so
-   the implementation is not in the artifact at all. This layer holds absolutely.
+   carries six fields for unit targets (five for E2E), and your implementation path is
+   written to a separate manifest that the test writer never receives. No model takes part
+   in deciding what the writer sees, so the implementation is not in the artifact at all.
+   This layer holds absolutely.
 2. **The subagent starts empty.** Its context contains one request file path and nothing
    else, which is real isolation rather than a policy. What it does not do is prevent the
    subagent from opening a file on its own initiative.
 3. **The prompt forbids looking.** "Read ONLY this file", "Do NOT open, read, or infer the
    implementation." An instruction, with the weight an instruction carries.
-4. **Peeking leaves a trace.** The fidelity lint flags asserted values that appear nowhere
-   in the spec, which is what a test transcribed from the implementation looks like. This
-   is the backstop, and it works after the fact rather than preventing anything.
+4. **Peeking leaves a trace.** Static barrier-bypass linting flags literal bypass imports
+   and direct `fs` reads of the subject (capping findings at 0.5 and skipping Stage 2),
+   and fidelity lint flags asserted values that appear nowhere in the spec. Both are
+   backstops that work after the fact rather than preventing a read.
 5. **No isolation means no gate.** On an agent that cannot spawn a clean subagent, every
    finding is capped below 0.8, so the run reports but cannot fail a build.
 
@@ -500,28 +515,29 @@ enough.
 
 ### The honest gaps
 
-Three parts of the barrier hold because of how the system is built, and nothing checks
-them:
+Two parts of the barrier hold because of how the system is built, and nothing verifies
+them at runtime:
 
-1. **A generated test could reach the implementation by absolute path.** Relative imports
-   break on their own, since the test runs from a temp directory with a random name, but an
-   absolute path would resolve and no check looks for one. The defense today is that the
-   subagent was never told the path. Tracked as
-   [TJ-1601](https://linear.app/timothyjordan/issue/TJ-1601/lint-generated-tests-for-absolute-path-imports-that-bypass-the-subject).
-2. **`fileDeny: true` for claude-code is a declared value.** The capability table says the
+1. **`fileDeny: true` for claude-code is a declared value.** The capability table says the
    harness can deny file reads; a run never verifies it. The isolation that actually holds
    is the empty subagent context and the request-only prompt.
-3. **The host agent writes the spec with your implementation in its context.** `SKILL.md`
+2. **The host agent writes the spec with your implementation in its context.** `SKILL.md`
    calls this barrier honesty: every claim has to trace to stated intent, and the spec is
    shown to you before anything runs, so you can see the oracle.
 
+Note also the scope of static barrier linting (`src/triage/importLint.ts`): it catches
+literal absolute paths, `file://` URLs, `../` escapes, dynamic imports with static
+specifiers, and direct `fs` reads of the subject path, not obfuscated or computed runtime
+paths.
+
 ## The short version
 
-The compiler strips the bodies. The request file gives the test writer the spec and the
-signature and nothing else. The subagent starts with an empty context. The real code runs
-only after the test is written, in a separate process. Then the fidelity lint,
-reproduction, and claim authority turn "did it cheat" into a number, and that number
-decides whether it can fail a build.
+First, the compiler strips every function body. `plan` then writes a request file giving
+the test writer the spec and signature and nothing else, and a fresh subagent starts with
+an empty context to author the tests. Only after the tests are written does `judge` mount
+the real code in a separate process. Barrier-bypass lint, fidelity lint, reproduction, and
+claim authority turn "did it cheat or flake" into a number, and that number decides
+whether a finding can fail a build.
 
 ## Glossary
 
@@ -562,8 +578,8 @@ surface, with no app source.
 writer's view: the façade, the request file, the clean subagent, and running the real code
 only after the test is written.
 
-**Request file.** The four-field JSON handed to the test writer (`unit`, `mode`,
-`specText`, `facade`, plus the import specifier). Its entire universe.
+**Request file.** The JSON handed to the test writer (`unit`, `mode`, `specText`,
+`facade`, and `importSpecifier`, plus `language` on unit targets). Its entire universe.
 
 **Host agent.** The coding agent driving testbotpro (Claude Code, for example). It writes
 the spec, runs the CLI, spawns the test writers, and classifies failures. It has read your
