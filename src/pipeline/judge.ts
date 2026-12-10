@@ -7,13 +7,14 @@ import { DEFAULT_LANGUAGE_ID, getLanguageAdapter } from '../languages/registry.j
 import { seedLint } from '../languages/typescript.js';
 import { renderFindingsMarkdown } from '../report/markdown.js';
 import { renderSarif } from '../report/sarif.js';
-import { findProjectRoot, type TestRunResult } from '../sandbox/execute.js';
+import { findProjectRoot, sanitizeFailureMessage, type TestRunResult } from '../sandbox/execute.js';
 import { runGeneratedBrowserTest } from '../sandbox/executeBrowser.js';
 import { runGeneratedCLITest } from '../sandbox/executeCLI.js';
 import { runGeneratedE2ETest } from '../sandbox/executeE2E.js';
 import { parseSpecMarkdown } from '../spec/load.js';
 import { BARRIER_BYPASS_CONFIDENCE_CAP, importBarrierLint } from '../triage/importLint.js';
 import { triage } from '../triage/mechanical.js';
+import type { Finding } from '../triage/types.js';
 import { readManifest } from './manifest.js';
 import { buildObservations } from './observe.js';
 import type { GenerationRequestFile, JudgeResult, JudgeUnitResult } from './types.js';
@@ -98,28 +99,51 @@ export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
       barrierViolations.length > 0
         ? Math.min(opts.confidenceCap ?? 1, BARRIER_BYPASS_CONFIDENCE_CAP)
         : (opts.confidenceCap ?? 1);
-    const findings = capFindingsConfidence(
-      triage({
-        unit: u.unit,
-        observations: buildObservations(runs),
-        testCode,
-        specText,
-        ...(adapter
-          ? {
-              extractBlocks: (code) => adapter.extractTestBlocks(code),
-              classifyFailure: adapter.classifyFailure
-                ? (msg) => adapter.classifyFailure!(msg)
-                : () => undefined,
-            }
-          : {}),
-      }),
-      effectiveCap,
-    ).map((f, i) => ({
-      ...f,
-      mode: u.mode,
-      id: `${u.unit}.${u.mode}.${i}`,
-      ...(notes.length > 0 ? { notes } : {}),
-    }));
+    let findings: Finding[];
+    if (runs.length > 0 && runs.every((r) => !r.ran)) {
+      const firstError = runs.find((r) => r.error)?.error ?? 'test runner failed to execute';
+      const sanitizedError = u.impl
+        ? sanitizeFailureMessage(firstError, u.impl, projectRoot)
+        : firstError;
+      findings = [
+        {
+          unit: u.unit,
+          mode: u.mode,
+          id: `${u.unit}.${u.mode}.0`,
+          testName: '(test runner)',
+          classification: 'environment',
+          failedRuns: runs.length,
+          totalRuns: runs.length,
+          failureMessage: sanitizedError,
+          specFidelity: { assertedLiterals: [], unsupportedLiterals: [] },
+          confidence: Math.min(0.3, effectiveCap),
+          ...(notes.length > 0 ? { notes } : {}),
+        },
+      ];
+    } else {
+      findings = capFindingsConfidence(
+        triage({
+          unit: u.unit,
+          observations: buildObservations(runs),
+          testCode,
+          specText,
+          ...(adapter
+            ? {
+                extractBlocks: (code) => adapter.extractTestBlocks(code),
+                classifyFailure: adapter.classifyFailure
+                  ? (msg) => adapter.classifyFailure!(msg)
+                  : () => undefined,
+              }
+            : {}),
+        }),
+        effectiveCap,
+      ).map((f, i) => ({
+        ...f,
+        mode: u.mode,
+        id: `${u.unit}.${u.mode}.${i}`,
+        ...(notes.length > 0 ? { notes } : {}),
+      }));
+    }
     units.push({ unit: u.unit, mode: u.mode, impl: subject, findings, testsPresent: true });
 
     // Stage-2 handshake: one classification request per candidate bug, holding
@@ -130,6 +154,10 @@ export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
     const claims = parseSpecMarkdown(specText).claims;
     for (const f of findings) {
       if (f.classification !== 'candidate-bug') continue;
+      const sanitizedFailure =
+        f.failureMessage && u.impl
+          ? sanitizeFailureMessage(f.failureMessage, u.impl, projectRoot)
+          : f.failureMessage;
       const classifyRequest: ClassifyRequestFile = {
         findingId: f.id!,
         unit: u.unit,
@@ -139,7 +167,7 @@ export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
         claims,
         facade: request.facade,
         testCode,
-        failureMessage: f.failureMessage,
+        failureMessage: sanitizedFailure,
         reproduction: { failedRuns: f.failedRuns, totalRuns: f.totalRuns },
         specFidelity: f.specFidelity,
         responsePath: join('classify', 'responses', `${f.id}.json`),

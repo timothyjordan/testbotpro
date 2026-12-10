@@ -1,0 +1,73 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const HOOK_SCRIPT = fileURLToPath(
+  new URL('../harness/claude/hooks/stop-testbotpro.mjs', import.meta.url),
+);
+
+function initTempGitRepo(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'tbp-stop-hook-'));
+  execFileSync('git', ['init'], { cwd: dir, stdio: 'ignore' });
+  execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: dir, stdio: 'ignore' });
+  execFileSync('git', ['config', 'user.name', 'Test User'], { cwd: dir, stdio: 'ignore' });
+  writeFileSync(join(dir, 'app.js'), 'export const v = 1;\n', 'utf8');
+  execFileSync('git', ['add', 'app.js'], { cwd: dir, stdio: 'ignore' });
+  execFileSync('git', ['commit', '-m', 'init'], { cwd: dir, stdio: 'ignore' });
+  return dir;
+}
+
+function runHook(cwd: string, env: Record<string, string | undefined> = {}): string {
+  return execFileSync(process.execPath, [HOOK_SCRIPT], {
+    cwd,
+    encoding: 'utf8',
+    env: { ...process.env, ...env },
+  });
+}
+
+describe('stop-testbotpro hook (AUD-021)', () => {
+  it('detects modified .js and untracked .ts files while excluding .spec.ts, .test.ts, and .d.ts', () => {
+    const dir = initTempGitRepo();
+    try {
+      writeFileSync(join(dir, 'app.js'), 'export const v = 2;\n', 'utf8');
+      writeFileSync(join(dir, 'new-module.ts'), 'export const x = 1;\n', 'utf8');
+      writeFileSync(join(dir, 'new-module.spec.ts'), 'export {};\n', 'utf8');
+      writeFileSync(join(dir, 'new-module.test.ts'), 'export {};\n', 'utf8');
+      writeFileSync(join(dir, 'types.d.ts'), 'export type T = number;\n', 'utf8');
+
+      const stdout = runHook(dir);
+      const parsed = JSON.parse(stdout) as { systemMessage: string };
+      expect(parsed.systemMessage).toContain('app.js');
+      expect(parsed.systemMessage).toContain('new-module.ts');
+      expect(parsed.systemMessage).not.toContain('new-module.spec.ts');
+      expect(parsed.systemMessage).not.toContain('new-module.test.ts');
+      expect(parsed.systemMessage).not.toContain('types.d.ts');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects leading-dash and shell-metacharacter TESTBOTPRO_BASE_REF values safely', () => {
+    const dir = initTempGitRepo();
+    try {
+      writeFileSync(join(dir, 'app.js'), 'export const v = 2;\n', 'utf8');
+      const marker = join(dir, 'pwned');
+
+      const dashOut = runHook(dir, { TESTBOTPRO_BASE_REF: '--output=pwned' });
+      expect(dashOut.trim()).toBe('');
+      expect(existsSync(marker)).toBe(false);
+
+      const metaOut = runHook(dir, { TESTBOTPRO_BASE_REF: `HEAD; touch ${marker}` });
+      expect(metaOut.trim()).toBe('');
+      expect(existsSync(marker)).toBe(false);
+
+      const newlineOut = runHook(dir, { TESTBOTPRO_BASE_REF: 'HEAD\n--stat' });
+      expect(newlineOut.trim()).toBe('');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

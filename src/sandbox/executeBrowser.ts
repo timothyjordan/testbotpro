@@ -2,7 +2,9 @@ import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { bootApp } from '../e2e/appProcess.js';
 import type { E2ETargetSpec } from '../e2e/contract.js';
 import { findProjectRoot, type TestRunResult } from './execute.js';
@@ -16,6 +18,39 @@ export interface RunGeneratedBrowserTestOptions {
   keepArtifacts?: boolean;
 }
 
+async function loadPlaywrightTest(
+  cwd: string = process.cwd(),
+): Promise<typeof import('@playwright/test') | undefined> {
+  try {
+    return await import('@playwright/test');
+  } catch {
+    // Fall back to resolving @playwright/test from the user's workspace (cwd).
+  }
+  try {
+    const cwdRequire = createRequire(join(cwd, 'package.json'));
+    const resolved = cwdRequire.resolve('@playwright/test');
+    return (await import(pathToFileURL(resolved).href)) as typeof import('@playwright/test');
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Locate the Playwright CLI binary, checking testbotpro's own projectRoot first
+ * and falling back to the user's workspace (cwd) when installed there instead.
+ */
+export function resolvePlaywrightBin(
+  projectRoot: string,
+  cwd: string = process.cwd(),
+): { bin: string; cwd: string } | undefined {
+  const binName = process.platform === 'win32' ? 'playwright.cmd' : 'playwright';
+  const ownBin = join(projectRoot, 'node_modules', '.bin', binName);
+  if (existsSync(ownBin)) return { bin: ownBin, cwd: projectRoot };
+  const cwdBin = join(cwd, 'node_modules', '.bin', binName);
+  if (existsSync(cwdBin)) return { bin: cwdBin, cwd };
+  return undefined;
+}
+
 /**
  * Is a Playwright browser actually installed? The browser path is OPTIONAL: when
  * the browser cannot be launched (common in headless CI without
@@ -23,10 +58,11 @@ export interface RunGeneratedBrowserTestOptions {
  * than failing. Authorization invariants live in the HTTP path, so the
  * security-critical coverage never depends on this.
  */
-export async function browserAvailable(): Promise<boolean> {
+export async function browserAvailable(cwd: string = process.cwd()): Promise<boolean> {
   try {
-    const { chromium } = await import('@playwright/test');
-    const path = chromium.executablePath();
+    const pw = await loadPlaywrightTest(cwd);
+    if (!pw) return false;
+    const path = pw.chromium.executablePath();
     return typeof path === 'string' && existsSync(path);
   } catch {
     return false;
@@ -108,8 +144,15 @@ async function runPlaywright(
   resultPath: string,
 ): Promise<TestRunResult> {
   await rm(resultPath, { force: true });
-  const bin = join(projectRoot, 'node_modules', '.bin', 'playwright');
-  const stderr = await spawnPlaywright(bin, ['test', '--config', configPath], projectRoot);
+  const resolved = resolvePlaywrightBin(projectRoot);
+  if (!resolved) {
+    return {
+      ran: false,
+      error: 'playwright CLI binary not found in project or workspace node_modules/.bin',
+      cases: [],
+    };
+  }
+  const stderr = await spawnPlaywright(resolved.bin, ['test', '--config', configPath], resolved.cwd);
   if (!existsSync(resultPath)) {
     return { ran: false, error: stderr.trim() || 'playwright produced no result file', cases: [] };
   }

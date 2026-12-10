@@ -94,9 +94,8 @@ export function renderFindingsMarkdown(findings: Finding[]): string {
   if (environment.length > 0) {
     lines.push('<details><summary>Demoted as environment failures</summary>', '');
     for (const f of environment) {
-      lines.push(
-        `- ${f.unit} — ${f.testName}` + (f.classifier?.rationale ? `: ${f.classifier.rationale}` : ''),
-      );
+      const detail = f.classifier?.rationale ?? f.failureMessage?.split('\n', 1)[0];
+      lines.push(`- ${f.unit} — ${f.testName}` + (detail ? `: ${detail}` : ''));
     }
     lines.push('', '</details>', '');
   }

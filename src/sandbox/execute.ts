@@ -2,8 +2,8 @@ import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /** The import specifier the test-writer uses to reach the unit under test. */
 export const SUBJECT_SPECIFIER = '@subject';
@@ -76,7 +76,63 @@ export async function runGeneratedTest(opts: RunGeneratedTestOptions): Promise<T
   const result = await runVitestConfig(workDir, configPath);
 
   if (!opts.keepArtifacts) await rm(workDir, { recursive: true, force: true });
-  return result;
+  return sanitizeTestRunResult(result, subjectAbs, projectRoot);
+}
+
+const STACK_FRAME_RE = /^\s*(?:at\s+|❯\s*)/;
+
+/**
+ * Strip stack frames and paths referencing the implementation file so neither
+ * runner output nor stage-2 classification requests leak the subject's path or
+ * internal stack frames while keeping assertion messages intact.
+ */
+export function sanitizeFailureMessage(
+  message: string,
+  subjectPath: string,
+  rootDir: string = findProjectRoot(),
+): string {
+  const subjectAbs = resolve(subjectPath);
+  const subjectSlash = subjectAbs.replace(/\\/g, '/');
+  const subjectUrl = pathToFileURL(subjectAbs).href;
+  const relFromRoot = relative(rootDir, subjectAbs).replace(/\\/g, '/');
+  const relFromCwd = relative(process.cwd(), subjectAbs).replace(/\\/g, '/');
+
+  const rawNeedles = [subjectUrl, subjectAbs, subjectSlash];
+  if (relFromRoot && !relFromRoot.startsWith('..')) rawNeedles.push(relFromRoot);
+  if (relFromCwd && !relFromCwd.startsWith('..')) rawNeedles.push(relFromCwd);
+  const needles = [...new Set(rawNeedles)].filter(Boolean).sort((a, b) => b.length - a.length);
+
+  const sanitizedLines: string[] = [];
+  for (const line of message.split('\n')) {
+    const referencesSubject = needles.some((n) => line.includes(n));
+    if (referencesSubject && STACK_FRAME_RE.test(line)) {
+      continue;
+    }
+    let next = line;
+    if (referencesSubject) {
+      for (const n of needles) {
+        next = next.split(n).join(SUBJECT_SPECIFIER);
+      }
+    }
+    sanitizedLines.push(next);
+  }
+  return sanitizedLines.join('\n').trim();
+}
+
+function sanitizeTestRunResult(
+  result: TestRunResult,
+  subjectAbs: string,
+  projectRoot: string,
+): TestRunResult {
+  return {
+    ...result,
+    ...(result.error ? { error: sanitizeFailureMessage(result.error, subjectAbs, projectRoot) } : {}),
+    cases: result.cases.map((c) =>
+      c.failureMessage
+        ? { ...c, failureMessage: sanitizeFailureMessage(c.failureMessage, subjectAbs, projectRoot) }
+        : c,
+    ),
+  };
 }
 
 /**

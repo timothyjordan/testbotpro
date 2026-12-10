@@ -11,16 +11,43 @@
 //         "command": "node harness/claude/hooks/stop-testbotpro.mjs" } ] }
 //     ]
 //   }
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
+
+const SOURCE_GLOBS = ['*.ts', '*.tsx', '*.js', '*.jsx', '*.mjs', '*.cjs'];
+
+function isValidBaseRef(ref) {
+  return typeof ref === 'string' && ref.length > 0 && !ref.startsWith('-') && !/[\0\r\n]/.test(ref);
+}
+
+function isSourceFile(filePath) {
+  return (
+    Boolean(filePath) &&
+    !filePath.includes('.test.') &&
+    !filePath.includes('.spec.') &&
+    !filePath.endsWith('.d.ts') &&
+    !filePath.endsWith('.d.mts') &&
+    !filePath.endsWith('.d.cts')
+  );
+}
 
 function changedSourceFiles() {
+  const base = process.env.TESTBOTPRO_BASE_REF || 'HEAD';
+  if (!isValidBaseRef(base)) return [];
   try {
-    const base = process.env.TESTBOTPRO_BASE_REF || 'HEAD';
-    const out = execSync(`git diff --name-only ${base} -- '*.ts' '*.tsx'`, {
+    const diffOut = execFileSync('git', ['diff', '--name-only', base, '--', ...SOURCE_GLOBS], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
     });
-    return out.split('\n').filter((f) => f && !f.includes('.test.') && !f.endsWith('.d.ts'));
+    const untrackedOut = execFileSync(
+      'git',
+      ['ls-files', '--others', '--exclude-standard', '--', ...SOURCE_GLOBS],
+      {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      },
+    );
+    const combined = [...diffOut.split('\n'), ...untrackedOut.split('\n')].filter(isSourceFile);
+    return [...new Set(combined)];
   } catch {
     return [];
   }
