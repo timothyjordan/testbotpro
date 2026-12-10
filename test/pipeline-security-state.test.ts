@@ -386,16 +386,30 @@ describe('AUD-018: extractTestCode outer-fence parsing and single invocation', (
     expect(extractTestCode(extractTestCode(fenced, 'ts'), 'ts')).toBe(inner);
   });
 
-  it('does not absorb a trailing bash block after a fenced ts block', () => {
+  it('does not absorb a trailing bash block after prose with inline backticks or parens', () => {
     const tsBody = "import { it, expect } from 'vitest';\nit('works', () => expect(1).toBe(1));";
     const response = [
       'Here is the test file:',
       '```ts',
       tsBody,
       '```',
-      'Run it with:',
+      'Run it with `pnpm vitest` (requires Node 22):',
       '```bash',
       'pnpm vitest',
+      '```',
+    ].join('\n');
+    expect(extractTestCode(response, 'ts')).toBe(tsBody);
+  });
+
+  it('does not absorb an untagged trailing output block after a fenced ts block', () => {
+    const tsBody = "import { it, expect } from 'vitest';\nit('works', () => expect(1).toBe(1));";
+    const response = [
+      '```ts',
+      tsBody,
+      '```',
+      'Expected output:',
+      '```',
+      'PASS 1 passed',
       '```',
     ].join('\n');
     expect(extractTestCode(response, 'ts')).toBe(tsBody);

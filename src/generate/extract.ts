@@ -49,11 +49,41 @@ const FENCE_SCAN_CODE_START_RE =
 const NON_TS_CODE_START_RE =
   /^\s*(?:from\s+\S+\s+import\s|def\s|package\s|func\s|use\s|fn\s|pub\s|#\[)/;
 
+function countBackticksOutsideFences(lines: string[], start: number, end: number): number {
+  let count = 0;
+  for (let i = start; i < end; i++) {
+    const line = lines[i]!;
+    if (OPEN_FENCE_LINE_RE.test(line)) continue;
+    for (let c = 0; c < line.length; c++) {
+      if (line[c] === '`') count++;
+    }
+  }
+  return count;
+}
+
+/**
+ * True when a line between two fences looks like prose/blank separator rather
+ * than a continuation of code (allows inline backtick code spans and parens
+ * like "Run it with `pnpm vitest` (Node 22):").
+ */
+function isProseBetweenFences(line: string): boolean {
+  const t = line.trim();
+  if (t === '') return true;
+  if (FENCE_SCAN_CODE_START_RE.test(line)) return false;
+  if (/[;{}]$/.test(t)) return false;
+  let backticks = 0;
+  for (let i = 0; i < t.length; i++) {
+    if (t[i] === '`') backticks++;
+  }
+  if (backticks % 2 !== 0) return false;
+  return true;
+}
+
 /**
  * Find the closing fence for an outer opening fence at `openIdx`, preserving
  * embedded triple-backtick fixtures inside the code while excluding trailing
- * non-test fenced blocks (such as a `bash` run snippet) that follow the test
- * block after prose.
+ * non-test or untagged fenced blocks (such as a `bash` run snippet or an
+ * "Expected output:" block) that follow the test block after prose.
  */
 function findOuterClosingFence(
   lines: string[],
@@ -71,21 +101,17 @@ function findOuterClosingFence(
     }
     if (lastClose === -1) return -1;
 
-    // Check whether `lastClose` closes a trailing non-test fenced block that
-    // follows an earlier closing fence separated only by prose/blank lines.
+    // Check whether `lastClose` closes a trailing non-test or untagged fenced
+    // block that follows an earlier closing fence separated only by prose.
     let trailingOpen = -1;
     for (let k = lastClose - 1; k > openIdx; k--) {
-      if (CLOSE_FENCE_LINE_RE.test(lines[k]!)) break;
       const m = OPEN_FENCE_LINE_RE.exec(lines[k]!);
       if (m) {
         const tag = (m[1] ?? '').toLowerCase();
-        if (
-          tag.length > 0 &&
-          NON_TEST_FENCE_TAGS.has(tag) &&
-          !(acceptedPreferred && acceptedPreferred.has(tag))
-        ) {
-          trailingOpen = k;
-        }
+        const isTrailingTag =
+          tag === '' ||
+          (NON_TEST_FENCE_TAGS.has(tag) && !(acceptedPreferred && acceptedPreferred.has(tag)));
+        if (isTrailingTag) trailingOpen = k;
         break;
       }
     }
@@ -97,9 +123,12 @@ function findOuterClosingFence(
           prevClose = p;
           break;
         }
-        if (!isTrailingProse(lines[p]!)) break;
+        if (!isProseBetweenFences(lines[p]!)) break;
       }
-      if (prevClose !== -1) {
+      if (
+        prevClose !== -1 &&
+        countBackticksOutsideFences(lines, openIdx + 1, prevClose) % 2 === 0
+      ) {
         searchEnd = prevClose;
         continue;
       }
