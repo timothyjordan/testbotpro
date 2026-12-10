@@ -34,10 +34,14 @@ function changedSourceFiles() {
   const base = process.env.TESTBOTPRO_BASE_REF || 'HEAD';
   if (!isValidBaseRef(base)) return [];
   try {
-    const diffOut = execFileSync('git', ['diff', '--name-only', base, '--', ...SOURCE_GLOBS], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    });
+    const diffOut = execFileSync(
+      'git',
+      ['diff', '--name-only', '--relative', base, '--', ...SOURCE_GLOBS],
+      {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      },
+    );
     const untrackedOut = execFileSync(
       'git',
       ['ls-files', '--others', '--exclude-standard', '--', ...SOURCE_GLOBS],

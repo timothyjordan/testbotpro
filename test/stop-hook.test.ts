@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -66,6 +66,28 @@ describe('stop-testbotpro hook (AUD-021)', () => {
 
       const newlineOut = runHook(dir, { TESTBOTPRO_BASE_REF: 'HEAD\n--stat' });
       expect(newlineOut.trim()).toBe('');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('uses consistent cwd-relative paths when run from a repo subdirectory', () => {
+    const dir = initTempGitRepo();
+    try {
+      const subDir = join(dir, 'packages', 'pkg-a');
+      mkdirSync(subDir, { recursive: true });
+      writeFileSync(join(subDir, 'tracked.ts'), 'export const a = 1;\n', 'utf8');
+      execFileSync('git', ['add', 'packages/pkg-a/tracked.ts'], { cwd: dir, stdio: 'ignore' });
+      execFileSync('git', ['commit', '-m', 'add pkg-a'], { cwd: dir, stdio: 'ignore' });
+
+      writeFileSync(join(subDir, 'tracked.ts'), 'export const a = 2;\n', 'utf8');
+      writeFileSync(join(subDir, 'untracked.ts'), 'export const b = 1;\n', 'utf8');
+
+      const stdout = runHook(subDir);
+      const parsed = JSON.parse(stdout) as { systemMessage: string };
+      expect(parsed.systemMessage).toContain('  - tracked.ts');
+      expect(parsed.systemMessage).toContain('  - untracked.ts');
+      expect(parsed.systemMessage).not.toContain('packages/pkg-a/');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
