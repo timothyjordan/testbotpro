@@ -89,7 +89,7 @@ targets file `<project>/.testbotpro/targets.json`:
 [{ "unit": "clamp", "impl": "/abs/path/src/clamp.ts", "spec": "/abs/path/.testbotpro/specs/clamp.md" }]
 ```
 
-For non-TypeScript projects (Python, Go, Rust, Ruby, etc.), use E2E targets with `kind: "e2e-http"` (for HTTP or browser apps) or `kind: "e2e-cli"` (for CLIs); see `examples/targets.e2e-http.example.json` and `examples/targets.e2e-cli.example.json`. Sandboxed E2E apps and CLIs receive only a minimal allowlisted host environment (`PATH`, `HOME`, `TMPDIR`, `NODE_ENV`, `CI`, `LANG`, etc.); pass any additional literal environment variables required by the target via `app.env` or `cli.env`.
+For non-TypeScript projects (Python, Go, Rust, Ruby, etc.), use E2E targets with `kind: "e2e-http"` (for HTTP or browser apps) or `kind: "e2e-cli"` (for CLIs); see `examples/targets.e2e-http.example.json` and `examples/targets.e2e-cli.example.json`. Sandboxed unit tests and E2E apps/CLIs receive only a minimal allowlisted host environment (`PATH`, `HOME`, `TMPDIR`, `NODE_ENV`, `CI`, `LANG`, etc.); pass any additional literal environment variables required by the target via `env` (unit targets), `app.env`, or `cli.env`.
 
 Show the user the spec you wrote before proceeding, so the oracle is visible.
 Barrier honesty: you may have seen impl-adjacent context (types, the diff). That is

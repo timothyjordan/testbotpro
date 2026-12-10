@@ -43,6 +43,8 @@ export interface RunGeneratedTestOptions {
   keepArtifacts?: boolean;
   /** Max time to wait for Vitest to finish in ms. Default: 300_000 (or TESTBOTPRO_RUN_TIMEOUT_MS). */
   timeoutMs?: number;
+  /** Optional explicit environment variables merged on top of the sandbox allowlist. */
+  env?: Record<string, string>;
 }
 
 /** Locate the project root (nearest ancestor with node_modules) from this file. */
@@ -85,7 +87,7 @@ export async function runGeneratedTest(opts: RunGeneratedTestOptions): Promise<T
       'utf8',
     );
 
-    return await runVitestConfig(workDir, configPath, opts.timeoutMs);
+    return await runVitestConfig(workDir, configPath, opts.timeoutMs, opts.env);
   } finally {
     if (!opts.keepArtifacts) await rm(workDir, { recursive: true, force: true });
   }
@@ -104,6 +106,7 @@ export async function runVitestConfig(
   workDir: string,
   configPath: string,
   timeoutMs?: number,
+  env?: Record<string, string>,
 ): Promise<TestRunResult> {
   const effectiveTimeoutMs = resolveRunTimeoutMs(timeoutMs);
   const projectRoot = findProjectRoot();
@@ -117,6 +120,7 @@ export async function runVitestConfig(
     ['run', '--root', workDir, '--config', configPath, '--reporter', reporterPath],
     projectRoot,
     effectiveTimeoutMs,
+    env,
   );
   if (timedOut) {
     await rm(resultPath, { force: true });
@@ -187,8 +191,9 @@ function spawnVitest(
   args: string[],
   cwd: string,
   timeoutMs: number,
+  extraEnv?: Record<string, string>,
 ): Promise<{ code: number; stderr: string; timedOut: boolean }> {
-  const childEnv = buildSandboxEnv();
+  const childEnv = buildSandboxEnv(extraEnv);
   const detached = process.platform !== 'win32';
 
   return new Promise((resolvePromise) => {
@@ -208,20 +213,34 @@ function spawnVitest(
       resolvePromise(result);
     };
 
+    const finishTimeout = () => {
+      child.stdout?.destroy();
+      child.stderr?.destroy();
+      finish({ code: 124, stderr, timedOut: true });
+    };
+
     const timeoutTimer = setTimeout(() => {
       timedOut = true;
       signalChild(child, 'SIGTERM', detached);
       killTimer = setTimeout(() => {
         signalChild(child, 'SIGKILL', detached);
+        finishTimeout();
       }, Math.min(2_000, Math.max(100, timeoutMs)));
     }, timeoutMs);
 
     child.stderr.on('data', (d: Buffer) => (stderr += d.toString()));
     child.stdout.resume();
+    child.on('exit', () => {
+      if (timedOut) finishTimeout();
+    });
     child.on('close', (code, signal) => {
       // Reap any lingering grandchildren left in the detached Vitest process group.
       if (detached) signalChild(child, 'SIGKILL', true);
-      finish({ code: timedOut ? 124 : exitCodeFromClose(code, signal), stderr, timedOut });
+      if (timedOut) {
+        finishTimeout();
+        return;
+      }
+      finish({ code: exitCodeFromClose(code, signal), stderr, timedOut: false });
     });
     child.on('error', (err) => finish({ code: 1, stderr: String(err), timedOut }));
   });

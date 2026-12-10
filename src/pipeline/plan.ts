@@ -119,7 +119,7 @@ export async function runPlan(opts: PlanOptions): Promise<Manifest> {
           specText,
           facade,
           importSpecifier: adapter.subjectSpecifier,
-          extra: { impl },
+          extra: { impl, ...(t.env ? { env: t.env } : {}) },
         }),
       );
     }
@@ -144,7 +144,7 @@ interface WriteRequestInput {
   specText: string;
   facade: string;
   importSpecifier: string;
-  extra: Pick<UnitEntry, 'impl' | 'app' | 'cli'>;
+  extra: Pick<UnitEntry, 'impl' | 'app' | 'cli' | 'env'>;
 }
 
 async function writeRequest(work: string, r: WriteRequestInput): Promise<UnitEntry> {

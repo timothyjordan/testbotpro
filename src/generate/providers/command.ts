@@ -77,21 +77,31 @@ function createDefaultRunner(timeoutMs: number): CommandRunner {
         resolvePromise(result);
       };
 
+      const finishTimeout = () => {
+        child.stdout?.destroy();
+        child.stderr?.destroy();
+        const msg = `command timed out after ${timeoutMs}ms`;
+        finish({ stdout, stderr: stderr ? `${stderr}\n${msg}` : msg, code: 124 });
+      };
+
       const timeoutTimer = setTimeout(() => {
         timedOut = true;
         signalChild(child, 'SIGTERM', detached);
         killTimer = setTimeout(() => {
           signalChild(child, 'SIGKILL', detached);
+          finishTimeout();
         }, Math.min(2_000, Math.max(100, timeoutMs)));
       }, timeoutMs);
 
       child.stdout.on('data', (d: Buffer) => (stdout += d.toString()));
       child.stderr.on('data', (d: Buffer) => (stderr += d.toString()));
       child.on('error', (err) => finish({ stdout, stderr: String(err), code: 1 }));
+      child.on('exit', () => {
+        if (timedOut) finishTimeout();
+      });
       child.on('close', (code, signal) => {
         if (timedOut) {
-          const msg = `command timed out after ${timeoutMs}ms`;
-          finish({ stdout, stderr: stderr ? `${stderr}\n${msg}` : msg, code: 124 });
+          finishTimeout();
           return;
         }
         finish({ stdout, stderr, code: exitCodeFromClose(code, signal) });

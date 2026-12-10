@@ -188,19 +188,33 @@ function spawnPlaywright(
       resolve(result);
     };
 
+    const finishTimeout = () => {
+      child.stdout?.destroy();
+      child.stderr?.destroy();
+      finish({ code: 124, stderr, timedOut: true });
+    };
+
     const timeoutTimer = setTimeout(() => {
       timedOut = true;
       signalChild(child, 'SIGTERM', detached);
       killTimer = setTimeout(() => {
         signalChild(child, 'SIGKILL', detached);
+        finishTimeout();
       }, Math.min(2_000, Math.max(100, timeoutMs)));
     }, timeoutMs);
 
     child.stderr.on('data', (d: Buffer) => (stderr += d.toString()));
     child.stdout.resume();
-    child.on('close', (code, signal) =>
-      finish({ code: timedOut ? 124 : exitCodeFromClose(code, signal), stderr, timedOut }),
-    );
+    child.on('exit', () => {
+      if (timedOut) finishTimeout();
+    });
+    child.on('close', (code, signal) => {
+      if (timedOut) {
+        finishTimeout();
+        return;
+      }
+      finish({ code: exitCodeFromClose(code, signal), stderr, timedOut: false });
+    });
     child.on('error', (err) => finish({ code: 1, stderr: String(err), timedOut }));
   });
 }

@@ -79,14 +79,19 @@ describe('AUD-010: sandbox env allowlist, subprocess timeouts, and cleanup hooks
         import { describe, it, expect } from 'vitest';
         import { clamp } from '@subject';
         describe('env isolation', () => {
-          it('hides host secrets from sandboxed vitest', () => {
+          it('hides host secrets from sandboxed vitest while forwarding explicit env', () => {
             expect(clamp(5, 0, 10)).toBe(5);
             expect(process.env.ANTHROPIC_API_KEY).toBeUndefined();
             expect(process.env.GITHUB_TOKEN).toBeUndefined();
+            expect(process.env.UNIT_EXPLICIT_VAR).toBe('allowed-unit');
           });
         });
       `;
-      const result = await runGeneratedTest({ testCode, subjectPath: SUBJECT });
+      const result = await runGeneratedTest({
+        testCode,
+        subjectPath: SUBJECT,
+        env: { UNIT_EXPLICIT_VAR: 'allowed-unit' },
+      });
       expect(result.ran).toBe(true);
       expect(result.cases).toHaveLength(1);
       expect(result.cases[0]?.status).toBe('passed');
