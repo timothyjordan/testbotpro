@@ -6,6 +6,7 @@
     "cli": {
       "bin": ["python3", "cli.py"],
       "appDir": ".",
+      "env": { "CLI_MODE": "test" },
       "contract": {
         "summary": "Command-line tool written in any language; prints output and exits non-zero on invalid flags.",
         "usage": [
