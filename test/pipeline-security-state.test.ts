@@ -259,13 +259,17 @@ describe('AUD-017: pipeline work-dir state integrity and idempotent report', () 
     expect(existsSync(staleReq)).toBe(true);
     expect(existsSync(join(work, 'requests', 'clamp.adversarial.json'))).toBe(true);
 
-    // Valid re-plan cleans stale requests/ and tests/.
+    // Valid re-plan cleans stale testbotpro-named requests/ and tests/ while
+    // leaving unrelated user files untouched.
+    const userFile = join(work, 'tests', 'my-custom-user-test.ts');
+    writeFileSync(userFile, 'keep me');
     await runPlan({
       targets: [{ unit: 'clamp', impl: corpus('clamp/buggy.ts'), spec: corpus('clamp/spec.md') }],
       work,
     });
     expect(existsSync(staleTest)).toBe(false);
     expect(existsSync(staleReq)).toBe(false);
+    expect(existsSync(userFile)).toBe(true);
     expect(existsSync(join(work, 'requests', 'clamp.adversarial.json'))).toBe(true);
   });
 
@@ -433,6 +437,21 @@ describe('AUD-018: extractTestCode outer-fence parsing and single invocation', (
   it('handles a closing fence glued to the end of the last code line', () => {
     const response = "```ts\nimport { it } from 'vitest';\nit('ok', () => {});```";
     expect(extractTestCode(response, 'ts')).toBe("import { it } from 'vitest';\nit('ok', () => {});");
+  });
+
+  it('skips a leading non-preferred language block (e.g. html) to pick the ts block', () => {
+    const tsBody = "import { it, expect } from 'vitest';\nit('renders', () => expect(true).toBe(true));";
+    const response = [
+      'Fixture page:',
+      '```html',
+      '<form><button>Submit</button></form>',
+      '```',
+      'Now the test:',
+      '```ts',
+      tsBody,
+      '```',
+    ].join('\n');
+    expect(extractTestCode(response, 'ts')).toBe(tsBody);
   });
 
   it('extracts a fenced ts block preceded by a markdown bulleted prose list', () => {

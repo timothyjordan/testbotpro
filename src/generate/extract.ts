@@ -142,6 +142,7 @@ export function extractTestCode(response: string, preferredLang?: string): strin
     ? new Set(FENCE_ALIASES[preferredLang.toLowerCase()] ?? [preferredLang.toLowerCase()])
     : undefined;
 
+  let preferredFallback: string | undefined;
   let fallbackBlock: string | undefined;
 
   // Scan lines before any code line for an outer line-anchored opening fence.
@@ -160,10 +161,13 @@ export function extractTestCode(response: string, preferredLang?: string): strin
     const tag = (openMatch[1] ?? '').toLowerCase();
     const isNonTestTag =
       NON_TEST_FENCE_TAGS.has(tag) && !(acceptedPreferred && acceptedPreferred.has(tag));
+    const isOtherLangTag =
+      tag.length > 0 && acceptedPreferred !== undefined && !acceptedPreferred.has(tag);
 
-    if (isNonTestTag) {
-      // Skip leading non-test blocks (e.g. a `bash` install snippet) by
-      // advancing past their closing fence, keeping the first as a fallback.
+    if (isNonTestTag || isOtherLangTag) {
+      // Skip leading non-test or non-preferred language blocks (e.g. a `bash`
+      // install snippet or an `html` fixture before a `ts` test) by advancing
+      // past their closing fence, keeping the first as a fallback.
       let closeIdx = -1;
       for (let j = i + 1; j < lines.length; j++) {
         if (CLOSE_FENCE_LINE_RE.test(lines[j]!)) {
@@ -173,7 +177,10 @@ export function extractTestCode(response: string, preferredLang?: string): strin
       }
       if (closeIdx !== -1) {
         const body = lines.slice(i + 1, closeIdx).join('\n').trim();
-        if (body.length > 0 && fallbackBlock === undefined) fallbackBlock = body;
+        if (body.length > 0) {
+          if (!isNonTestTag && preferredFallback === undefined) preferredFallback = body;
+          if (fallbackBlock === undefined) fallbackBlock = body;
+        }
         i = closeIdx;
         continue;
       }
@@ -199,6 +206,7 @@ export function extractTestCode(response: string, preferredLang?: string): strin
     break;
   }
 
+  if (preferredFallback !== undefined) return preferredFallback;
   if (fallbackBlock !== undefined) return fallbackBlock;
 
   // Only apply the TS/JS prose-trimming heuristic for TS/JS (or unspecified) targets;

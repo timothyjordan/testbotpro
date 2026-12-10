@@ -1,4 +1,5 @@
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { renderCliContract } from '../e2e/cliContract.js';
 import { CLI_HANDLE_SIGNATURE, CLI_SPECIFIER } from '../e2e/cliHelper.js';
@@ -8,7 +9,7 @@ import type { GenerationMode } from '../generate/types.js';
 import { resolveLanguageAdapter } from '../languages/registry.js';
 import { SUBJECT_SPECIFIER } from '../sandbox/execute.js';
 import { parseSpecMarkdown } from '../spec/load.js';
-import { writeManifest } from './manifest.js';
+import { readManifest, writeManifest } from './manifest.js';
 import { assertSafeUnitName, resolveInside } from './paths.js';
 import {
   MANIFEST_VERSION,
@@ -34,6 +35,42 @@ const E2E_MODES: GenerationMode[] = ['e2e-http', 'e2e-browser'];
 const CLI_MODES: GenerationMode[] = ['e2e-cli'];
 const PLANNABLE_MODES = [...UNIT_MODES, ...E2E_MODES, ...CLI_MODES];
 
+const PLANNED_REQUEST_FILE_RE =
+  /^[A-Za-z0-9._-]+\.(?:adversarial|property|e2e-http|e2e-browser|e2e-cli)\.json$/;
+const PLANNED_TEST_FILE_RE =
+  /^[A-Za-z0-9._-]+\.(?:adversarial|property|e2e-http|e2e-browser|e2e-cli)\.[^/\\]+$/;
+
+/**
+ * Remove stale planned request and test files from an earlier testbotpro plan
+ * without deleting unrelated user files if `work` points at a shared directory.
+ */
+async function cleanStalePlannedFiles(work: string): Promise<void> {
+  if (!existsSync(join(work, 'manifest.json'))) return;
+
+  try {
+    const prev = await readManifest(work);
+    for (const u of prev.units) {
+      await rm(resolveInside(work, u.requestPath), { force: true });
+      await rm(resolveInside(work, u.testPath), { force: true });
+    }
+  } catch {
+    // Previous manifest may be from an older version or malformed; fall through
+    // to cleaning testbotpro-named files below.
+  }
+
+  for (const [subDir, pattern] of [
+    ['requests', PLANNED_REQUEST_FILE_RE],
+    ['tests', PLANNED_TEST_FILE_RE],
+  ] as const) {
+    const dir = join(work, subDir);
+    if (!existsSync(dir)) continue;
+    for (const entry of await readdir(dir)) {
+      if (pattern.test(entry)) {
+        await rm(resolveInside(dir, entry), { force: true });
+      }
+    }
+  }
+}
 function modesForTarget(t: TargetInput, requested: GenerationMode[]): GenerationMode[] {
   if (isE2ETarget(t)) {
     const e2eModes = requested.filter((m) => E2E_MODES.includes(m));
@@ -140,10 +177,9 @@ export async function runPlan(opts: PlanOptions): Promise<Manifest> {
     }
   }
 
-  // Clear stale requests and tests from any earlier plan only after every
-  // target has been validated and built cleanly.
-  await rm(join(opts.work, 'requests'), { recursive: true, force: true });
-  await rm(join(opts.work, 'tests'), { recursive: true, force: true });
+  // Clear stale planned requests and tests from an earlier plan only after
+  // every target has been validated and built cleanly.
+  await cleanStalePlannedFiles(opts.work);
   await mkdir(join(opts.work, 'requests'), { recursive: true });
   await mkdir(join(opts.work, 'tests'), { recursive: true });
 
