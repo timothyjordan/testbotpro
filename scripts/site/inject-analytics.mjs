@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Build-time analytics injection for the static site, run by Cloudflare Workers Builds.
-// When PUBLIC_GA_ID is set it injects GA4-via-Partytown into every page and relaxes the
-// deployed CSP for the Google hosts; when it is unset it is a no-op. The committed source
-// is never modified in the repo (the injection happens in the build workspace), so the
-// checked-in site stays clean and agent-readable.
+// When PUBLIC_GA_ID is set it generates site/analytics.js, injects a deferred same-origin
+// script tag into every HTML page, and relaxes the deployed CSP for the Google hosts; when
+// it is unset it is a no-op. The committed source is never modified in the repo (injection
+// happens in the build workspace), so the checked-in site stays clean and agent-readable.
 //
 //   PUBLIC_GA_ID=G-XXXXXXX node scripts/site/inject-analytics.mjs
 //
@@ -13,13 +13,17 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { partytownSnippet } from "@builder.io/partytown/integration";
-import { copyLibFiles } from "@builder.io/partytown/utils";
-import { analyticsBlock, injectHead, relaxCsp, isValidGaId } from "./analyticsInject.mjs";
+import {
+  analyticsBlock,
+  analyticsScript,
+  injectHead,
+  relaxCsp,
+  isValidGaId,
+} from "./analyticsInject.mjs";
 
 const SITE_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "site");
 
-async function main() {
+function main() {
   const gaId = (process.env.PUBLIC_GA_ID ?? "").trim();
   if (!gaId) {
     console.log("PUBLIC_GA_ID not set: analytics injection skipped (site stays clean).");
@@ -30,7 +34,11 @@ async function main() {
     process.exit(1);
   }
 
-  const block = analyticsBlock(gaId, partytownSnippet());
+  const block = analyticsBlock(gaId);
+  const script = analyticsScript(gaId);
+
+  // Write the same-origin loader so the deployed CSP stays free of 'unsafe-inline'.
+  writeFileSync(join(SITE_DIR, "analytics.js"), script);
 
   // Inject into every HTML page.
   const pages = readdirSync(SITE_DIR).filter((f) => f.endsWith(".html"));
@@ -45,10 +53,7 @@ async function main() {
     }
   }
 
-  // Copy the Partytown library so /~partytown/ is served from our own origin.
-  await copyLibFiles(join(SITE_DIR, "~partytown"));
-
-  // Relax the deployed CSP so gtag (via Partytown) can load and beacon.
+  // Relax the deployed CSP so gtag can load and beacon.
   const headersPath = join(SITE_DIR, "_headers");
   const headers = readFileSync(headersPath, "utf8");
   const relaxed = headers.replace(
@@ -57,10 +62,7 @@ async function main() {
   );
   writeFileSync(headersPath, relaxed);
 
-  console.log(`Injected GA4 (${gaId}) via Partytown into ${injected} page(s); CSP relaxed; lib copied.`);
+  console.log(`Injected GA4 (${gaId}) into ${injected} page(s); wrote analytics.js; CSP relaxed.`);
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+main();
