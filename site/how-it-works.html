@@ -7,7 +7,7 @@
   <meta name="description" content="The chain from spec to CI gate: how testbotpro keeps the test oracle out of the code under test, how a test that cheated gets caught, and how a finding earns the right to fail a build.">
 
   <link rel="canonical" href="https://testbotpro.dev/how-it-works">
-  <meta name="last_updated" content="2026-09-24">
+  <meta name="last_updated" content="2026-12-10">
   <meta name="robots" content="index,follow">
   <link rel="alternate" type="text/markdown" href="/how-it-works.md" title="Markdown source of truth">
 
@@ -108,7 +108,7 @@
     <section class="section section--tint" id="works-on">
       <div class="container">
         <div class="section__head" data-reveal>
-          <h2>What it works on.</h2>
+          <h2>What it works on</h2>
           <p>Unit-level work is JavaScript and TypeScript. The end-to-end modes do not care
           what your app is written in.</p>
         </div>
@@ -134,7 +134,7 @@
               <tr>
                 <td><code>e2e-browser</code></td>
                 <td>Any backend</td>
-                <td>A running app and a URL.</td>
+                <td>Same start command, <code>TESTBOTPRO_PORT=&lt;n&gt;</code>, health route, and reset route as <code>e2e-http</code>, plus <code>@playwright/test</code> and an installed Chromium browser.</td>
               </tr>
             </tbody>
           </table>
@@ -149,7 +149,7 @@
     <section class="section" id="who">
       <div class="container">
         <div class="section__head" data-reveal>
-          <h2>Who does what.</h2>
+          <h2>Who does what</h2>
           <p>Three parties are involved, and the split between them is the design.</p>
         </div>
 
@@ -238,10 +238,17 @@
           </table>
         </div>
 
-        <p class="muted-note">One failure, reproduced in every run and asserting only values
-        the spec mentions, scores <strong>0.85</strong> under <code>## Acceptance criteria</code>
-        and fails the build. The same failure scores <strong>0.72</strong> under
-        <code>## Notes</code> and only gets reported. Same bug, same test, different heading.</p>
+        <p class="muted-note">One failure, reproduced in every run, asserting only values
+        the spec mentions, and classified at 0.85 confidence, scores <strong>0.85</strong>
+        under <code>## Acceptance criteria</code> and fails the build. The same failure scores
+        <strong>0.72</strong> under <code>## Notes</code> and only gets reported. Same bug,
+        same test, different heading.</p>
+
+        <p class="muted-note">Negative claims ("must not", "never", "reject") get their own
+        handling, because they are the claims an implementation-derived test can never produce.
+        A test written by reading the code can only describe what the code does. A prohibition
+        is about what must never happen, and in a passing implementation that leaves nothing to
+        observe.</p>
 
         <h3 class="sub" id="facade">2. The façade removes the answer</h3>
         <p>The test writer sees your unit's public type signature with every function body
@@ -281,6 +288,7 @@ export declare function clamp(value: number, min: number, max: number): number;<
           <pre class="cli__body"><code>{
   "unit": "clamp",
   "mode": "adversarial",
+  "language": "typescript",
   "specText": "# clamp\n\n&gt; Constrain a number to the inclusive range [min, max].\n\n## Should\n- return the value unchanged when it is within [min, max]\n- return min when the value is below min\n- return max when the value is above max\n\n## Should not\n- never return a value greater than max\n- never return a value less than min\n",
   "facade": "/** Constrain a number to the inclusive range [min, max]. */\nexport declare function clamp(value: number, min: number, max: number): number;",
   "importSpecifier": "@subject"
@@ -318,6 +326,7 @@ export declare function clamp(value: number, min: number, max: number): number;<
           </div>
           <div class="terminal__body">
             <dl>
+              <div class="mode-row"><dt>barrier-bypass lint</dt><dd>Inspects the TypeScript AST for imports or filesystem reads that bypass the sandbox alias (<code>@subject</code>, <code>@target</code>, or <code>@cli</code>): absolute paths, <code>file://</code> URLs, <code>../</code> escapes, dynamic <code>import()</code>/<code>require()</code>/<code>vi.mock</code>, and direct <code>fs</code> reads of the subject path. Any hit caps findings at 0.5 and skips Stage-2 classification so a bypassed test can never fail CI.</dd></div>
               <div class="mode-row"><dt>fidelity lint</dt><dd>Collects every literal the test asserts on and flags any that appears nowhere in the spec. A test derived from the spec asserts the spec's values; one transcribed from the code asserts values the spec never mentions. Attributed per test case, so one sloppy sibling cannot drag a clean finding below the gate.</dd></div>
               <div class="mode-row"><dt>fail first</dt><dd>A finding exists only if a test actually failed against the real implementation. Nothing is reported from reading a test.</dd></div>
               <div class="mode-row"><dt>reproduction</dt><dd>Failed in every run means candidate bug. Mixed results are demoted to flaky at 0.15.</dd></div>
@@ -348,7 +357,7 @@ export declare function clamp(value: number, min: number, max: number): number;<
       <div class="container">
         <div class="section__head" data-reveal>
           <span class="kicker">Trust</span>
-          <h2>How solid the barrier is.</h2>
+          <h2>How solid the barrier is</h2>
           <p>Five layers, and they are not equally strong. Knowing which is which is the
           difference between trusting this and trusting it blindly.</p>
         </div>
@@ -359,7 +368,7 @@ export declare function clamp(value: number, min: number, max: number): number;<
             <tbody>
               <tr>
                 <td>The request is built mechanically</td>
-                <td>The compiler strips the bodies, the request carries five fields, and your implementation path goes to a separate manifest the writer never receives. No model takes part in deciding what the writer sees.</td>
+                <td>The compiler strips the bodies, the request carries six fields for unit targets (five for E2E), and your implementation path goes to a separate manifest the writer never receives. No model takes part in deciding what the writer sees.</td>
                 <td>Absolute. The implementation is not in the artifact.</td>
               </tr>
               <tr>
@@ -374,8 +383,8 @@ export declare function clamp(value: number, min: number, max: number): number;<
               </tr>
               <tr>
                 <td>Peeking leaves a trace</td>
-                <td>The fidelity lint flags asserted values that appear nowhere in the spec, which is what a transcribed test looks like.</td>
-                <td>The backstop. Works after the fact rather than preventing anything.</td>
+                <td>Static barrier-bypass lint flags literal bypass imports and direct <code>fs</code> reads of the subject (capping findings at 0.5 and skipping Stage 2), and fidelity lint flags asserted values absent from the spec.</td>
+                <td>The backstop. Works after the fact rather than preventing a read.</td>
               </tr>
               <tr>
                 <td>No isolation means no gate</td>
@@ -396,14 +405,10 @@ export declare function clamp(value: number, min: number, max: number): number;<
         <div class="finding" data-reveal>
           <div class="finding__top">
             <span class="finding__tag">honest gaps</span>
-            <span class="finding__where">enforced by construction, not by check</span>
+            <span class="finding__where">enforced by construction, not by runtime check</span>
           </div>
           <div class="finding__body">
             <ol>
-              <li><strong>A generated test could reach the implementation by absolute path.</strong>
-              Relative imports break on their own, since the test runs from a temp directory
-              with a random name, but an absolute path would resolve and no check looks for
-              one. The defense today is that the subagent was never told the path.</li>
               <li><strong>The file-deny capability is a declared value.</strong> The table says
               the harness can deny file reads; a run never verifies it. The isolation that
               actually holds is the empty context and the request-only prompt.</li>
@@ -411,6 +416,10 @@ export declare function clamp(value: number, min: number, max: number): number;<
               context.</strong> Every claim has to trace to stated intent, and the spec is
               shown to you before anything runs, so you can see the oracle.</li>
             </ol>
+            <p class="muted-note" style="margin-top:var(--space-sm)">Static barrier linting
+            catches literal absolute paths, <code>file://</code> URLs, <code>../</code>
+            escapes, dynamic imports with static specifiers, and direct <code>fs</code> reads
+            of the subject path; it cannot catch obfuscated or computed runtime paths.</p>
           </div>
         </div>
       </div>
@@ -441,7 +450,7 @@ export declare function clamp(value: number, min: number, max: number): number;<
     <section class="section" id="glossary">
       <div class="container">
         <div class="section__head" data-reveal>
-          <h2>Glossary.</h2>
+          <h2>Glossary</h2>
           <p>The terms this page leans on.</p>
         </div>
         <div class="terminal" data-reveal>
@@ -459,7 +468,7 @@ export declare function clamp(value: number, min: number, max: number): number;<
               <div class="mode-row"><dt>negative claim</dt><dd>A claim about what must never happen. The kind an implementation-derived test can never produce, because a prohibition leaves nothing to observe in passing code.</dd></div>
               <div class="mode-row"><dt>façade</dt><dd>The unit's public type signature with every function body removed. What the test writer is allowed to see.</dd></div>
               <div class="mode-row"><dt>contract</dt><dd>The E2E equivalent of a façade: the observable HTTP or CLI surface, with no app source.</dd></div>
-              <div class="mode-row"><dt>request file</dt><dd>The JSON handed to the test writer: unit, mode, spec text, façade, and an import specifier. Its entire universe.</dd></div>
+              <div class="mode-row"><dt>request file</dt><dd>The JSON handed to the test writer: unit, mode, spec text, façade, and an import specifier (plus language on unit targets). Its entire universe.</dd></div>
               <div class="mode-row"><dt>host agent</dt><dd>The coding agent driving testbotpro. Writes the spec, runs the CLI, classifies failures. It has read your code, so it never writes a test.</dd></div>
               <div class="mode-row"><dt>clean subagent</dt><dd>A fresh agent whose context starts empty and holds one request file. What makes independence real.</dd></div>
               <div class="mode-row"><dt>confidence cap</dt><dd>The ceiling a harness imposes on every finding. Without a clean subagent it sits below the gate.</dd></div>

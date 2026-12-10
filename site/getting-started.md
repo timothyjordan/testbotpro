@@ -1,14 +1,13 @@
 ---
 title: Getting started · testbotpro
 description: Install testbotpro and run the adversarial pass, in a coding agent with no key or in CI. How it activates, agent rules and hooks, the CLI reference, and how the pieces fit together.
-updated: 2026-08-01
+updated: 2026-12-10
 ---
 
 # Getting started
 
-Your coding agent is cheating to write tests that pass, not tests that matter. testbotpro
-runs a separate, adversarial, spec-only pass to finally give you confidence in your agentic
-workflow.
+Install the agent skill (pass `-g` to also install the CLI globally), then let your coding
+agent run the spec-only adversarial pass with no API key, or run it headless in CI.
 
 ## Quickstart
 
@@ -18,7 +17,7 @@ Requires Node >= 22. One command installs the agent skill via `npx skills` (pass
 npx testbotpro install
 ```
 
-Then just ask your coding agent to test something ("adversarially test this", "find the
+Then ask your coding agent to test something ("adversarially test this", "find the
 bugs my tests miss"), or drive the CLI yourself. Inside a coding agent the model you already
 pay for writes the tests, so there is **no key and no account**.
 
@@ -31,7 +30,7 @@ going further.
 
 ```bash
 # optional: scaffold a draft from the public signature (no key)
-testbotpro spec --impl src/clamp.ts --unit clamp --out specs/clamp.md
+npx testbotpro spec --impl src/clamp.ts --unit clamp --out specs/clamp.md
 ```
 
 The draft proposes only what the signature and the docstring reveal, and it files everything
@@ -42,15 +41,15 @@ the acceptance criteria from your plan or issue.
 ### Then run the pass
 
 ```bash
-# 1. Plan: build a spec + black-box requests (no key)
-testbotpro plan --unit clamp --impl src/clamp.ts --spec specs/clamp.md --modes adversarial,property
+# 1. Plan: validate the spec and build black-box requests (no key)
+npx testbotpro plan --unit clamp --impl src/clamp.ts --spec specs/clamp.md --modes adversarial,property
 # 2. Generate: the agent dispatches one clean subagent per request
-testbotpro requests
+npx testbotpro requests
 # 3. Judge: run the tests against the real code, triage, report (no key)
-testbotpro judge
+npx testbotpro judge
 # 4. Classify + report: the agent fills verdicts, confidence composes
-testbotpro classify --list
-testbotpro report
+npx testbotpro classify --list
+npx testbotpro report
 ```
 
 Findings land in `.testbotpro/work/findings.{md,json,sarif}`. What lands in your repo is
@@ -64,7 +63,7 @@ whether or not testbotpro is installed.
 | `adversarial`, `property` | TypeScript or JavaScript | An exported function. A JSDoc-typed `.js` file works as well as a `.ts` one; an untyped file still works, with a thinner signature, so the spec carries more of the oracle. |
 | `e2e-http` | Any language | A start command you supply. The app prints `TESTBOTPRO_PORT=<n>` when it listens, serves a health route, and serves a reset route that re-seeds state between runs. |
 | `e2e-cli` | Any language | A binary to run. The contract is written from `--help` and your README. |
-| `e2e-browser` | Any backend | A running app and a URL. |
+| `e2e-browser` | Any backend | Same start command, `TESTBOTPRO_PORT=<n>`, health route, and reset route as `e2e-http`, plus `@playwright/test` and an installed Chromium browser. |
 
 Running the generated tests needs Node 22 or newer, whatever the subject is written in (your app itself does not need to use Node).
 
@@ -100,15 +99,15 @@ https://testbotpro.dev/how-it-works
 
 1. **Your rules and hooks** nudge the agent to run the pass.
 2. The **coding agent** (Claude Code, Cursor, Copilot, ...) invokes the **testbotpro skill**.
-3. The skill drives the **CLI** (`plan`) to build a spec and black-box requests.
+3. The skill drives the **CLI** (`plan`) to validate your spec and build black-box requests.
 4. A **clean subagent** fills each request, writing tests without reading the code.
 5. The CLI (`judge`) runs the tests against the real code, reproduces, and triages.
 6. You get **findings**: reproduced spec-violations, ranked by confidence.
 
 **In CI (headless, one key):** there is no agent to author the tests, so a provider fills
-them. `testbotpro run` does plan then generate then judge in one shot, and the build blocks
-only on reproduced, high-confidence spec-violations, so a red build means a real,
-reproduced disagreement with your spec.
+and classifies them. `testbotpro run` executes `plan -> generate -> judge -> classify -> report`
+in one shot, and the build blocks only on reproduced, high-confidence spec-violations, so a
+red build means a real, reproduced disagreement with your spec.
 
 ## How it activates
 
@@ -153,8 +152,8 @@ For a deterministic nudge after every change, wire the bundled Stop hook into Cl
 
 ### 3. Install the skill everywhere
 
-Powered by `npx skills` across 75+ coding agents (Claude Code, Antigravity, Cursor, Codex,
-GitHub Copilot, Gemini CLI, Windsurf, and more):
+Powered by `npx skills` across Claude Code, Antigravity, Cursor, Codex, GitHub Copilot,
+Gemini CLI, Windsurf, and more:
 
 ```bash
 npx testbotpro install             # install the skill via npx skills
@@ -186,7 +185,7 @@ shell-out to any model CLI (`command`). The key lives only here.
 | `classify` | no with `--list` | List classification requests, or run a provider classifier. |
 | `report` | no | Merge verdicts, recompose confidence, rewrite the reports. |
 | `catches` | no | Print the persistent catch log: gate-worthy bugs found across every past run, the ones your regular suite never ran. |
-| `run` | yes | `plan -> generate -> judge` in one shot, for CI/headless. |
+| `run` | yes | `plan -> generate -> judge -> classify -> report` in one shot, for CI/headless. |
 | `benchmark` | yes | Adversarial-vs-baseline benchmark and leaderboard. `--mutation`, `--engine`. |
 | `capabilities` | no | Print harness capabilities used to choose the generation path. |
 | `install` | no | Install the agent skill via `npx skills add`. Pass `-g` to also run `npm install -g testbotpro` and install the skill globally. |

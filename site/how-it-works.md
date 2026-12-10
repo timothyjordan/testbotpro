@@ -1,7 +1,7 @@
 ---
 title: How it works · testbotpro
 description: The chain from spec to CI gate: how testbotpro keeps the test oracle out of the code under test, how a test that cheated gets caught, and how a finding earns the right to fail a build.
-updated: 2026-09-24
+updated: 2026-12-10
 ---
 
 # How it works
@@ -41,7 +41,7 @@ specific: the code and your stated intent disagree.
 | `adversarial`, `property` | TypeScript or JavaScript | An exported function. A JSDoc-typed `.js` file works as well as a `.ts` one; an untyped file still works, with a thinner signature, so the spec carries more of the oracle. |
 | `e2e-http` | Any language | A start command you supply. The app prints `TESTBOTPRO_PORT=<n>` when it listens, serves a health route, and serves a reset route that re-seeds state between runs. |
 | `e2e-cli` | Any language | A binary to run. The contract is written from `--help` and your README, so the implementation language never comes up. |
-| `e2e-browser` | Any backend | A running app and a URL. |
+| `e2e-browser` | Any backend | Same start command, `TESTBOTPRO_PORT=<n>`, health route, and reset route as `e2e-http`, plus `@playwright/test` and an installed Chromium browser. |
 
 Running the generated tests needs Node 22 or newer, whatever the subject is written in.
 testbotpro emits standard Vitest and Playwright files, so they run in your normal test
@@ -103,9 +103,10 @@ claim.
 | inferred from types | types | 4 |
 | inferred from names | names | 5 |
 
-One failure, reproduced in every run and asserting only values the spec mentions, scores
-0.85 under `## Acceptance criteria` and fails the build. The same failure scores 0.72 under
-`## Notes` and only gets reported. Same bug, same test, different heading.
+One failure, reproduced in every run, asserting only values the spec mentions, and
+classified at 0.85 confidence, scores 0.85 under `## Acceptance criteria` and fails the
+build. The same failure scores 0.72 under `## Notes` and only gets reported. Same bug, same
+test, different heading.
 
 Negative claims ("must not", "never", "reject") get their own handling, because they are the
 claims an implementation-derived test can never produce. A test written by reading the code
@@ -151,6 +152,7 @@ by running `plan` against the `clamp` example in the repo:
 {
   "unit": "clamp",
   "mode": "adversarial",
+  "language": "typescript",
   "specText": "# clamp\n\n> Constrain a number to the inclusive range [min, max].\n\n## Should\n- return the value unchanged when it is within [min, max]\n- return min when the value is below min\n- return max when the value is above max\n\n## Should not\n- never return a value greater than max\n- never return a value less than min\n",
   "facade": "/** Constrain a number to the inclusive range [min, max]. */\nexport declare function clamp(value: number, min: number, max: number): number;",
   "importSpecifier": "@subject"
@@ -182,6 +184,11 @@ times by default, so a failure can be checked for reproducibility.
 No model is asked to grade the subagent's honesty. These are mechanical checks on the test
 file it produced.
 
+- **Barrier-bypass lint.** Inspects the TypeScript AST for imports or filesystem reads that
+  bypass the sandbox alias (`@subject`, `@target`, or `@cli`): absolute paths, `file://`
+  URLs, `../` escapes, dynamic `import()`/`require()`/`vi.mock`, and direct `fs` reads of
+  the subject path. Any hit caps findings at 0.5 and skips Stage-2 classification so a
+  bypassed test can never fail CI.
 - **Fidelity lint.** Collects every literal the test asserts on and flags any that appears
   nowhere in the spec. A test derived from the spec asserts the spec's values; one
   transcribed from the code asserts values the spec never mentions. Attributed per test
@@ -203,7 +210,7 @@ file it produced.
 
 Every finding ends up as one number, the product of four things:
 
-```
+```text
 reproduction rate x spec fidelity x classifier confidence x claim authority
 ```
 
@@ -221,10 +228,10 @@ between trusting this and trusting it blindly.
 
 | layer | how it holds | strength |
 |---|---|---|
-| The request is built mechanically | The compiler strips the bodies, the request carries five fields, and your implementation path goes to a separate manifest the writer never receives. No model takes part in deciding what the writer sees. | Absolute. The implementation is not in the artifact. |
+| The request is built mechanically | The compiler strips the bodies, the request carries six fields for unit targets (five for E2E), and your implementation path goes to a separate manifest the writer never receives. No model takes part in deciding what the writer sees. | Absolute. The implementation is not in the artifact. |
 | The subagent starts empty | Its context contains one request file path and nothing else. | Real isolation, but it does not prevent the subagent opening a file on its own initiative. |
 | The prompt forbids looking | "Read ONLY this file." "Do NOT open, read, or infer the implementation." | An instruction, with the weight an instruction carries. |
-| Peeking leaves a trace | The fidelity lint flags asserted values that appear nowhere in the spec, which is what a transcribed test looks like. | The backstop. Works after the fact rather than preventing anything. |
+| Peeking leaves a trace | Static barrier-bypass lint flags literal bypass imports and direct `fs` reads of the subject (capping findings at 0.5 and skipping Stage 2), and fidelity lint flags asserted values absent from the spec. | The backstop. Works after the fact rather than preventing a read. |
 | No isolation means no gate | On an agent that cannot spawn a clean subagent, every finding is capped below 0.8. | The run reports but cannot fail a build. |
 
 Underneath all five sits something simpler. The subagent has no reason to cheat. Its prompt
@@ -234,18 +241,19 @@ strength comes from removing the motive.
 
 ### The honest gaps
 
-Three parts of the barrier hold because of how the system is built, and nothing checks them:
+Two parts of the barrier hold because of how the system is built, and nothing verifies them
+at runtime:
 
-1. **A generated test could reach the implementation by absolute path.** Relative imports
-   break on their own, since the test runs from a temp directory with a random name, but an
-   absolute path would resolve and no check looks for one. The defense today is that the
-   subagent was never told the path.
-2. **The file-deny capability is a declared value.** The table says the harness can deny
+1. **The file-deny capability is a declared value.** The table says the harness can deny
    file reads; a run never verifies it. The isolation that actually holds is the empty
    context and the request-only prompt.
-3. **The host agent writes the spec with your implementation in its context.** Every claim
+2. **The host agent writes the spec with your implementation in its context.** Every claim
    has to trace to stated intent, and the spec is shown to you before anything runs, so you
    can see the oracle.
+
+Static barrier linting catches literal absolute paths, `file://` URLs, `../` escapes,
+dynamic imports with static specifiers, and direct `fs` reads of the subject path; it
+cannot catch obfuscated or computed runtime paths.
 
 ## The proof
 
@@ -276,7 +284,7 @@ The numbers are on the home page: https://testbotpro.dev/#proof
 - **Contract.** The E2E equivalent of a façade: the observable HTTP or CLI surface, with no
   app source.
 - **Request file.** The JSON handed to the test writer: unit, mode, spec text, façade, and
-  an import specifier. Its entire universe.
+  an import specifier (plus language on unit targets). Its entire universe.
 - **Host agent.** The coding agent driving testbotpro. Writes the spec, runs the CLI,
   classifies failures. It has read your code, so it never writes a test.
 - **Clean subagent.** A fresh agent whose context starts empty and holds one request file.
@@ -295,6 +303,17 @@ The numbers are on the home page: https://testbotpro.dev/#proof
   at 0.8 or above can fail a build.
 - **Mutation score.** The share of injected labeled bugs a generated suite catches, measured
   over many mutants rather than one.
+
+## Try it on something you already shipped
+
+Point it at a function you believe is correct. The interesting result is the test that
+fails.
+
+```bash
+npx testbotpro install
+```
+
+Get started at https://testbotpro.dev/getting-started.
 
 Apache-2.0, free with no key for the local flow. Source and source-level detail:
 https://github.com/timothyjordan/testbotpro/blob/main/HOWITWORKS.md

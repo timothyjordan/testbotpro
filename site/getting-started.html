@@ -7,7 +7,7 @@
   <meta name="description" content="Install testbotpro and run the adversarial pass, in a coding agent with no key or in CI. How it activates, agent rules and hooks, the CLI reference, and how the pieces fit together.">
 
   <link rel="canonical" href="https://testbotpro.dev/getting-started">
-  <meta name="last_updated" content="2026-08-01">
+  <meta name="last_updated" content="2026-12-10">
   <meta name="robots" content="index,follow">
   <link rel="alternate" type="text/markdown" href="/getting-started.md" title="Markdown source of truth">
 
@@ -52,7 +52,7 @@
         <p class="page-header__lede">
           Install the agent skill (add <code>-g</code> to also install the CLI globally),
           then let your coding agent write the adversarial tests (no key), or run it
-          headless in CI. Here is the whole flow.
+          headless in CI.
         </p>
         <div class="cli page-header__install" data-copy>
           <div class="cli__bar">
@@ -89,7 +89,7 @@
             <span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span>
             <span class="terminal__title">optional: scaffold a draft</span>
           </div>
-          <pre class="cli__body"><code><span class="cli__prompt">$</span> testbotpro spec --impl src/clamp.ts --unit clamp --out specs/clamp.md</code></pre>
+          <pre class="cli__body"><code><span class="cli__prompt">$</span> npx testbotpro spec --impl src/clamp.ts --unit clamp --out specs/clamp.md</code></pre>
         </div>
         <p class="muted-note">The draft proposes only what the signature and the docstring
         reveal, and it files everything under the weakest headings. <strong>Promote</strong>
@@ -103,10 +103,11 @@
             <span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span>
             <span class="terminal__title">no key, in a coding agent</span>
           </div>
-          <pre class="cli__body"><code><span class="cli__prompt">$</span> testbotpro plan --unit clamp --impl src/clamp.ts --spec specs/clamp.md --modes adversarial,property
-<span class="cli__prompt">$</span> testbotpro requests   <span class="cli__c"># the agent fills one clean subagent per request</span>
-<span class="cli__prompt">$</span> testbotpro judge      <span class="cli__c"># run against the real code, triage</span>
-<span class="cli__prompt">$</span> testbotpro report</code></pre>
+          <pre class="cli__body"><code><span class="cli__prompt">$</span> npx testbotpro plan --unit clamp --impl src/clamp.ts --spec specs/clamp.md --modes adversarial,property
+<span class="cli__prompt">$</span> npx testbotpro requests          <span class="cli__c"># the agent fills one clean subagent per request</span>
+<span class="cli__prompt">$</span> npx testbotpro judge             <span class="cli__c"># run against the real code, triage</span>
+<span class="cli__prompt">$</span> npx testbotpro classify --list   <span class="cli__c"># the agent fills verdicts against the spec</span>
+<span class="cli__prompt">$</span> npx testbotpro report</code></pre>
         </div>
         <p class="muted-note">Findings land in <code>.testbotpro/work/findings.{md,json,sarif}</code>.
         What lands in your repo is ordinary Vitest and Playwright files: commit them and they
@@ -146,7 +147,7 @@
               <tr>
                 <td><code>e2e-browser</code></td>
                 <td>Any backend</td>
-                <td>A running app and a URL.</td>
+                <td>Same start command, <code>TESTBOTPRO_PORT=&lt;n&gt;</code>, health route, and reset route as <code>e2e-http</code>, plus <code>@playwright/test</code> and an installed Chromium browser.</td>
               </tr>
             </tbody>
           </table>
@@ -194,7 +195,7 @@ npx testbotpro judge</code></pre>
           <span class="flow__arrow" aria-hidden="true">&rarr;</span>
           <div class="flow__node" role="listitem"><span class="flow__k">skill</span><span class="flow__t">testbotpro skill</span><span class="flow__d">Plans the pass and dispatches clean subagents.</span></div>
           <span class="flow__arrow" aria-hidden="true">&rarr;</span>
-          <div class="flow__node" role="listitem"><span class="flow__k">cli</span><span class="flow__t">CLI · plan</span><span class="flow__d">Builds a spec and black-box requests. No key.</span></div>
+          <div class="flow__node" role="listitem"><span class="flow__k">cli</span><span class="flow__t">CLI · plan</span><span class="flow__d">Validates your spec and builds black-box requests. No key.</span></div>
           <span class="flow__arrow" aria-hidden="true">&rarr;</span>
           <div class="flow__node is-barrier" role="listitem"><span class="flow__k">barrier</span><span class="flow__t">Clean subagent</span><span class="flow__d">Writes tests from the spec only, never the code.</span></div>
           <span class="flow__arrow" aria-hidden="true">&rarr;</span>
@@ -207,11 +208,11 @@ npx testbotpro judge</code></pre>
         <div class="flow" role="list" aria-label="CI flow">
           <div class="flow__node" role="listitem"><span class="flow__k">trigger</span><span class="flow__t">CI</span><span class="flow__d">push / pull request</span></div>
           <span class="flow__arrow" aria-hidden="true">&rarr;</span>
-          <div class="flow__node" role="listitem"><span class="flow__k">one shot</span><span class="flow__t">testbotpro run</span><span class="flow__d">plan &rarr; generate &rarr; judge</span></div>
+          <div class="flow__node" role="listitem"><span class="flow__k">one shot</span><span class="flow__t">testbotpro run</span><span class="flow__d">plan &rarr; generate &rarr; judge &rarr; classify &rarr; report</span></div>
           <span class="flow__arrow" aria-hidden="true">&rarr;</span>
-          <div class="flow__node" role="listitem"><span class="flow__k">model</span><span class="flow__t">Provider</span><span class="flow__d">anthropic / openai / command fills the tests.</span></div>
+          <div class="flow__node" role="listitem"><span class="flow__k">model</span><span class="flow__t">Provider</span><span class="flow__d">anthropic / openai / command fills and classifies.</span></div>
           <span class="flow__arrow" aria-hidden="true">&rarr;</span>
-          <div class="flow__node" role="listitem"><span class="flow__k">triage</span><span class="flow__t">Judge</span><span class="flow__d">Reproduce, classify, compose confidence.</span></div>
+          <div class="flow__node" role="listitem"><span class="flow__k">triage</span><span class="flow__t">Judge + report</span><span class="flow__d">Reproduce, classify, compose confidence.</span></div>
           <span class="flow__arrow" aria-hidden="true">&rarr;</span>
           <div class="flow__node is-barrier" role="listitem"><span class="flow__k">gate</span><span class="flow__t">CI gate</span><span class="flow__d">Blocks only on reproduced spec-violations.</span></div>
         </div>
@@ -237,7 +238,8 @@ npx testbotpro judge</code></pre>
   spec/intent (task, plan, PR/issue, docstrings, types, README), never the implementation.
 - Per change: pick the changed units, write a spec.md per unit, then run
   testbotpro plan -&gt; requests -&gt; judge -&gt; classify -&gt; report. One clean subagent per request.
-- Treat a failing generated test as a candidate bug to triage, not noise to delete.</code></pre>
+- Treat a failing generated test as a candidate bug to triage, not noise to delete.
+- Run the generated Vitest/Playwright files with your normal test command before every commit.</code></pre>
         </div>
 
         <h3 class="sub">2. Opt-in Stop hook</h3>
@@ -255,7 +257,7 @@ npx testbotpro judge</code></pre>
         </div>
 
         <h3 class="sub">3. Install the skill everywhere</h3>
-        <p class="muted-note">Powered by <code>npx skills</code> across 75+ coding agents (Claude Code, Antigravity, Cursor, Codex, GitHub Copilot, Gemini CLI, Windsurf, and more).</p>
+        <p class="muted-note">Powered by <code>npx skills</code> across Claude Code, Antigravity, Cursor, Codex, GitHub Copilot, Gemini CLI, Windsurf, and more.</p>
         <div class="cli" data-copy style="max-width:60rem">
           <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span></div>
           <pre class="cli__body"><code><span class="cli__prompt">$</span> npx testbotpro install             <span class="cli__c"># install the skill via npx skills</span>
@@ -302,7 +304,7 @@ npx testbotpro judge</code></pre>
               <tr><td><code>classify</code></td><td>no with <code>--list</code></td><td>List classification requests, or run a provider classifier.</td></tr>
               <tr><td><code>report</code></td><td>no</td><td>Merge verdicts, recompose confidence, rewrite the reports.</td></tr>
               <tr><td><code>catches</code></td><td>no</td><td>Print the persistent catch log: gate-worthy bugs found across every past run, the ones your regular suite never ran.</td></tr>
-              <tr><td><code>run</code></td><td>yes</td><td><code>plan &rarr; generate &rarr; judge</code> in one shot, for CI/headless.</td></tr>
+              <tr><td><code>run</code></td><td>yes</td><td><code>plan &rarr; generate &rarr; judge &rarr; classify &rarr; report</code> in one shot, for CI/headless.</td></tr>
               <tr><td><code>benchmark</code></td><td>yes</td><td>Adversarial-vs-baseline benchmark and leaderboard. <code>--mutation</code>, <code>--engine</code>.</td></tr>
               <tr><td><code>capabilities</code></td><td>no</td><td>Print harness capabilities used to choose the generation path.</td></tr>
               <tr><td><code>install</code></td><td>no</td><td>Install the agent skill via <code>npx skills add</code>. Pass <code>-g</code> to also run <code>npm install -g testbotpro</code> and install the skill globally.</td></tr>
