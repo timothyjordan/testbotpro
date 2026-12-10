@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import {
   buildSandboxEnv,
   exitCodeFromClose,
+  resolveRunTimeoutMs,
   resolveSandboxBaseDir,
   signalChild,
   trackChildProcess,
@@ -15,8 +16,6 @@ import {
 
 /** The import specifier the test-writer uses to reach the unit under test. */
 export const SUBJECT_SPECIFIER = '@subject';
-
-const DEFAULT_VITEST_TIMEOUT_MS = 120_000;
 
 export interface TestCaseResult {
   name: string;
@@ -102,8 +101,9 @@ export async function runGeneratedTest(opts: RunGeneratedTestOptions): Promise<T
 export async function runVitestConfig(
   workDir: string,
   configPath: string,
-  timeoutMs = DEFAULT_VITEST_TIMEOUT_MS,
+  timeoutMs?: number,
 ): Promise<TestRunResult> {
+  const effectiveTimeoutMs = resolveRunTimeoutMs(timeoutMs);
   const projectRoot = findProjectRoot();
   const vitestBin = join(projectRoot, 'node_modules', '.bin', 'vitest');
   const resultPath = join(workDir, 'result.json');
@@ -112,11 +112,11 @@ export async function runVitestConfig(
     vitestBin,
     ['run', '--root', workDir, '--config', configPath, '--reporter=json', '--outputFile', resultPath],
     projectRoot,
-    timeoutMs,
+    effectiveTimeoutMs,
   );
   if (timedOut) {
     await rm(resultPath, { force: true });
-    return { ran: false, error: `vitest timed out after ${timeoutMs}ms`, cases: [] };
+    return { ran: false, error: `vitest timed out after ${effectiveTimeoutMs}ms`, cases: [] };
   }
   if (!existsSync(resultPath)) {
     return { ran: false, error: stderr.trim() || 'vitest produced no result file', cases: [] };

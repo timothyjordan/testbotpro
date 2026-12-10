@@ -10,13 +10,12 @@ import { findProjectRoot, type TestRunResult } from './execute.js';
 import {
   buildSandboxEnv,
   exitCodeFromClose,
+  resolveRunTimeoutMs,
   resolveSandboxBaseDir,
   signalChild,
   trackChildProcess,
   untrackChildProcess,
 } from './processUtils.js';
-
-const DEFAULT_PLAYWRIGHT_TIMEOUT_MS = 120_000;
 
 export interface RunGeneratedBrowserTestOptions {
   /** The Playwright spec written by the adversary (uses @playwright/test + page). */
@@ -141,19 +140,20 @@ async function runPlaywright(
   projectRoot: string,
   configPath: string,
   resultPath: string,
-  timeoutMs = DEFAULT_PLAYWRIGHT_TIMEOUT_MS,
+  timeoutMs?: number,
 ): Promise<TestRunResult> {
+  const effectiveTimeoutMs = resolveRunTimeoutMs(timeoutMs);
   await rm(resultPath, { force: true });
   const bin = join(projectRoot, 'node_modules', '.bin', 'playwright');
   const { stderr, timedOut } = await spawnPlaywright(
     bin,
     ['test', '--config', configPath],
     projectRoot,
-    timeoutMs,
+    effectiveTimeoutMs,
   );
   if (timedOut) {
     await rm(resultPath, { force: true });
-    return { ran: false, error: `playwright timed out after ${timeoutMs}ms`, cases: [] };
+    return { ran: false, error: `playwright timed out after ${effectiveTimeoutMs}ms`, cases: [] };
   }
   if (!existsSync(resultPath)) {
     return { ran: false, error: stderr.trim() || 'playwright produced no result file', cases: [] };

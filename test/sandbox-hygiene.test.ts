@@ -19,7 +19,9 @@ import { runGeneratedCLITest } from '../src/sandbox/executeCLI.js';
 import { runGeneratedE2ETest } from '../src/sandbox/executeE2E.js';
 import {
   buildSandboxEnv,
+  DEFAULT_SANDBOX_RUN_TIMEOUT_MS,
   exitCodeFromClose,
+  resolveRunTimeoutMs,
   resolveSandboxBaseDir,
 } from '../src/sandbox/processUtils.js';
 
@@ -114,6 +116,15 @@ describe('AUD-010: sandbox env allowlist, subprocess timeouts, and cleanup hooks
     expect(result.ran).toBe(false);
     expect(result.error).toMatch(/timed out/i);
   }, 20_000);
+
+  it('resolveRunTimeoutMs honors explicit value, TESTBOTPRO_RUN_TIMEOUT_MS, and 300s default', () => {
+    expect(resolveRunTimeoutMs(5_000, { TESTBOTPRO_RUN_TIMEOUT_MS: '60000' })).toBe(5_000);
+    expect(resolveRunTimeoutMs(undefined, { TESTBOTPRO_RUN_TIMEOUT_MS: '600000' })).toBe(600_000);
+    expect(resolveRunTimeoutMs(undefined, { TESTBOTPRO_RUN_TIMEOUT_MS: '0' })).toBe(
+      DEFAULT_SANDBOX_RUN_TIMEOUT_MS,
+    );
+    expect(resolveRunTimeoutMs(undefined, {})).toBe(DEFAULT_SANDBOX_RUN_TIMEOUT_MS);
+  });
 
   it('enforces timeoutMs in CommandGenerator default runner', async () => {
     const gen = new CommandGenerator({

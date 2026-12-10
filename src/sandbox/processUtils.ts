@@ -161,6 +161,27 @@ async function getPrivateFallbackBaseDir(): Promise<string> {
   return dir;
 }
 
+export const DEFAULT_SANDBOX_RUN_TIMEOUT_MS = 300_000;
+
+/**
+ * Resolve the whole-run timeout for sandboxed test runners (Vitest, Playwright).
+ * Uses `explicitMs` when provided, then `TESTBOTPRO_RUN_TIMEOUT_MS` when set to
+ * a positive finite number, falling back to `defaultMs` (300_000 ms).
+ */
+export function resolveRunTimeoutMs(
+  explicitMs?: number,
+  env: NodeJS.ProcessEnv = process.env,
+  defaultMs = DEFAULT_SANDBOX_RUN_TIMEOUT_MS,
+): number {
+  if (explicitMs !== undefined) return explicitMs;
+  const raw = env.TESTBOTPRO_RUN_TIMEOUT_MS;
+  if (raw) {
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  }
+  return defaultMs;
+}
+
 /**
  * Resolve the base directory for sandbox work dirs. Uses `explicitBaseDir` when
  * provided; otherwise prefers `<projectRoot>/.tmp-testbotpro` if writable,
