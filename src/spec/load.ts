@@ -91,7 +91,7 @@ function classifyHeading(headingRaw: string): { source: SpecSource; headingKind:
   if (heading.includes('acceptance')) {
     return { source: 'acceptance', headingKind: negative ? 'negative' : 'positive' };
   }
-  if (/should|must|shall|require|behav/.test(heading)) {
+  if (/should|must|shall|require/.test(heading)) {
     return { source: 'spec', headingKind: negative ? 'negative' : 'positive' };
   }
   return { source: 'docs', headingKind: negative ? 'negative' : 'positive' };

@@ -23,8 +23,12 @@ export function analyticsBlock(gaId, snippetJs) {
   if (!isValidGaId(gaId)) return "";
   return [
     START,
-    "<script>window.partytown = { forward: ['dataLayer.push'] };</script>",
-    `<script>${snippetJs}</script>`,
+    "<script>",
+    "if (!(navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl === true)) {",
+    "window.partytown = { forward: ['dataLayer.push'] };",
+    snippetJs,
+    "}",
+    "</script>",
     `<script type="text/partytown" async src="https://www.googletagmanager.com/gtag/js?id=${gaId}"></script>`,
     '<script type="text/partytown">',
     "window.dataLayer = window.dataLayer || [];",

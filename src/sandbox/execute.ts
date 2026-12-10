@@ -1,9 +1,18 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  buildSandboxEnv,
+  exitCodeFromClose,
+  resolveRunTimeoutMs,
+  resolveSandboxBaseDir,
+  signalChild,
+  trackChildProcess,
+  untrackChildProcess,
+} from './processUtils.js';
 
 /** The import specifier the test-writer uses to reach the unit under test. */
 export const SUBJECT_SPECIFIER = '@subject';
@@ -28,10 +37,14 @@ export interface RunGeneratedTestOptions {
   testCode: string;
   /** Absolute path to the REAL implementation to test against. */
   subjectPath: string;
-  /** Base dir for ephemeral run dirs. Default: <cwd>/.tmp-testbotpro */
+  /** Base dir for ephemeral run dirs. Default: <projectRoot>/.tmp-testbotpro (or tmpdir fallback). */
   baseDir?: string;
   /** Keep the work dir for debugging. Default: false. */
   keepArtifacts?: boolean;
+  /** Max time to wait for Vitest to finish in ms. Default: 300_000 (or TESTBOTPRO_RUN_TIMEOUT_MS). */
+  timeoutMs?: number;
+  /** Optional explicit environment variables merged on top of the sandbox allowlist. */
+  env?: Record<string, string>;
 }
 
 /** Locate the project root (nearest ancestor with node_modules) from this file. */
@@ -49,53 +62,70 @@ export function findProjectRoot(): string {
 /**
  * Execute an adversary-generated test file against the real implementation in a
  * SEPARATE process. The generator never sees the implementation source; this
- * function mounts it only at run time and returns pass/fail + assertion text —
+ * function mounts it only at run time and returns pass/fail + assertion text,
  * never the source itself. This is the second half of the black-box barrier.
  */
 export async function runGeneratedTest(opts: RunGeneratedTestOptions): Promise<TestRunResult> {
   const projectRoot = findProjectRoot();
-  const baseDir = opts.baseDir ?? join(projectRoot, '.tmp-testbotpro');
+  const baseDir = await resolveSandboxBaseDir(opts.baseDir, projectRoot);
   const workDir = join(baseDir, randomUUID());
   await mkdir(workDir, { recursive: true });
 
-  const subjectAbs = resolve(opts.subjectPath);
-  const testPath = join(workDir, 'generated.test.ts');
-  const configPath = join(workDir, 'vitest.config.ts');
+  try {
+    const subjectAbs = resolve(opts.subjectPath);
+    const testPath = join(workDir, 'generated.test.ts');
+    const configPath = join(workDir, 'vitest.config.ts');
 
-  await writeFile(testPath, opts.testCode, 'utf8');
-  await writeFile(
-    configPath,
-    `import { defineConfig } from 'vitest/config';\n` +
-      `export default defineConfig({\n` +
-      `  resolve: { alias: { ${JSON.stringify(SUBJECT_SPECIFIER)}: ${JSON.stringify(subjectAbs)} } },\n` +
-      `  test: { root: ${JSON.stringify(workDir)}, include: ['generated.test.ts'] },\n` +
-      `});\n`,
-    'utf8',
-  );
+    await writeFile(testPath, opts.testCode, 'utf8');
+    await writeFile(
+      configPath,
+      `import { defineConfig } from 'vitest/config';\n` +
+        `export default defineConfig({\n` +
+        `  resolve: { alias: { ${JSON.stringify(SUBJECT_SPECIFIER)}: ${JSON.stringify(subjectAbs)} } },\n` +
+        `  test: { root: ${JSON.stringify(workDir)}, include: ['generated.test.ts'] },\n` +
+        `});\n`,
+      'utf8',
+    );
 
-  const result = await runVitestConfig(workDir, configPath);
-
-  if (!opts.keepArtifacts) await rm(workDir, { recursive: true, force: true });
-  return result;
+    return await runVitestConfig(workDir, configPath, opts.timeoutMs, opts.env);
+  } finally {
+    if (!opts.keepArtifacts) await rm(workDir, { recursive: true, force: true });
+  }
 }
 
 /**
  * Run vitest once against a prepared work dir + config and parse the result.
  * Shared by the unit sandbox and the E2E executor (which alias different
- * specifiers — `@subject` vs `@target` — but run vitest identically). The
- * result file is removed after parsing so a reused work dir never reads a stale
- * result on the next reproduction run.
+ * specifiers, `@subject` vs `@target`, but run vitest identically). Uses a
+ * tiny inline reporter so suite-level hook errors (such as a throwing
+ * `beforeAll`) are distinguished per-suite from deliberate `it.skip`/`it.todo`.
+ * The result file is removed after parsing so a reused work dir never reads a
+ * stale result on the next reproduction run.
  */
-export async function runVitestConfig(workDir: string, configPath: string): Promise<TestRunResult> {
+export async function runVitestConfig(
+  workDir: string,
+  configPath: string,
+  timeoutMs?: number,
+  env?: Record<string, string>,
+): Promise<TestRunResult> {
+  const effectiveTimeoutMs = resolveRunTimeoutMs(timeoutMs);
   const projectRoot = findProjectRoot();
   const vitestBin = join(projectRoot, 'node_modules', '.bin', 'vitest');
   const resultPath = join(workDir, 'result.json');
+  const reporterPath = join(workDir, 'tbp-reporter.mjs');
   await rm(resultPath, { force: true });
-  const { stderr } = await spawnVitest(
+  await writeFile(reporterPath, buildVitestReporterSource(resultPath), 'utf8');
+  const { stderr, timedOut } = await spawnVitest(
     vitestBin,
-    ['run', '--root', workDir, '--config', configPath, '--reporter=json', '--outputFile', resultPath],
+    ['run', '--root', workDir, '--config', configPath, '--reporter', reporterPath],
     projectRoot,
+    effectiveTimeoutMs,
+    env,
   );
+  if (timedOut) {
+    await rm(resultPath, { force: true });
+    return { ran: false, error: `vitest timed out after ${effectiveTimeoutMs}ms`, cases: [] };
+  }
   if (!existsSync(resultPath)) {
     return { ran: false, error: stderr.trim() || 'vitest produced no result file', cases: [] };
   }
@@ -104,30 +134,120 @@ export async function runVitestConfig(workDir: string, configPath: string): Prom
   return result;
 }
 
+/**
+ * Build a minimal Vitest 4 reporter that emits Jest-compatible JSON plus a
+ * per-assertion `suiteError` field when a runnable test was skipped due to an
+ * ancestor suite hook failure (e.g. `beforeAll` throwing). Deliberate
+ * `it.skip` and `it.todo` tests do not receive `suiteError`.
+ */
+function buildVitestReporterSource(resultPath: string): string {
+  return `import { writeFileSync } from 'node:fs';
+const fmt = (errs) => (errs || []).map((e) => e?.stack || e?.message || String(e)).join('\\n').trim();
+export default class TestbotproReporter {
+  onTestRunEnd(testModules) {
+    const testResults = [];
+    for (const mod of testModules ?? []) {
+      const modErr = fmt(typeof mod.errors === 'function' ? mod.errors() : []);
+      const assertionResults = [];
+      const walk = (node, ancestors, suiteError) => {
+        const nodeErr = fmt(typeof node.errors === 'function' ? node.errors() : []);
+        const inheritedErr = nodeErr || suiteError || undefined;
+        if (node.type === 'test') {
+          const res = node.result();
+          const mode = node.options?.mode;
+          const fullName = [...ancestors, node.name].join(' ');
+          const failureMessages = (res.errors || []).map((e) => e?.stack || e?.message || String(e));
+          const status = mode === 'todo' ? 'todo' : res.state;
+          assertionResults.push({
+            title: node.name,
+            fullName,
+            status,
+            failureMessages,
+            ...(status === 'skipped' && mode !== 'skip' && mode !== 'todo' && inheritedErr
+              ? { suiteError: inheritedErr }
+              : {}),
+          });
+          return;
+        }
+        const nextAncestors = node.type === 'suite' ? [...ancestors, node.name] : ancestors;
+        for (const child of node.children ?? []) walk(child, nextAncestors, inheritedErr);
+      };
+      walk(mod, [], modErr || undefined);
+      const failed = Boolean(modErr) || assertionResults.some((a) => a.status === 'failed' || a.suiteError);
+      testResults.push({
+        status: failed ? 'failed' : 'passed',
+        message: modErr,
+        assertionResults,
+      });
+    }
+    writeFileSync(${JSON.stringify(resultPath)}, JSON.stringify({ testResults }), 'utf8');
+  }
+}
+`;
+}
+
 function spawnVitest(
   bin: string,
   args: string[],
   cwd: string,
-): Promise<{ code: number; stderr: string }> {
-  // Strip inherited VITEST_* vars so a parent vitest run can't confuse the child
-  // (this runner is also exercised from within the tool's own vitest suite).
-  const childEnv: NodeJS.ProcessEnv = { CI: 'true', NO_COLOR: '1' };
-  for (const [k, v] of Object.entries(process.env)) {
-    if (!k.startsWith('VITEST')) childEnv[k] = v;
-  }
+  timeoutMs: number,
+  extraEnv?: Record<string, string>,
+): Promise<{ code: number; stderr: string; timedOut: boolean }> {
+  const childEnv = buildSandboxEnv(extraEnv);
+  const detached = process.platform !== 'win32';
 
   return new Promise((resolvePromise) => {
-    const child = spawn(bin, args, { cwd, env: childEnv });
+    const child = spawn(bin, args, { cwd, env: childEnv, detached });
+    trackChildProcess(child, detached);
     let stderr = '';
+    let settled = false;
+    let timedOut = false;
+    let killTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const finish = (result: { code: number; stderr: string; timedOut: boolean }) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeoutTimer);
+      if (killTimer !== undefined) clearTimeout(killTimer);
+      untrackChildProcess(child);
+      resolvePromise(result);
+    };
+
+    const finishTimeout = () => {
+      child.stdout?.destroy();
+      child.stderr?.destroy();
+      finish({ code: 124, stderr, timedOut: true });
+    };
+
+    const timeoutTimer = setTimeout(() => {
+      timedOut = true;
+      signalChild(child, 'SIGTERM', detached);
+      killTimer = setTimeout(() => {
+        signalChild(child, 'SIGKILL', detached);
+        finishTimeout();
+      }, Math.min(2_000, Math.max(100, timeoutMs)));
+    }, timeoutMs);
+
     child.stderr.on('data', (d: Buffer) => (stderr += d.toString()));
-    child.stdout.on('data', () => {});
-    child.on('close', (code) => resolvePromise({ code: code ?? 0, stderr }));
-    child.on('error', (err) => resolvePromise({ code: 1, stderr: String(err) }));
+    child.stdout.resume();
+    child.on('exit', () => {
+      if (timedOut) finishTimeout();
+    });
+    child.on('close', (code, signal) => {
+      // Reap any lingering grandchildren left in the detached Vitest process group.
+      if (detached) signalChild(child, 'SIGKILL', true);
+      if (timedOut) {
+        finishTimeout();
+        return;
+      }
+      finish({ code: exitCodeFromClose(code, signal), stderr, timedOut: false });
+    });
+    child.on('error', (err) => finish({ code: 1, stderr: String(err), timedOut }));
   });
 }
 
 /** Parse vitest's Jest-style JSON reporter output into a flat result. */
-function parseVitestJson(json: string): TestRunResult {
+export function parseVitestJson(json: string): TestRunResult {
   let data: unknown;
   try {
     data = JSON.parse(json);
@@ -157,13 +277,27 @@ function parseVitestJson(json: string): TestRunResult {
         fullName?: string;
         status?: string;
         failureMessages?: string[];
+        suiteError?: string;
       };
-      cases.push({
-        name: a.fullName || a.title || 'unnamed test',
-        status: a.status === 'passed' ? 'passed' : 'failed',
-        failureMessage:
-          a.status === 'passed' ? undefined : (a.failureMessages ?? []).join('\n').trim() || undefined,
-      });
+      if (a.status === 'passed' || a.status === 'failed') {
+        cases.push({
+          name: a.fullName || a.title || 'unnamed test',
+          status: a.status,
+          failureMessage:
+            a.status === 'passed'
+              ? undefined
+              : (a.failureMessages ?? []).join('\n').trim() || undefined,
+        });
+      } else if (a.suiteError) {
+        // A runnable test was skipped because an ancestor suite hook threw.
+        cases.push({
+          name: a.fullName || a.title || 'unnamed test',
+          status: 'failed',
+          failureMessage: a.suiteError.trim() || undefined,
+        });
+      }
+      // Deliberate skipped, pending, todo, or disabled assertions without a
+      // suiteError are ignored so they never false-block triage.
     }
   }
 

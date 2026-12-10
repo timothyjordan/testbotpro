@@ -39,6 +39,7 @@ Swap the provider to stay model-agnostic:
 
 - `provider: openai` with `TESTBOTPRO_BASE_URL`, `TESTBOTPRO_MODEL`, `TESTBOTPRO_API_KEY`.
 - `provider: command` with `TESTBOTPRO_GEN_COMMAND` to shell out to any model CLI.
+- Timeout overrides: set `TESTBOTPRO_GEN_TIMEOUT_MS` to raise or lower per-request generation timeouts (defaults: 120s for `openai`, 300s for `command`, SDK default for `anthropic`), and `TESTBOTPRO_RUN_TIMEOUT_MS` for sandboxed Vitest/Playwright runs (default 300s).
 
 ## What blocks the build
 

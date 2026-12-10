@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ClassifyRequestFile } from '../classify/types.js';
-import { capFindingsConfidence } from '../harness/capabilities.js';
+import { capFindingsConfidence, getCapabilities } from '../harness/capabilities.js';
 import { DEFAULT_LANGUAGE_ID, getLanguageAdapter } from '../languages/registry.js';
 import { seedLint } from '../languages/typescript.js';
 import { renderFindingsMarkdown } from '../report/markdown.js';
@@ -16,6 +16,7 @@ import { BARRIER_BYPASS_CONFIDENCE_CAP, importBarrierLint } from '../triage/impo
 import { triage } from '../triage/mechanical.js';
 import { readManifest } from './manifest.js';
 import { buildObservations } from './observe.js';
+import { assertSafeUnitName, atomicWriteFile, resolveInside } from './paths.js';
 import type { GenerationRequestFile, JudgeResult, JudgeUnitResult } from './types.js';
 
 export interface JudgeOptions {
@@ -30,14 +31,39 @@ export interface JudgeOptions {
 }
 
 /**
+ * Resolve the default confidence cap when `--confidence-cap` is not explicitly
+ * provided. If `TESTBOTPRO_HARNESS` is set and non-empty, apply that harness's
+ * capability cap; otherwise default to 1 so CI and standalone CLI runs stay
+ * uncapped.
+ */
+function resolveDefaultConfidenceCap(): number {
+  const harness = process.env.TESTBOTPRO_HARNESS?.trim();
+  if (!harness) return 1;
+  return getCapabilities(harness).confidenceCap;
+}
+
+/**
  * Deterministic, NO KEY. Execute the produced tests against the real
  * implementation in the two-process sandbox (N times for reproduction), run
  * mechanical triage, and emit findings as Markdown + JSON + SARIF into the work
  * dir. A failing, reproduced test is a candidate bug.
  */
 export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
-  const manifest = await readManifest(opts.work);
   const reproduce = opts.reproduce ?? 3;
+  if (!Number.isInteger(reproduce) || reproduce < 1) {
+    throw new RangeError(`reproduce must be an integer >= 1, got ${reproduce}`);
+  }
+  if (
+    opts.confidenceCap !== undefined &&
+    (!Number.isFinite(opts.confidenceCap) || opts.confidenceCap < 0 || opts.confidenceCap > 1)
+  ) {
+    throw new RangeError(
+      `confidenceCap must be a finite number between 0 and 1, got ${opts.confidenceCap}`,
+    );
+  }
+
+  const manifest = await readManifest(opts.work);
+  const baseCap = opts.confidenceCap ?? resolveDefaultConfidenceCap();
   const units: JudgeUnitResult[] = [];
 
   // Finding ids change across judge runs; stale classification state must not
@@ -47,10 +73,11 @@ export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
   await mkdir(join(opts.work, 'classify', 'responses'), { recursive: true });
 
   for (const u of manifest.units) {
+    assertSafeUnitName(u.unit);
     // The "subject" a finding locates to: the impl file (unit), app dir (e2e
     // http/browser), or CLI dir (e2e-cli).
     const subject = u.impl ?? u.app?.appDir ?? u.cli?.appDir ?? u.unit;
-    const testPathAbs = join(opts.work, u.testPath);
+    const testPathAbs = resolveInside(opts.work, u.testPath);
     if (!existsSync(testPathAbs)) {
       units.push({ unit: u.unit, mode: u.mode, impl: subject, findings: [], testsPresent: false });
       continue;
@@ -76,11 +103,11 @@ export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
     } else {
       runs = [];
       for (let i = 0; i < reproduce; i++) {
-        runs.push(await adapter!.runUnitTest({ testCode, subjectPath: u.impl! }));
+        runs.push(await adapter!.runUnitTest({ testCode, subjectPath: u.impl!, env: u.env }));
       }
     }
     const request = JSON.parse(
-      await readFile(join(opts.work, u.requestPath), 'utf8'),
+      await readFile(resolveInside(opts.work, u.requestPath), 'utf8'),
     ) as GenerationRequestFile;
     const projectRoot = findProjectRoot();
     const lintInput = {
@@ -96,8 +123,8 @@ export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
     const notes = [...hygieneNotes, ...barrierViolations.map((v) => v.message)];
     const effectiveCap =
       barrierViolations.length > 0
-        ? Math.min(opts.confidenceCap ?? 1, BARRIER_BYPASS_CONFIDENCE_CAP)
-        : (opts.confidenceCap ?? 1);
+        ? Math.min(baseCap, BARRIER_BYPASS_CONFIDENCE_CAP)
+        : baseCap;
     const findings = capFindingsConfidence(
       triage({
         unit: u.unit,
@@ -130,6 +157,8 @@ export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
     const claims = parseSpecMarkdown(specText).claims;
     for (const f of findings) {
       if (f.classification !== 'candidate-bug') continue;
+      const responsePath = join('classify', 'responses', `${f.id}.json`);
+      resolveInside(opts.work, responsePath);
       const classifyRequest: ClassifyRequestFile = {
         findingId: f.id!,
         unit: u.unit,
@@ -142,20 +171,22 @@ export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
         failureMessage: f.failureMessage,
         reproduction: { failedRuns: f.failedRuns, totalRuns: f.totalRuns },
         specFidelity: f.specFidelity,
-        responsePath: join('classify', 'responses', `${f.id}.json`),
+        responsePath,
       };
-      await writeFile(
-        join(opts.work, 'classify', 'requests', `${f.id}.json`),
-        JSON.stringify(classifyRequest, null, 2),
-        'utf8',
+      const classifyRequestPath = resolveInside(
+        join(opts.work, 'classify', 'requests'),
+        `${f.id}.json`,
       );
+      await writeFile(classifyRequestPath, JSON.stringify(classifyRequest, null, 2), 'utf8');
     }
   }
 
   const findings = units.flatMap((u) => u.findings);
   const markdown = renderFindingsMarkdown(findings);
+  const serialized = JSON.stringify({ units }, null, 2);
   await writeFile(join(opts.work, 'findings.md'), markdown, 'utf8');
-  await writeFile(join(opts.work, 'findings.json'), JSON.stringify({ units }, null, 2), 'utf8');
+  await atomicWriteFile(join(opts.work, 'judge.json'), serialized);
+  await atomicWriteFile(join(opts.work, 'findings.json'), serialized);
   await writeFile(
     join(opts.work, 'findings.sarif'),
     JSON.stringify(renderSarif(units), null, 2),
