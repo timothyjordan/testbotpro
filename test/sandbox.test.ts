@@ -125,26 +125,32 @@ describe('runGeneratedTest (two-process execution)', () => {
     expect(findings).toHaveLength(0);
   }, 30_000);
 
-  it('surfaces a throwing beforeAll hook as failed cases that reach triage while keeping sibling passes', async () => {
+  it('surfaces a throwing beforeAll hook per-suite alongside other failures while ignoring deliberate it.skip', async () => {
     const testCode = `
       import { beforeAll, describe, it, expect } from 'vitest';
       import { clamp } from '@subject';
-      describe('ok suite', () => {
+      describe('suite a', () => {
         it('passes', () => { expect(clamp(5, 0, 10)).toBe(5); });
+        it('real assertion failure', () => { expect(clamp(5, 0, 10)).toBe(999); });
+        it.skip('deliberate skip in a', () => { expect(clamp(5, 0, 10)).toBe(999); });
       });
-      describe('broken setup suite', () => {
+      describe('suite b', () => {
         beforeAll(() => { throw new Error('setup boom'); });
         it('blocked by hook', () => { expect(clamp(5, 0, 10)).toBe(5); });
+        it.skip('deliberate skip in b', () => { expect(clamp(5, 0, 10)).toBe(999); });
       });
     `;
     const run1 = await runGeneratedTest({ testCode, subjectPath: SUBJECT });
     const run2 = await runGeneratedTest({ testCode, subjectPath: SUBJECT });
 
     expect(run1.ran).toBe(true);
-    expect(run1.cases.some((c) => c.status === 'passed' && c.name.includes('passes'))).toBe(true);
-    const failed = run1.cases.filter((c) => c.status === 'failed');
-    expect(failed.length).toBeGreaterThanOrEqual(1);
-    expect(failed[0]?.failureMessage).toBeTruthy();
+    expect(run1.cases.map((c) => `${c.status}:${c.name}`)).toEqual([
+      'passed:suite a passes',
+      'failed:suite a real assertion failure',
+      'failed:suite b blocked by hook',
+    ]);
+    const hookCase = run1.cases.find((c) => c.name === 'suite b blocked by hook');
+    expect(hookCase?.failureMessage).toContain('setup boom');
 
     const findings = triage({
       unit: 'clamp',
@@ -152,7 +158,10 @@ describe('runGeneratedTest (two-process execution)', () => {
       testCode,
       specText: 'Clamp a number to [min, max].',
     });
-    expect(findings.length).toBeGreaterThanOrEqual(1);
+    expect(findings.map((f) => f.testName)).toEqual([
+      'suite a real assertion failure',
+      'suite b blocked by hook',
+    ]);
   }, 30_000);
 });
 
@@ -180,15 +189,21 @@ describe('parseVitestJson', () => {
     ]);
   });
 
-  it('converts skipped assertions into failed cases when a failed file has no failing assertions', () => {
+  it('converts only suiteError-annotated skipped assertions into failed cases', () => {
     const json = JSON.stringify({
       testResults: [
         {
           status: 'failed',
-          message: 'Error: setup boom',
+          message: '',
           assertionResults: [
             { fullName: 'ok suite passes', status: 'passed', failureMessages: [] },
-            { fullName: 'broken suite skipped by hook', status: 'skipped', failureMessages: [] },
+            { fullName: 'ok suite deliberate skip', status: 'skipped', failureMessages: [] },
+            {
+              fullName: 'broken suite skipped by hook',
+              status: 'skipped',
+              failureMessages: [],
+              suiteError: 'Error: setup boom',
+            },
           ],
         },
       ],
