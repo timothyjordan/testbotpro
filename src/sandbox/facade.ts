@@ -279,7 +279,7 @@ function stripNonJsDocComments(dts: string): string {
   const visit = (node: ts.Node): void => {
     record(ts.getLeadingCommentRanges(dts, node.getFullStart()));
     record(ts.getTrailingCommentRanges(dts, node.getEnd()));
-    ts.forEachChild(node, visit);
+    for (const child of node.getChildren(sf)) visit(child);
   };
   visit(sf);
 

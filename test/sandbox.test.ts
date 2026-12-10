@@ -225,6 +225,7 @@ describe('spec-only isolation sanitization (AUD-027)', () => {
           '  // SECRET_MEMBER_LINE_COMMENT',
           '  /* SECRET_MEMBER_BLOCK_COMMENT */',
           '  retries: number;',
+          '  // SECRET_TRAILING_BEFORE_BRACE',
           '}',
         ].join('\n'),
         'utf8',
@@ -244,6 +245,7 @@ describe('spec-only isolation sanitization (AUD-027)', () => {
       expect(facade).toMatch(/Public member docs/);
       expect(facade).not.toMatch(/SECRET_MEMBER_LINE_COMMENT/);
       expect(facade).not.toMatch(/SECRET_MEMBER_BLOCK_COMMENT/);
+      expect(facade).not.toMatch(/SECRET_TRAILING_BEFORE_BRACE/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
