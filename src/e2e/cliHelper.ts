@@ -141,21 +141,31 @@ async function run(args, opts = {}) {
       }
     };
 
+    const finishTimeout = () => {
+      child.stdout?.destroy();
+      child.stderr?.destroy();
+      const msg = \`cli timed out after \${timeoutMs}ms\`;
+      finish({ code: 124, stdout, stderr: stderr ? \`\${stderr}\\n\${msg}\` : msg });
+    };
+
     const timeoutTimer = setTimeout(() => {
       timedOut = true;
       signalChildDirect('SIGTERM');
       killTimer = setTimeout(() => {
         signalChildDirect('SIGKILL');
+        finishTimeout();
       }, Math.min(2_000, Math.max(100, timeoutMs)));
     }, timeoutMs);
 
     child.stdout.on('data', (d) => (stdout += d.toString()));
     child.stderr.on('data', (d) => (stderr += d.toString()));
     child.on('error', (err) => finish({ code: 1, stdout, stderr: stderr + String(err) }));
+    child.on('exit', () => {
+      if (timedOut) finishTimeout();
+    });
     child.on('close', (code, signal) => {
       if (timedOut) {
-        const msg = \`cli timed out after \${timeoutMs}ms\`;
-        finish({ code: 124, stdout, stderr: stderr ? \`\${stderr}\\n\${msg}\` : msg });
+        finishTimeout();
         return;
       }
       finish({ code: exitCodeFromClose(code, signal), stdout, stderr });

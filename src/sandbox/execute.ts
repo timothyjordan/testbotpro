@@ -41,7 +41,7 @@ export interface RunGeneratedTestOptions {
   baseDir?: string;
   /** Keep the work dir for debugging. Default: false. */
   keepArtifacts?: boolean;
-  /** Max time to wait for Vitest to finish in ms. Default: 120_000. */
+  /** Max time to wait for Vitest to finish in ms. Default: 300_000 (or TESTBOTPRO_RUN_TIMEOUT_MS). */
   timeoutMs?: number;
 }
 

@@ -17,7 +17,7 @@ export interface RunGeneratedE2ETestOptions {
   reproduce?: number;
   baseDir?: string;
   keepArtifacts?: boolean;
-  /** Max time per Vitest reproduction run in ms. Default 120_000. */
+  /** Max time per Vitest reproduction run in ms. Default: 300_000 (or TESTBOTPRO_RUN_TIMEOUT_MS). */
   timeoutMs?: number;
 }
 
