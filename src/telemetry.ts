@@ -83,12 +83,28 @@ export function clientId(): string {
       linkSync(tmp, file);
       return id;
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code === 'EEXIST') {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code === 'EEXIST') {
         const existing = readFileSync(file, 'utf8').trim();
         if (existing) return existing;
         // Empty/truncated file: atomically replace and re-read so concurrent callers converge.
         renameSync(tmp, file);
         return readFileSync(file, 'utf8').trim() || id;
+      }
+      if (code === 'EPERM' || code === 'ENOTSUP' || code === 'ENOSYS' || code === 'EXDEV') {
+        // Filesystem does not support hard links: fall back to atomic wx write.
+        try {
+          writeFileSync(file, `${id}\n`, { flag: 'wx' });
+          return id;
+        } catch (wxErr) {
+          if ((wxErr as NodeJS.ErrnoException).code === 'EEXIST') {
+            const existing = readFileSync(file, 'utf8').trim();
+            if (existing) return existing;
+            renameSync(tmp, file);
+            return readFileSync(file, 'utf8').trim() || id;
+          }
+          throw wxErr;
+        }
       }
       throw err;
     } finally {
