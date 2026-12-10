@@ -1,3 +1,4 @@
+import vm from 'node:vm';
 import { describe, it, expect } from 'vitest';
 import { analyticsBlock } from '../../scripts/site/analyticsInject.mjs';
 
@@ -64,6 +65,62 @@ describe('analyticsBlock (adversarial)', () => {
 
     it('does not throw for a valid id', () => {
       expect(() => analyticsBlock(gaId, snippetJs)).not.toThrow();
+    });
+  });
+
+  describe('respects browser Do Not Track and Global Privacy Control', () => {
+    function extractLoaderScript(html: string): string {
+      const match = /<script>([\s\S]*?)<\/script>/.exec(html);
+      if (!match) throw new Error('expected an executable loader <script> tag');
+      return match[1]!;
+    }
+
+    function runLoader(env: {
+      navigator: Record<string, unknown>;
+      windowProps?: Record<string, unknown>;
+    }): Record<string, unknown> {
+      const html = analyticsBlock('G-PRIV123', 'window.__partytownLoaded = true;');
+      const loaderJs = extractLoaderScript(html);
+      const win: Record<string, unknown> = { ...(env.windowProps ?? {}) };
+      const context = { window: win, navigator: env.navigator };
+      vm.runInNewContext(loaderJs, context);
+      return win;
+    }
+
+    it('loads Partytown when neither DNT nor GPC is enabled', () => {
+      const win = runLoader({ navigator: { doNotTrack: '0', globalPrivacyControl: false } });
+      expect(win.partytown).toEqual({ forward: ['dataLayer.push'] });
+      expect(win.__partytownLoaded).toBe(true);
+    });
+
+    it('skips Partytown when navigator.doNotTrack is "1"', () => {
+      const win = runLoader({ navigator: { doNotTrack: '1' } });
+      expect(win.partytown).toBeUndefined();
+      expect(win.__partytownLoaded).toBeUndefined();
+    });
+
+    it('skips Partytown when window.doNotTrack is "1"', () => {
+      const win = runLoader({ navigator: {}, windowProps: { doNotTrack: '1' } });
+      expect(win.partytown).toBeUndefined();
+      expect(win.__partytownLoaded).toBeUndefined();
+    });
+
+    it('skips Partytown when navigator.globalPrivacyControl is true', () => {
+      const win = runLoader({ navigator: { globalPrivacyControl: true } });
+      expect(win.partytown).toBeUndefined();
+      expect(win.__partytownLoaded).toBeUndefined();
+    });
+
+    it('produces syntactically valid JS when given a block-scoped const + IIFE snippet', () => {
+      const realisticSnippet =
+        "!(function(w){w.__ptInit=true;})(window);\nconst t={preserveBehavior:!1};!function(w){w.__ptDone=t.preserveBehavior;}(window);";
+      const html = analyticsBlock('G-REAL123', realisticSnippet);
+      const loaderJs = extractLoaderScript(html);
+      expect(() => new vm.Script(loaderJs)).not.toThrow();
+      const win: Record<string, unknown> = {};
+      vm.runInNewContext(loaderJs, { window: win, navigator: {} });
+      expect(win.__ptInit).toBe(true);
+      expect(win.__ptDone).toBe(false);
     });
   });
 });
