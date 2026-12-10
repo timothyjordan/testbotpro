@@ -81,6 +81,10 @@ export async function runGeneratedTest(opts: RunGeneratedTestOptions): Promise<T
 
 const STACK_FRAME_RE = /^\s*(?:at\s+|❯\s*)/;
 
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 /**
  * Strip stack frames and paths referencing the implementation file so neither
  * runner output nor stage-2 classification requests leak the subject's path or
@@ -97,14 +101,22 @@ export function sanitizeFailureMessage(
   const relFromRoot = relative(rootDir, subjectAbs).replace(/\\/g, '/');
   const relFromCwd = relative(process.cwd(), subjectAbs).replace(/\\/g, '/');
 
-  const rawNeedles = [subjectUrl, subjectAbs, subjectSlash];
-  if (relFromRoot && !relFromRoot.startsWith('..')) rawNeedles.push(relFromRoot);
-  if (relFromCwd && !relFromCwd.startsWith('..')) rawNeedles.push(relFromCwd);
-  const needles = [...new Set(rawNeedles)].filter(Boolean).sort((a, b) => b.length - a.length);
+  const absNeedles = [...new Set([subjectUrl, subjectAbs, subjectSlash])]
+    .filter(Boolean)
+    .sort((a, b) => b.length - a.length);
+  const relNeedles = [...new Set([relFromRoot, relFromCwd])]
+    .filter((p) => Boolean(p) && !p.startsWith('..'))
+    .sort((a, b) => b.length - a.length);
+  const relPatterns = relNeedles.map((n) => new RegExp(`(?<![\\w./\\\\@-])${escapeRegExp(n)}`, 'g'));
 
   const sanitizedLines: string[] = [];
   for (const line of message.split('\n')) {
-    const referencesSubject = needles.some((n) => line.includes(n));
+    const referencesAbs = absNeedles.some((n) => line.includes(n));
+    const referencesRel = relPatterns.some((re) => {
+      re.lastIndex = 0;
+      return re.test(line);
+    });
+    const referencesSubject = referencesAbs || referencesRel;
     if (referencesSubject && STACK_FRAME_RE.test(line)) {
       // Preserve a non-assertion-library frame marker so isMatcherCrash does not
       // misclassify a crash inside the subject (e.g. a throwing getter under toEqual)
@@ -113,9 +125,15 @@ export function sanitizeFailureMessage(
       continue;
     }
     let next = line;
-    if (referencesSubject) {
-      for (const n of needles) {
+    if (referencesAbs) {
+      for (const n of absNeedles) {
         next = next.split(n).join(SUBJECT_SPECIFIER);
+      }
+    }
+    if (referencesRel) {
+      for (const re of relPatterns) {
+        re.lastIndex = 0;
+        next = next.replace(re, SUBJECT_SPECIFIER);
       }
     }
     sanitizedLines.push(next);

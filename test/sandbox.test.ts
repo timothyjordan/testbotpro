@@ -287,6 +287,19 @@ describe('spec-only isolation sanitization (AUD-027)', () => {
     expect(isMatcherCrash(sanitized)).toBe(false);
   });
 
+  it('does not rewrite unrelated node_modules frames matching a root-level basename like index.js', () => {
+    const subjectPath = join(process.cwd(), 'index.js');
+    const raw = [
+      'TypeError: invalid property path',
+      '    at deepEqual (/x/node_modules/@vitest/expect/dist/index.js:1:1)',
+      '    at generated.test.ts:5:18',
+    ].join('\n');
+
+    const sanitized = sanitizeFailureMessage(raw, subjectPath);
+    expect(sanitized).toContain('/x/node_modules/@vitest/expect/dist/index.js:1:1');
+    expect(isMatcherCrash(sanitized)).toBe(true);
+  });
+
   it('runGeneratedTest never leaks subjectPath when the subject throws', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'tbp-exec-sanitize-'));
     const subjectFile = join(dir, 'throwing-subject.ts');

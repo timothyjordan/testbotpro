@@ -105,13 +105,14 @@ export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
       const sanitizedError = u.impl
         ? sanitizeFailureMessage(firstError, u.impl, projectRoot)
         : firstError;
+      const classification = adapter?.classifyFailure?.(sanitizedError) ?? 'environment';
       findings = [
         {
           unit: u.unit,
           mode: u.mode,
           id: `${u.unit}.${u.mode}.0`,
           testName: '(test runner)',
-          classification: 'environment',
+          classification,
           failedRuns: runs.length,
           totalRuns: runs.length,
           failureMessage: sanitizedError,
