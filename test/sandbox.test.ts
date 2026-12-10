@@ -124,6 +124,22 @@ describe('runGeneratedTest (two-process execution)', () => {
     expect(findings.filter((f) => f.classification === 'candidate-bug')).toHaveLength(0);
     expect(findings).toHaveLength(0);
   }, 30_000);
+
+  it('does not treat a throwing beforeAll hook as a clean run', async () => {
+    const testCode = `
+      import { beforeAll, describe, it, expect } from 'vitest';
+      import { clamp } from '@subject';
+      describe('clamp', () => {
+        beforeAll(() => { throw new Error('setup boom'); });
+        it('never runs', () => { expect(clamp(5, 0, 10)).toBe(5); });
+      });
+    `;
+    const result = await runGeneratedTest({ testCode, subjectPath: SUBJECT });
+    expect(result.ran === false || result.cases.some((c) => c.status === 'failed')).toBe(true);
+    if (!result.ran) {
+      expect(result.error).toBeTruthy();
+    }
+  }, 30_000);
 });
 
 describe('parseVitestJson', () => {
@@ -148,5 +164,23 @@ describe('parseVitestJson', () => {
       { name: 'suite passes', status: 'passed', failureMessage: undefined },
       { name: 'suite fails', status: 'failed', failureMessage: 'expected 1 to be 2' },
     ]);
+  });
+
+  it('reports ran: false when a failed file has only skipped assertions (e.g. beforeAll throw)', () => {
+    const json = JSON.stringify({
+      testResults: [
+        {
+          status: 'failed',
+          message: 'Error: setup boom',
+          assertionResults: [
+            { fullName: 'suite skipped by hook', status: 'skipped', failureMessages: [] },
+          ],
+        },
+      ],
+    });
+    const parsed = parseVitestJson(json);
+    expect(parsed.ran).toBe(false);
+    expect(parsed.error).toContain('setup boom');
+    expect(parsed.cases).toEqual([]);
   });
 });

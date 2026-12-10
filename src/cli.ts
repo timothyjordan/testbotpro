@@ -395,6 +395,9 @@ program.hook('preAction', (_thisCommand, actionCommand) => {
   invokedCommand = actionCommand.name();
 });
 
+// Honor analytics opt-out flags in .env / .env.local before printing the
+// first-run notice or sending telemetry. Opt-out flags only disable behavior.
+loadDotenv(process.cwd(), ['TESTBOTPRO_NO_ANALYTICS', 'DO_NOT_TRACK']);
 maybeFirstRunNotice();
 
 program

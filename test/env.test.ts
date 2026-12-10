@@ -38,6 +38,8 @@ describe('loadDotenv', () => {
     'ANTHROPIC_BASE_URL',
     'CLAUDE_CONFIG_DIR',
     'TBP_TEST_CUSTOM',
+    'TESTBOTPRO_NO_ANALYTICS',
+    'DO_NOT_TRACK',
   ];
   let savedEnv: Record<string, string | undefined>;
 
@@ -107,6 +109,20 @@ describe('loadDotenv', () => {
     loadDotenv(dir, ['TBP_TEST_CUSTOM']);
 
     expect(process.env.TBP_TEST_CUSTOM).toBe('allowed');
+    expect(process.env.ANTHROPIC_API_KEY).toBeUndefined();
+  });
+
+  it('supports loading analytics opt-out flags without loading API keys or dangerous keys', () => {
+    writeFileSync(
+      join(dir, '.env'),
+      'TESTBOTPRO_NO_ANALYTICS=1\nDO_NOT_TRACK=1\nNODE_OPTIONS=--inspect\nANTHROPIC_API_KEY=secret\n',
+    );
+
+    loadDotenv(dir, ['TESTBOTPRO_NO_ANALYTICS', 'DO_NOT_TRACK']);
+
+    expect(process.env.TESTBOTPRO_NO_ANALYTICS).toBe('1');
+    expect(process.env.DO_NOT_TRACK).toBe('1');
+    expect(process.env.NODE_OPTIONS).toBeUndefined();
     expect(process.env.ANTHROPIC_API_KEY).toBeUndefined();
   });
 

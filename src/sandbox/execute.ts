@@ -146,11 +146,7 @@ export function parseVitestJson(json: string): TestRunResult {
       assertionResults?: unknown[];
     };
     const assertions = file.assertionResults ?? [];
-    if (assertions.length === 0 && file.status === 'failed' && file.message) {
-      // The test file failed to load/compile (e.g. wrong API, ADVERSARY_HIDDEN).
-      fileError = file.message;
-      continue;
-    }
+    let fileHasFailure = false;
     for (const aRaw of assertions) {
       const a = aRaw as {
         title?: string;
@@ -161,6 +157,7 @@ export function parseVitestJson(json: string): TestRunResult {
       // Ignore skipped, pending, todo, or disabled assertions so they are
       // never misclassified as failing candidate-bug findings.
       if (a.status !== 'passed' && a.status !== 'failed') continue;
+      if (a.status === 'failed') fileHasFailure = true;
       cases.push({
         name: a.fullName || a.title || 'unnamed test',
         status: a.status,
@@ -168,9 +165,14 @@ export function parseVitestJson(json: string): TestRunResult {
           a.status === 'passed' ? undefined : (a.failureMessages ?? []).join('\n').trim() || undefined,
       });
     }
+    if (file.status === 'failed' && !fileHasFailure) {
+      // The test file failed to load/compile (e.g. wrong API, ADVERSARY_HIDDEN)
+      // or a suite hook (such as beforeAll) threw and skipped all tests.
+      fileError = file.message || 'suite failed with no failing assertions';
+    }
   }
 
-  if (cases.length === 0 && fileError) {
+  if (fileError && !cases.some((c) => c.status === 'failed')) {
     return { ran: false, error: fileError, cases: [] };
   }
   return { ran: true, cases };
