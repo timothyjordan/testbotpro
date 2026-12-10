@@ -50,7 +50,20 @@
       const text = source.innerText.replace(/^[ \t]*\$[ \t]?/gm, "").trim();
       const ok = await copyText(text);
       btn.textContent = ok ? "copied" : "copy failed";
-      if (ok) btn.dataset.copied = "1";
+      if (ok) {
+        btn.dataset.copied = "1";
+        if (typeof window.gtag === "function") {
+          try {
+            const firstLine = text.split("\n")[0] || "";
+            window.gtag("event", "copy_command", {
+              page_path: window.location.pathname,
+              command_preview: firstLine.trim().slice(0, 60),
+            });
+          } catch {
+            /* analytics must never break clipboard UX */
+          }
+        }
+      }
       setTimeout(() => {
         btn.textContent = "copy";
         delete btn.dataset.copied;
