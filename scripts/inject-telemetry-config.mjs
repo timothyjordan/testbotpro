@@ -11,8 +11,8 @@
 // The generated file (src/generated/telemetry-config.ts) is gitignored, so secrets never
 // land in the repo: they live only in GitHub Actions secrets and your local .env.local.
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -59,6 +59,15 @@ export const GA4_MP_API_SECRET: string | null = ${JSON.stringify(apiSecret)};
   return { target, measurementId, apiSecret };
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+function isDirectExecution() {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isDirectExecution()) {
   injectTelemetryConfig();
 }

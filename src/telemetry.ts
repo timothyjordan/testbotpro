@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir, platform } from 'node:os';
 import { join } from 'node:path';
 import { NAME, VERSION } from './version.js';
@@ -83,6 +83,11 @@ export function clientId(): string {
       if ((err as NodeJS.ErrnoException).code === 'EEXIST') {
         const existing = readFileSync(file, 'utf8').trim();
         if (existing) return existing;
+        // Empty/truncated file left behind by an interrupted write: atomically replace it.
+        const tmp = join(dir, `client-id.${process.pid}.${randomUUID()}.tmp`);
+        writeFileSync(tmp, `${id}\n`, { flag: 'wx' });
+        renameSync(tmp, file);
+        return id;
       }
       throw err;
     }

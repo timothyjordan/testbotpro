@@ -46,4 +46,17 @@ describe('telemetry clientId persistence', () => {
 
     expect(clientId()).toBe('existing-client-id');
   });
+
+  it('replaces an empty client-id file with a persisted UUID', () => {
+    const xdg = makeXdgDir();
+    const dir = join(xdg, 'testbotpro');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'client-id'), '', 'utf8');
+
+    const first = clientId();
+    const second = clientId();
+    expect(first).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    expect(second).toBe(first);
+    expect(readFileSync(join(dir, 'client-id'), 'utf8').trim()).toBe(first);
+  });
 });
