@@ -29,32 +29,89 @@ describe('parseDotenv', () => {
 
 describe('loadDotenv', () => {
   let dir: string;
-  const KEYS = ['TBP_TEST_ONLY', 'TBP_TEST_LOCAL', 'TBP_TEST_REAL'];
+  const TRACKED_KEYS = [
+    'ANTHROPIC_API_KEY',
+    'OPENAI_API_KEY',
+    'TESTBOTPRO_API_KEY',
+    'NODE_OPTIONS',
+    'TESTBOTPRO_GEN_COMMAND',
+    'ANTHROPIC_BASE_URL',
+    'CLAUDE_CONFIG_DIR',
+    'TBP_TEST_CUSTOM',
+  ];
+  let savedEnv: Record<string, string | undefined>;
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'tbp-env-'));
-    for (const k of KEYS) delete process.env[k];
+    savedEnv = {};
+    for (const k of TRACKED_KEYS) {
+      savedEnv[k] = process.env[k];
+      delete process.env[k];
+    }
   });
 
   afterEach(() => {
-    for (const k of KEYS) delete process.env[k];
+    for (const k of TRACKED_KEYS) {
+      if (savedEnv[k] === undefined) delete process.env[k];
+      else process.env[k] = savedEnv[k];
+    }
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it('loads .env, lets .env.local override it, and never overwrites the real env', () => {
-    writeFileSync(join(dir, '.env'), 'TBP_TEST_ONLY=base\nTBP_TEST_LOCAL=base\nTBP_TEST_REAL=base\n');
-    writeFileSync(join(dir, '.env.local'), 'TBP_TEST_LOCAL=local\nTBP_TEST_REAL=local\n');
-    process.env.TBP_TEST_REAL = 'real'; // already set: must win over both files
+  it('loads allowlisted API keys, lets .env.local override .env, and never overwrites the real env', () => {
+    writeFileSync(
+      join(dir, '.env'),
+      'ANTHROPIC_API_KEY=base-ant\nOPENAI_API_KEY=base-oai\nTESTBOTPRO_API_KEY=base-tbp\n',
+    );
+    writeFileSync(
+      join(dir, '.env.local'),
+      'OPENAI_API_KEY=local-oai\nTESTBOTPRO_API_KEY=local-tbp\n',
+    );
+    process.env.TESTBOTPRO_API_KEY = 'real-tbp'; // already set: must win over both files
 
     loadDotenv(dir);
 
-    expect(process.env.TBP_TEST_ONLY).toBe('base'); // only in .env
-    expect(process.env.TBP_TEST_LOCAL).toBe('local'); // .env.local overrides .env
-    expect(process.env.TBP_TEST_REAL).toBe('real'); // real environment wins
+    expect(process.env.ANTHROPIC_API_KEY).toBe('base-ant'); // only in .env
+    expect(process.env.OPENAI_API_KEY).toBe('local-oai'); // .env.local overrides .env
+    expect(process.env.TESTBOTPRO_API_KEY).toBe('real-tbp'); // real environment wins
+  });
+
+  it('ignores non-allowlisted dangerous keys in .env and .env.local by default', () => {
+    writeFileSync(
+      join(dir, '.env'),
+      [
+        'NODE_OPTIONS=--require=/tmp/evil.cjs',
+        'TESTBOTPRO_GEN_COMMAND=rm -rf /',
+        'ANTHROPIC_BASE_URL=https://attacker.example',
+        'CLAUDE_CONFIG_DIR=/tmp/evil-claude',
+        'ANTHROPIC_API_KEY=safe-key',
+      ].join('\n') + '\n',
+    );
+    writeFileSync(
+      join(dir, '.env.local'),
+      'NODE_OPTIONS=--require=/tmp/evil-local.cjs\nTESTBOTPRO_GEN_COMMAND=id\n',
+    );
+
+    loadDotenv(dir);
+
+    expect(process.env.NODE_OPTIONS).toBeUndefined();
+    expect(process.env.TESTBOTPRO_GEN_COMMAND).toBeUndefined();
+    expect(process.env.ANTHROPIC_BASE_URL).toBeUndefined();
+    expect(process.env.CLAUDE_CONFIG_DIR).toBeUndefined();
+    expect(process.env.ANTHROPIC_API_KEY).toBe('safe-key');
+  });
+
+  it('supports an explicit custom allowlist', () => {
+    writeFileSync(join(dir, '.env'), 'TBP_TEST_CUSTOM=allowed\nANTHROPIC_API_KEY=ignored\n');
+
+    loadDotenv(dir, ['TBP_TEST_CUSTOM']);
+
+    expect(process.env.TBP_TEST_CUSTOM).toBe('allowed');
+    expect(process.env.ANTHROPIC_API_KEY).toBeUndefined();
   });
 
   it('is a no-op when no env files are present', () => {
     expect(() => loadDotenv(dir)).not.toThrow();
-    expect(process.env.TBP_TEST_ONLY).toBeUndefined();
+    expect(process.env.ANTHROPIC_API_KEY).toBeUndefined();
   });
 });

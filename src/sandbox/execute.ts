@@ -127,7 +127,7 @@ function spawnVitest(
 }
 
 /** Parse vitest's Jest-style JSON reporter output into a flat result. */
-function parseVitestJson(json: string): TestRunResult {
+export function parseVitestJson(json: string): TestRunResult {
   let data: unknown;
   try {
     data = JSON.parse(json);
@@ -158,9 +158,12 @@ function parseVitestJson(json: string): TestRunResult {
         status?: string;
         failureMessages?: string[];
       };
+      // Ignore skipped, pending, todo, or disabled assertions so they are
+      // never misclassified as failing candidate-bug findings.
+      if (a.status !== 'passed' && a.status !== 'failed') continue;
       cases.push({
         name: a.fullName || a.title || 'unnamed test',
-        status: a.status === 'passed' ? 'passed' : 'failed',
+        status: a.status,
         failureMessage:
           a.status === 'passed' ? undefined : (a.failureMessages ?? []).join('\n').trim() || undefined,
       });

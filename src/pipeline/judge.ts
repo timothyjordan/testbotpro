@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ClassifyRequestFile } from '../classify/types.js';
-import { capFindingsConfidence } from '../harness/capabilities.js';
+import { capFindingsConfidence, getCapabilities } from '../harness/capabilities.js';
 import { DEFAULT_LANGUAGE_ID, getLanguageAdapter } from '../languages/registry.js';
 import { seedLint } from '../languages/typescript.js';
 import { renderFindingsMarkdown } from '../report/markdown.js';
@@ -30,6 +30,18 @@ export interface JudgeOptions {
 }
 
 /**
+ * Resolve the default confidence cap when `--confidence-cap` is not explicitly
+ * provided. If `TESTBOTPRO_HARNESS` is set and non-empty, apply that harness's
+ * capability cap; otherwise default to 1 so CI and standalone CLI runs stay
+ * uncapped.
+ */
+function resolveDefaultConfidenceCap(): number {
+  const harness = process.env.TESTBOTPRO_HARNESS?.trim();
+  if (!harness) return 1;
+  return getCapabilities(harness).confidenceCap;
+}
+
+/**
  * Deterministic, NO KEY. Execute the produced tests against the real
  * implementation in the two-process sandbox (N times for reproduction), run
  * mechanical triage, and emit findings as Markdown + JSON + SARIF into the work
@@ -38,6 +50,7 @@ export interface JudgeOptions {
 export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
   const manifest = await readManifest(opts.work);
   const reproduce = opts.reproduce ?? 3;
+  const baseCap = opts.confidenceCap ?? resolveDefaultConfidenceCap();
   const units: JudgeUnitResult[] = [];
 
   // Finding ids change across judge runs; stale classification state must not
@@ -96,8 +109,8 @@ export async function runJudge(opts: JudgeOptions): Promise<JudgeResult> {
     const notes = [...hygieneNotes, ...barrierViolations.map((v) => v.message)];
     const effectiveCap =
       barrierViolations.length > 0
-        ? Math.min(opts.confidenceCap ?? 1, BARRIER_BYPASS_CONFIDENCE_CAP)
-        : (opts.confidenceCap ?? 1);
+        ? Math.min(baseCap, BARRIER_BYPASS_CONFIDENCE_CAP)
+        : baseCap;
     const findings = capFindingsConfidence(
       triage({
         unit: u.unit,

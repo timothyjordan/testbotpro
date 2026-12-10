@@ -1,7 +1,9 @@
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { generateFacade } from '../src/sandbox/facade.js';
-import { runGeneratedTest } from '../src/sandbox/execute.js';
+import { parseVitestJson, runGeneratedTest } from '../src/sandbox/execute.js';
+import { buildObservations } from '../src/pipeline/observe.js';
+import { triage } from '../src/triage/mechanical.js';
 
 const SUBJECT = fileURLToPath(new URL('./fixtures/sample-clamp.ts', import.meta.url));
 const CONNECTED_SUBJECT = fileURLToPath(
@@ -94,4 +96,57 @@ describe('runGeneratedTest (two-process execution)', () => {
     const result = await runGeneratedTest({ testCode, subjectPath: SUBJECT });
     expect(result.ran === false || result.cases.some((c) => c.status === 'failed')).toBe(true);
   }, 30_000);
+
+  it('ignores it.skip and it.todo so they produce 0 failed cases and 0 candidate-bug findings', async () => {
+    const testCode = `
+      import { describe, it, expect } from 'vitest';
+      import { clamp } from '@subject';
+      describe('clamp', () => {
+        it('passes in range', () => { expect(clamp(5, 0, 10)).toBe(5); });
+        it.skip('skipped case', () => { expect(clamp(5, 0, 10)).toBe(999); });
+        it.todo('todo case');
+      });
+    `;
+    const run1 = await runGeneratedTest({ testCode, subjectPath: SUBJECT });
+    const run2 = await runGeneratedTest({ testCode, subjectPath: SUBJECT });
+
+    expect(run1.ran).toBe(true);
+    expect(run1.cases.filter((c) => c.status === 'failed')).toHaveLength(0);
+    expect(run1.cases).toHaveLength(1);
+    expect(run1.cases[0]?.status).toBe('passed');
+
+    const findings = triage({
+      unit: 'clamp',
+      observations: buildObservations([run1, run2]),
+      testCode,
+      specText: 'Clamp a number to [min, max].',
+    });
+    expect(findings.filter((f) => f.classification === 'candidate-bug')).toHaveLength(0);
+    expect(findings).toHaveLength(0);
+  }, 30_000);
+});
+
+describe('parseVitestJson', () => {
+  it('ignores skipped, pending, and todo statuses and keeps passed and failed', () => {
+    const json = JSON.stringify({
+      testResults: [
+        {
+          status: 'failed',
+          assertionResults: [
+            { fullName: 'suite passes', status: 'passed', failureMessages: [] },
+            { fullName: 'suite fails', status: 'failed', failureMessages: ['expected 1 to be 2'] },
+            { fullName: 'suite skipped', status: 'skipped', failureMessages: [] },
+            { fullName: 'suite pending', status: 'pending', failureMessages: [] },
+            { fullName: 'suite todo', status: 'todo', failureMessages: [] },
+          ],
+        },
+      ],
+    });
+    const parsed = parseVitestJson(json);
+    expect(parsed.ran).toBe(true);
+    expect(parsed.cases).toEqual([
+      { name: 'suite passes', status: 'passed', failureMessage: undefined },
+      { name: 'suite fails', status: 'failed', failureMessage: 'expected 1 to be 2' },
+    ]);
+  });
 });
