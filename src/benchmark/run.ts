@@ -107,9 +107,7 @@ export async function runBenchmark(
   const all = loadCorpus(opts.corpus);
   const items = opts.only ? all.filter((i) => opts.only!.includes(i.name)) : all;
   const reproduce = opts.reproduce ?? 3;
-  const scoresByMode: Record<string, ItemScore[]> = Object.fromEntries(
-    MODES.map((m) => [m, []]),
-  );
+  const scoresByMode: Record<string, ItemScore[]> = {};
   const engine = opts.mutation ? await resolveMutationEngine({ id: opts.engine }) : undefined;
 
   console.log(
@@ -143,7 +141,8 @@ export async function runBenchmark(
     }
   }
 
-  const summaries = MODES.map((m) => summarizeMode(m, scoresByMode[m] ?? []));
+  const activeModes = Object.keys(scoresByMode) as GenerationMode[];
+  const summaries = activeModes.map((m) => summarizeMode(m, scoresByMode[m] ?? []));
   const markdown = renderLeaderboard({ corpus: opts.corpus, summaries, scoresByMode });
 
   await mkdir(opts.out, { recursive: true });
