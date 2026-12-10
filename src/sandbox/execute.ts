@@ -162,9 +162,11 @@ function spawnVitest(
 
     child.stderr.on('data', (d: Buffer) => (stderr += d.toString()));
     child.stdout.resume();
-    child.on('close', (code, signal) =>
-      finish({ code: timedOut ? 124 : exitCodeFromClose(code, signal), stderr, timedOut }),
-    );
+    child.on('close', (code, signal) => {
+      // Reap any lingering grandchildren left in the detached Vitest process group.
+      if (detached) signalChild(child, 'SIGKILL', true);
+      finish({ code: timedOut ? 124 : exitCodeFromClose(code, signal), stderr, timedOut });
+    });
     child.on('error', (err) => finish({ code: 1, stderr: String(err), timedOut }));
   });
 }

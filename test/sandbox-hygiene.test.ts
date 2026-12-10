@@ -270,15 +270,19 @@ describe('AUD-016: temp directory cleanup and unwritable baseDir fallback', () =
       contract: { summary: 'prints cwd' },
     };
     const testCode = `
-      import { existsSync } from 'node:fs';
+      import { existsSync, realpathSync } from 'node:fs';
+      import { tmpdir } from 'node:os';
       import { describe, it, expect } from 'vitest';
       import { cli } from '@cli';
       describe('cwd cleanup', () => {
-        it('removes ephemeral cwd after run() completes', async () => {
+        it('runs in an isolated tmpdir outside the project and removes ephemeral cwd after run()', async () => {
           const res = await cli.run([]);
           expect(res.code).toBe(0);
-          expect(existsSync(res.stdout.trim())).toBe(false);
+          const runCwd = res.stdout.trim();
+          expect(runCwd.startsWith(realpathSync(tmpdir()))).toBe(true);
+          expect(existsSync(runCwd)).toBe(false);
           const d = await cli.tempDir();
+          expect(realpathSync(d).startsWith(realpathSync(tmpdir()))).toBe(true);
           expect(existsSync(d)).toBe(true);
         });
       });
@@ -346,10 +350,11 @@ describe('AUD-026: same-origin URL enforcement and Headers merging', () => {
         res.end(JSON.stringify({ ok: true }));
         return;
       }
-      if (req.url === '/echo') {
+      if (req.url === '/echo' || req.url === '//echo') {
         res.writeHead(200, { 'content-type': 'application/json' });
         res.end(
           JSON.stringify({
+            url: req.url,
             cookie: req.headers.cookie,
             custom: req.headers['x-custom'],
           }),
@@ -384,12 +389,18 @@ describe('AUD-026: same-origin URL enforcement and Headers merging', () => {
       const alice = await mod.target.users.alice.client();
 
       const res = await alice('/echo', { headers: new Headers({ 'x-custom': 'preserved' }) });
-      const body = (await res.json()) as { cookie: string; custom: string };
+      const body = (await res.json()) as { url: string; cookie: string; custom: string };
       expect(body.cookie).toBe('sid=abc123');
       expect(body.custom).toBe('preserved');
 
-      expect(() => alice('//evil.example/steal')).toThrow(/single '\/'/);
-      expect(() => alice('http://evil.example/steal')).toThrow(/single '\/'/);
+      // Same-origin double-slash path normalization probe stays on target host.
+      const doubleSlashRes = await alice('//echo');
+      const doubleSlashBody = (await doubleSlashRes.json()) as { url: string; cookie: string };
+      expect(doubleSlashBody.url).toBe('//echo');
+      expect(doubleSlashBody.cookie).toBe('sid=abc123');
+
+      await expect(alice('http://evil.example/steal')).rejects.toThrow(/must start with '\/'/);
+      await expect(alice('@evil.example/steal')).rejects.toThrow(/must start with '\/'/);
     } finally {
       await new Promise<void>((r) => server.close(() => r()));
     }

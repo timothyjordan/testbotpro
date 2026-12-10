@@ -77,6 +77,22 @@ function resolveSameOriginUrl(baseUrl, path) {
   return resolved.href;
 }
 
+function resolveClientUrl(baseUrl, path) {
+  if (typeof path !== 'string' || !path.startsWith('/')) {
+    throw new Error(\`E2E client path must start with '/': \${JSON.stringify(path)}\`);
+  }
+  const base = new URL(baseUrl);
+  // Prefixing base.origin keeps same-origin double-slash paths (such as '//admin'
+  // in path-normalization tests) on the target host while still asserting origin.
+  const resolved = new URL(base.origin + path);
+  if (resolved.origin !== base.origin) {
+    throw new Error(
+      \`E2E client path \${JSON.stringify(path)} resolved to cross-origin URL \${resolved.origin} (expected \${base.origin})\`,
+    );
+  }
+  return resolved.href;
+}
+
 function makeUser(handle, owns) {
   return {
     handle,
@@ -89,10 +105,10 @@ function makeUser(handle, owns) {
       });
       const setCookie = res.headers.get('set-cookie') || '';
       const cookie = setCookie.split(';')[0];
-      return (path, init = {}) => {
+      return async (path, init = {}) => {
         const headers = new Headers(init.headers);
         if (cookie) headers.set('cookie', cookie);
-        return fetch(resolveSameOriginUrl(BASE_URL, path), {
+        return fetch(resolveClientUrl(BASE_URL, path), {
           ...init,
           headers,
         });
