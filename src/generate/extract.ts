@@ -142,6 +142,7 @@ export function extractTestCode(response: string, preferredLang?: string): strin
     ? new Set(FENCE_ALIASES[preferredLang.toLowerCase()] ?? [preferredLang.toLowerCase()])
     : undefined;
 
+  let untaggedFallback: string | undefined;
   let preferredFallback: string | undefined;
   let fallbackBlock: string | undefined;
 
@@ -163,6 +164,7 @@ export function extractTestCode(response: string, preferredLang?: string): strin
       NON_TEST_FENCE_TAGS.has(tag) && !(acceptedPreferred && acceptedPreferred.has(tag));
     const isOtherLangTag =
       tag.length > 0 && acceptedPreferred !== undefined && !acceptedPreferred.has(tag);
+    const isUntaggedWithPreferred = tag === '' && acceptedPreferred !== undefined;
 
     if (isNonTestTag || isOtherLangTag) {
       // Skip leading non-test or non-preferred language blocks (e.g. a `bash`
@@ -192,6 +194,13 @@ export function extractTestCode(response: string, preferredLang?: string): strin
     const lastClose = findOuterClosingFence(lines, i);
     if (lastClose !== -1) {
       const body = lines.slice(i + 1, lastClose).join('\n').trim();
+      if (isUntaggedWithPreferred) {
+        // Keep an untagged block as a fallback and continue scanning in case a
+        // preferred-language block follows (e.g. install snippet then ```ts).
+        if (body.length > 0 && untaggedFallback === undefined) untaggedFallback = body;
+        i = lastClose;
+        continue;
+      }
       if (body.length > 0) return body;
     }
 
@@ -206,6 +215,7 @@ export function extractTestCode(response: string, preferredLang?: string): strin
     break;
   }
 
+  if (untaggedFallback !== undefined) return untaggedFallback;
   if (preferredFallback !== undefined) return preferredFallback;
   if (fallbackBlock !== undefined) return fallbackBlock;
 
