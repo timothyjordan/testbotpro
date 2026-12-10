@@ -28,10 +28,11 @@ export interface PlanOptions {
   modes?: GenerationMode[];
 }
 
-const UNIT_MODES: GenerationMode[] = ['adversarial', 'property'];
-const E2E_MODES: GenerationMode[] = ['e2e-http', 'e2e-browser'];
-const CLI_MODES: GenerationMode[] = ['e2e-cli'];
-const PLANNABLE_MODES = [...UNIT_MODES, ...E2E_MODES, ...CLI_MODES];
+const UNIT_MODES = ['adversarial', 'property'] as const satisfies readonly GenerationMode[];
+const E2E_MODES = ['e2e-http', 'e2e-browser'] as const satisfies readonly GenerationMode[];
+const CLI_MODES = ['e2e-cli'] as const satisfies readonly GenerationMode[];
+export const PLANNABLE_MODES = [...UNIT_MODES, ...E2E_MODES, ...CLI_MODES] as const;
+export type PlannableMode = (typeof PLANNABLE_MODES)[number];
 
 /**
  * Deterministic, NO KEY. For each target × mode, build the spec + façade (unit)
@@ -42,7 +43,7 @@ const PLANNABLE_MODES = [...UNIT_MODES, ...E2E_MODES, ...CLI_MODES];
 export async function runPlan(opts: PlanOptions): Promise<Manifest> {
   const requested = opts.modes ?? ['adversarial'];
   for (const mode of requested) {
-    if (!PLANNABLE_MODES.includes(mode)) {
+    if (!(PLANNABLE_MODES as readonly GenerationMode[]).includes(mode)) {
       throw new Error(`mode "${mode}" cannot be planned; use one of: ${PLANNABLE_MODES.join(', ')}`);
     }
   }
@@ -61,7 +62,9 @@ export async function runPlan(opts: PlanOptions): Promise<Manifest> {
       const app = { ...t.app, appDir: resolve(t.app.appDir) };
       const facade = `${TARGET_HANDLE_SIGNATURE}\n\n## HTTP contract\n${renderContract(app)}`;
       // e2e targets plan their requested e2e modes, defaulting to e2e-http.
-      const e2eModes = requested.filter((m) => E2E_MODES.includes(m));
+      const e2eModes = requested.filter((m) =>
+        (E2E_MODES as readonly GenerationMode[]).includes(m),
+      );
       for (const mode of e2eModes.length ? e2eModes : ['e2e-http' as GenerationMode]) {
         units.push(
           await writeRequest(opts.work, {
@@ -82,7 +85,9 @@ export async function runPlan(opts: PlanOptions): Promise<Manifest> {
     if (isCliTarget(t)) {
       const cli = { ...t.cli, appDir: resolve(t.cli.appDir) };
       const facade = `${CLI_HANDLE_SIGNATURE}\n\n## CLI contract\n${renderCliContract(cli)}`;
-      const cliModes = requested.filter((m) => CLI_MODES.includes(m));
+      const cliModes = requested.filter((m) =>
+        (CLI_MODES as readonly GenerationMode[]).includes(m),
+      );
       for (const mode of cliModes.length ? cliModes : ['e2e-cli' as GenerationMode]) {
         units.push(
           await writeRequest(opts.work, {
@@ -106,7 +111,9 @@ export async function runPlan(opts: PlanOptions): Promise<Manifest> {
     // The façade comes from the type source (a .d.ts or typed source); the
     // runtime under judge stays `impl`. They default to the same file.
     const facade = adapter.generateFacade(facadeSource); // once per target, shared across modes
-    const unitModes = requested.filter((m) => UNIT_MODES.includes(m));
+    const unitModes = requested.filter((m) =>
+      (UNIT_MODES as readonly GenerationMode[]).includes(m),
+    );
     for (const mode of unitModes.length ? unitModes : ['adversarial' as GenerationMode]) {
       units.push(
         await writeRequest(opts.work, {
