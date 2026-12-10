@@ -13,6 +13,7 @@ import { renderTargetHelper } from '../src/e2e/targetHelper.js';
 import { resetState, resolveSameOriginUrl } from '../src/e2e/url.js';
 import { CommandGenerator } from '../src/generate/providers/command.js';
 import { OpenAIGenerator } from '../src/generate/providers/openai.js';
+import { readProviderSpecFromEnv, resolveProvider } from '../src/generate/providers/resolve.js';
 import { runGeneratedTest } from '../src/sandbox/execute.js';
 import { runGeneratedCLITest } from '../src/sandbox/executeCLI.js';
 import { runGeneratedE2ETest } from '../src/sandbox/executeE2E.js';
@@ -463,4 +464,17 @@ describe('AUD-028: OpenAIGenerator timeout and resetState error surfacing', () =
     expect(runs[0]?.cases).toEqual([]);
     expect(runs[0]?.error).toMatch(/reset endpoint returned HTTP 4\d\d/);
   }, 20_000);
+
+  it('readProviderSpecFromEnv and resolveProvider forward TESTBOTPRO_GEN_TIMEOUT_MS', async () => {
+    expect(readProviderSpecFromEnv({ TESTBOTPRO_GEN_TIMEOUT_MS: '300000' }).timeoutMs).toBe(300_000);
+    expect(readProviderSpecFromEnv({ TESTBOTPRO_GEN_TIMEOUT_MS: '0' }).timeoutMs).toBeUndefined();
+    expect(readProviderSpecFromEnv({ TESTBOTPRO_GEN_TIMEOUT_MS: 'abc' }).timeoutMs).toBeUndefined();
+
+    const gen = resolveProvider({
+      id: 'command',
+      command: `${JSON.stringify(process.execPath)} -e "setTimeout(() => {}, 60000)"`,
+      timeoutMs: 250,
+    });
+    await expect(gen.complete('sys', 'user')).rejects.toThrow(/timed out after 250ms/i);
+  }, 15_000);
 });

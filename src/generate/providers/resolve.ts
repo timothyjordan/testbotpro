@@ -10,6 +10,7 @@ const PROVIDER_IDS: ProviderId[] = ['anthropic', 'openai', 'command'];
 export function readProviderSpecFromEnv(env: NodeJS.ProcessEnv = process.env): ProviderSpec {
   const id = (env.TESTBOTPRO_PROVIDER ?? 'anthropic') as ProviderId;
   const maxTokens = env.TESTBOTPRO_MAX_TOKENS ? Number(env.TESTBOTPRO_MAX_TOKENS) : undefined;
+  const timeoutMs = env.TESTBOTPRO_GEN_TIMEOUT_MS ? Number(env.TESTBOTPRO_GEN_TIMEOUT_MS) : undefined;
   return {
     id,
     model: env.TESTBOTPRO_MODEL,
@@ -17,6 +18,10 @@ export function readProviderSpecFromEnv(env: NodeJS.ProcessEnv = process.env): P
     apiKey: env.TESTBOTPRO_API_KEY,
     command: env.TESTBOTPRO_GEN_COMMAND,
     maxTokens: Number.isFinite(maxTokens) ? maxTokens : undefined,
+    timeoutMs:
+      timeoutMs !== undefined && Number.isFinite(timeoutMs) && timeoutMs > 0
+        ? timeoutMs
+        : undefined,
   };
 }
 
@@ -40,11 +45,12 @@ export function resolveProvider(overrides: Partial<ProviderSpec> = {}): TestGene
         baseUrl: spec.baseUrl,
         apiKey: spec.apiKey,
         maxTokens: spec.maxTokens,
+        timeoutMs: spec.timeoutMs,
       });
     }
     case 'command': {
       if (!spec.command) throw new Error('command provider requires TESTBOTPRO_GEN_COMMAND');
-      return new CommandGenerator({ command: spec.command });
+      return new CommandGenerator({ command: spec.command, timeoutMs: spec.timeoutMs });
     }
     default:
       throw new Error(
