@@ -13,6 +13,7 @@ export interface PipelineOptions {
   modes?: GenerationMode[];
   reproduce?: number;
   confidenceCap?: number;
+  gateConfidence?: number;
 }
 
 /**
@@ -35,5 +36,5 @@ export async function runPipeline(
   });
   if (!classifier) return judged;
   await runClassify(opts.work, classifier);
-  return runReport({ work: opts.work });
+  return runReport({ work: opts.work, gateConfidence: opts.gateConfidence });
 }

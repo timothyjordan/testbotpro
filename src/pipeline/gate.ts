@@ -13,6 +13,11 @@ export function blockingFindings(
   findings: Finding[],
   gateConfidence: number = DEFAULT_GATE_CONFIDENCE,
 ): Finding[] {
+  if (!Number.isFinite(gateConfidence) || gateConfidence < 0 || gateConfidence > 1) {
+    throw new RangeError(
+      `gateConfidence must be a finite number between 0 and 1, got ${gateConfidence}`,
+    );
+  }
   return findings.filter(
     (f) =>
       (f.classification === 'candidate-bug' || f.classification === 'spec-violation') &&

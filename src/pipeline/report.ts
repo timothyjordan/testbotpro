@@ -12,10 +12,13 @@ import { renderFindingsMarkdown } from '../report/markdown.js';
 import { renderSarif } from '../report/sarif.js';
 import type { ClassifierResult, Finding } from '../triage/types.js';
 import { recordCatches } from './catches.js';
+import { atomicWriteFile, resolveInside } from './paths.js';
 import type { JudgeResult, JudgeUnitResult } from './types.js';
 
 export interface ReportOptions {
   work: string;
+  /** Confidence bar a finding must clear to be logged as a catch. */
+  gateConfidence?: number;
 }
 
 /**
@@ -28,11 +31,13 @@ export interface ReportOptions {
  * stage-1 value — an advisory-mode confidence cap survives composition.
  */
 export async function runReport(opts: ReportOptions): Promise<JudgeResult> {
+  const judgePath = join(opts.work, 'judge.json');
   const findingsPath = join(opts.work, 'findings.json');
-  if (!existsSync(findingsPath)) {
-    throw new Error(`no findings.json in ${opts.work} — run judge first`);
+  const sourcePath = existsSync(judgePath) ? judgePath : findingsPath;
+  if (!existsSync(sourcePath)) {
+    throw new Error(`no findings.json in ${opts.work}: run judge first`);
   }
-  const { units } = JSON.parse(await readFile(findingsPath, 'utf8')) as {
+  const { units } = JSON.parse(await readFile(sourcePath, 'utf8')) as {
     units: JudgeUnitResult[];
   };
 
@@ -43,7 +48,7 @@ export async function runReport(opts: ReportOptions): Promise<JudgeResult> {
   const findings = units.flatMap((u) => u.findings);
   const markdown = renderFindingsMarkdown(findings);
   await writeFile(join(opts.work, 'findings.md'), markdown, 'utf8');
-  await writeFile(findingsPath, JSON.stringify({ units }, null, 2), 'utf8');
+  await atomicWriteFile(findingsPath, JSON.stringify({ units }, null, 2));
   await writeFile(
     join(opts.work, 'findings.sarif'),
     JSON.stringify(renderSarif(units), null, 2),
@@ -53,7 +58,9 @@ export async function runReport(opts: ReportOptions): Promise<JudgeResult> {
   // Track gate-worthy findings (post-classification, so a later demotion to
   // spec-ambiguity/test-wrong never gets logged as a catch) in the persistent
   // catch log, keyed so re-running report never double-counts.
-  const newCatches = await recordCatches(opts.work, findings);
+  const newCatches = await recordCatches(opts.work, findings, {
+    gateConfidence: opts.gateConfidence,
+  });
   if (newCatches.length > 0) {
     console.log(
       `${newCatches.length} new catch(es) your regular test suite never ran; ` +
@@ -68,11 +75,11 @@ export async function runReport(opts: ReportOptions): Promise<JudgeResult> {
 async function mergeVerdict(work: string, finding: Finding): Promise<Finding> {
   if (finding.classification !== 'candidate-bug' || !finding.id) return finding;
 
-  const requestPath = join(work, 'classify', 'requests', `${finding.id}.json`);
+  const requestPath = resolveInside(join(work, 'classify', 'requests'), `${finding.id}.json`);
   if (!existsSync(requestPath)) return finding;
   const request = JSON.parse(await readFile(requestPath, 'utf8')) as ClassifyRequestFile;
 
-  const responsePath = join(work, request.responsePath);
+  const responsePath = resolveInside(work, request.responsePath);
   if (!existsSync(responsePath)) return finding; // not classified -> mechanical stands
 
   const outcome = parseResponseFile(await readFile(responsePath, 'utf8'), request);

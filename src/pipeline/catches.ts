@@ -1,12 +1,40 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { z } from 'zod';
 import type { GenerationMode } from '../generate/types.js';
 import type { Classification, Finding } from '../triage/types.js';
 import { DEFAULT_GATE_CONFIDENCE, blockingFindings } from './gate.js';
+import { atomicWriteFile } from './paths.js';
 
 export const CATCHES_JSON_FILE = 'catches.json';
 export const CATCHES_MARKDOWN_FILE = 'catches.md';
+
+const catchEntrySchema = z.object({
+  key: z.string(),
+  unit: z.string(),
+  mode: z
+    .enum(['adversarial', 'property', 'e2e-http', 'e2e-browser', 'e2e-cli', 'baseline'])
+    .optional(),
+  testName: z.string(),
+  classification: z.enum([
+    'candidate-bug',
+    'spec-violation',
+    'spec-ambiguity',
+    'environment',
+    'flaky',
+    'test-wrong',
+    'passed',
+  ]),
+  confidence: z.number(),
+  violatedClaimId: z.string().nullable().optional(),
+  rationale: z.string().optional(),
+  recordedAt: z.string(),
+});
+
+const catchLogSchema = z.object({
+  catches: z.array(catchEntrySchema),
+});
 
 /**
  * One gate-worthy finding, recorded the first time it clears the bar. This is
@@ -39,7 +67,23 @@ function catchKey(f: Finding): string {
 export async function readCatchLog(work: string): Promise<CatchLog> {
   const path = join(work, CATCHES_JSON_FILE);
   if (!existsSync(path)) return { catches: [] };
-  return JSON.parse(await readFile(path, 'utf8')) as CatchLog;
+  const raw = await readFile(path, 'utf8');
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (err) {
+    throw new Error(
+      `invalid JSON in ${path}: ${err instanceof Error ? err.message : String(err)}`,
+      { cause: err },
+    );
+  }
+  const result = catchLogSchema.safeParse(parsed);
+  if (!result.success) {
+    throw new Error(
+      `invalid catch log in ${path}: ${result.error.issues.map((i) => `${i.path.join('.') || '<root>'}: ${i.message}`).join('; ')}`,
+    );
+  }
+  return result.data;
 }
 
 export interface RecordCatchesOptions {
@@ -64,13 +108,13 @@ export async function recordCatches(
   const seen = new Set(log.catches.map((c) => c.key));
   const now = opts.now ?? (() => new Date().toISOString());
 
-  const fresh: CatchEntry[] = blockingFindings(
-    findings,
-    opts.gateConfidence ?? DEFAULT_GATE_CONFIDENCE,
-  )
-    .filter((f) => !seen.has(catchKey(f)))
-    .map((f) => ({
-      key: catchKey(f),
+  const fresh: CatchEntry[] = [];
+  for (const f of blockingFindings(findings, opts.gateConfidence ?? DEFAULT_GATE_CONFIDENCE)) {
+    const key = catchKey(f);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    fresh.push({
+      key,
       unit: f.unit,
       mode: f.mode,
       testName: f.testName,
@@ -79,12 +123,13 @@ export async function recordCatches(
       violatedClaimId: f.classifier?.status === 'ok' ? f.classifier.violatedClaimId : undefined,
       rationale: f.classifier?.status === 'ok' ? f.classifier.rationale : undefined,
       recordedAt: now(),
-    }));
+    });
+  }
 
   if (fresh.length > 0) {
     log.catches.push(...fresh);
     await mkdir(work, { recursive: true });
-    await writeFile(join(work, CATCHES_JSON_FILE), JSON.stringify(log, null, 2), 'utf8');
+    await atomicWriteFile(join(work, CATCHES_JSON_FILE), JSON.stringify(log, null, 2));
     await writeFile(join(work, CATCHES_MARKDOWN_FILE), renderCatchLogMarkdown(log.catches), 'utf8');
   }
   return fresh;

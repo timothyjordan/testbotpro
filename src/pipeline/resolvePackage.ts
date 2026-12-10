@@ -1,12 +1,43 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import ts from 'typescript';
+import { resolveInside } from './paths.js';
+
+/** Valid npm package name (unscoped or `@scope/name`), rejecting traversal segments. */
+const NPM_PACKAGE_NAME_RE =
+  /^(?:@[a-zA-Z0-9][a-zA-Z0-9._-]*\/)?[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
+
+/**
+ * Validate an npm package name and resolve its directory under `<cwd>/node_modules`,
+ * ensuring the resolved path cannot escape `node_modules`.
+ */
+export function resolveNodeModulesPackageDir(cwd: string, packageName: string): string {
+  if (
+    !NPM_PACKAGE_NAME_RE.test(packageName) ||
+    packageName.includes('..') ||
+    packageName.includes('\\')
+  ) {
+    throw new Error(`invalid npm package name "${packageName}"`);
+  }
+  const nodeModulesDir = resolve(cwd, 'node_modules');
+  return resolveInside(nodeModulesDir, packageName);
+}
+
+function isInside(root: string, candidate: string): boolean {
+  const rel = relative(root, candidate);
+  return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+}
+
+function resolveIfInside(root: string, relPath: string): string | undefined {
+  const candidate = resolve(root, relPath);
+  return isInside(root, candidate) ? candidate : undefined;
+}
 
 /** A package resolved to the two files the wild-harness unit path needs. */
 export interface ResolvedPackage {
   /** Runtime entry that `@subject` aliases to at judge time. */
   impl: string;
-  /** The `.d.ts` the façade is built from. */
+  /** The `.d.ts` the facade is built from. */
   types: string;
 }
 
@@ -37,7 +68,8 @@ interface PackageJson {
  * reachable. Returns null only when no runtime entry resolves at all.
  */
 export function resolvePackageTarget(packageDir: string): ResolvedPackage | null {
-  const pkgPath = join(packageDir, 'package.json');
+  const root = resolve(packageDir);
+  const pkgPath = join(root, 'package.json');
   if (!existsSync(pkgPath)) return null;
   let pkg: PackageJson;
   try {
@@ -46,12 +78,12 @@ export function resolvePackageTarget(packageDir: string): ResolvedPackage | null
     return null;
   }
 
-  const impl = resolveRuntime(packageDir, pkg);
+  const impl = resolveRuntime(root, pkg);
   if (!impl) return null;
-  const types = resolveTypes(packageDir, pkg, impl);
+  const types = resolveTypes(root, pkg, impl);
   // A namespace-default entry (e.g. query-string) hides the functions behind the
   // default export; retarget to the sub-module where they are named exports.
-  return retargetNamespaceDefault(types) ?? { impl, types };
+  return retargetNamespaceDefault(root, types) ?? { impl, types };
 }
 
 /**
@@ -59,7 +91,7 @@ export function resolvePackageTarget(packageDir: string): ResolvedPackage | null
  * export default X;`), resolve `./sub` to its `.d.ts` + runtime `.js` so the
  * functions are reachable as named exports. Returns null otherwise.
  */
-function retargetNamespaceDefault(typesPath: string): ResolvedPackage | null {
+function retargetNamespaceDefault(packageDir: string, typesPath: string): ResolvedPackage | null {
   let text: string;
   try {
     text = readFileSync(typesPath, 'utf8');
@@ -84,18 +116,22 @@ function retargetNamespaceDefault(typesPath: string): ResolvedPackage | null {
 
   const spec = defaultName ? namespaceImports.get(defaultName) : undefined;
   if (!spec) return null;
-  const subTypes = resolveSiblingDts(typesPath, spec);
+  const subTypes = resolveSiblingDts(packageDir, typesPath, spec);
   if (!subTypes) return null;
   const subImpl = subTypes.replace(/\.d\.ts$/, '.js');
-  if (!existsSync(subImpl)) return null;
+  if (!isInside(packageDir, subImpl) || !existsSync(subImpl)) return null;
   return { impl: subImpl, types: subTypes };
 }
 
-/** Resolve a relative module specifier (from `entryPath`) to an existing `.d.ts`. */
-function resolveSiblingDts(entryPath: string, spec: string): string | undefined {
+/** Resolve a relative module specifier (from `entryPath`) to an existing `.d.ts` inside `packageDir`. */
+function resolveSiblingDts(
+  packageDir: string,
+  entryPath: string,
+  spec: string,
+): string | undefined {
   const base = resolve(dirname(entryPath), spec);
   const candidates = [base.replace(/\.(c|m)?js$/, '.d.ts'), `${base}.d.ts`, join(base, 'index.d.ts')];
-  return candidates.find((c) => c.endsWith('.d.ts') && existsSync(c));
+  return candidates.find((c) => isInside(packageDir, c) && c.endsWith('.d.ts') && existsSync(c));
 }
 
 /** The `.` export's condition object (or string), or undefined. */
@@ -124,23 +160,26 @@ function pickTypes(cond: ExportsValue | undefined): string | undefined {
 
 function resolveRuntime(dir: string, pkg: PackageJson): string | undefined {
   const cond = entryConditions(pkg);
-  const rel = pickRuntime(cond) ?? pkg.module ?? pkg.main ?? 'index.js';
-  const abs = resolve(dir, rel);
-  if (existsSync(abs)) return abs;
-  const fallback = resolve(dir, 'index.js');
-  return existsSync(fallback) ? fallback : undefined;
+  const explicitRel = pickRuntime(cond) ?? pkg.module ?? pkg.main;
+  if (explicitRel !== undefined) {
+    const abs = resolveIfInside(dir, explicitRel);
+    if (!abs) return undefined;
+    if (existsSync(abs)) return abs;
+  }
+  const fallback = resolveIfInside(dir, 'index.js');
+  return fallback && existsSync(fallback) ? fallback : undefined;
 }
 
 function resolveTypes(dir: string, pkg: PackageJson, impl: string): string {
   const cond = entryConditions(pkg);
   const rel = pickTypes(cond) ?? pkg.types ?? pkg.typings;
   if (rel) {
-    const abs = resolve(dir, rel);
-    if (existsSync(abs)) return abs;
+    const abs = resolveIfInside(dir, rel);
+    if (abs && existsSync(abs)) return abs;
   }
   // A `.d.ts` sitting next to the runtime entry (a very common layout).
   const sibling = impl.replace(/\.(c|m)?js$/, '.d.ts');
-  if (sibling !== impl && existsSync(sibling)) return sibling;
+  if (sibling !== impl && isInside(dir, sibling) && existsSync(sibling)) return sibling;
   // No `.d.ts`: fall back to the runtime entry itself. generateFacade reads JS
   // via allowJs (JSDoc types when present, else inferred), so untyped packages
   // are reachable. If the JS exposes no declarations, generateFacade throws and
