@@ -136,8 +136,8 @@ export function maybeFirstRunNotice(): void {
   }
   try {
     process.stderr.write(
-      `\n${NAME} collects anonymous usage analytics (which commands run, success/failure, ` +
-        `${NAME} + Node version, OS) to improve the tool. No code, file paths, or content are sent.\n` +
+      `\n${NAME} collects anonymous usage analytics (an anonymous install ID, which commands run, ` +
+        `success/failure, ${NAME} + Node version, OS) to improve the tool. No code, file paths, or content are sent.\n` +
         `Opt out any time with TESTBOTPRO_NO_ANALYTICS=1 (or DO_NOT_TRACK=1). Details: ${INFO_URL}\n\n`,
     );
   } catch {
