@@ -235,13 +235,16 @@ describe('spec-only isolation sanitization (AUD-027)', () => {
         [
           "import type { SiblingConfig } from './sibling.js';",
           'export type Url = `${string}://${string}`;',
-          'export declare function connect(url: Url, cfg: SiblingConfig): void;',
+          '/** @param {number} n // count */',
+          'export declare function connect(url: Url, cfg: SiblingConfig, n: number): void;',
         ].join('\n'),
         'utf8',
       );
 
       const facade = generateFacade(join(dir, 'entry.d.ts'));
       expect(facade).toContain('export type Url = `${string}://${string}`;');
+      expect(facade).toContain('/** @param {number} n // count */');
+      expect(facade).toContain('export declare function connect(url: Url, cfg: SiblingConfig, n: number): void;');
       expect(facade).toMatch(/Public member docs/);
       expect(facade).not.toMatch(/SECRET_MEMBER_LINE_COMMENT/);
       expect(facade).not.toMatch(/SECRET_MEMBER_BLOCK_COMMENT/);
