@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { generateFacade } from '../src/sandbox/facade.js';
 import { runGeneratedTest, sanitizeFailureMessage } from '../src/sandbox/execute.js';
+import { isMatcherCrash } from '../src/triage/mechanical.js';
 
 const SUBJECT = fileURLToPath(new URL('./fixtures/sample-clamp.ts', import.meta.url));
 const CONNECTED_SUBJECT = fileURLToPath(
@@ -267,7 +268,23 @@ describe('spec-only isolation sanitization (AUD-027)', () => {
     expect(sanitized).not.toContain(subjectPath);
     expect(sanitized).not.toContain('secretHelper');
     expect(sanitized).toContain('Error: invalid input for @subject');
+    expect(sanitized).toContain('    at @subject');
     expect(sanitized).toContain('generated.test.ts:10:5');
+  });
+
+  it('preserves subject crash classification when a getter throws inside chai toEqual', () => {
+    const subjectPath = '/tmp/repo/src/secret-impl.ts';
+    const raw = [
+      'TypeError: getter boom',
+      '    at Object.get value (/tmp/repo/src/secret-impl.ts:9:11)',
+      '    at deepEqual (/tmp/repo/node_modules/chai/index.js:123:5)',
+      '    at generated.test.ts:5:18',
+    ].join('\n');
+
+    const sanitized = sanitizeFailureMessage(raw, subjectPath);
+    expect(sanitized).not.toContain(subjectPath);
+    expect(sanitized).not.toContain('get value');
+    expect(isMatcherCrash(sanitized)).toBe(false);
   });
 
   it('runGeneratedTest never leaks subjectPath when the subject throws', async () => {

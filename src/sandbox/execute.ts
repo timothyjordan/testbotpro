@@ -106,6 +106,10 @@ export function sanitizeFailureMessage(
   for (const line of message.split('\n')) {
     const referencesSubject = needles.some((n) => line.includes(n));
     if (referencesSubject && STACK_FRAME_RE.test(line)) {
+      // Preserve a non-assertion-library frame marker so isMatcherCrash does not
+      // misclassify a crash inside the subject (e.g. a throwing getter under toEqual)
+      // as a matcher crash in chai/@vitest.
+      sanitizedLines.push(`    at ${SUBJECT_SPECIFIER}`);
       continue;
     }
     let next = line;
