@@ -30,31 +30,43 @@ function isSourceFile(filePath) {
   );
 }
 
+const MAX_GIT_BUFFER = 10 * 1024 * 1024;
+
 function changedSourceFiles() {
   const base = process.env.TESTBOTPRO_BASE_REF || 'HEAD';
   if (!isValidBaseRef(base)) return [];
+  let diffOut;
   try {
-    const diffOut = execFileSync(
+    diffOut = execFileSync(
       'git',
       ['diff', '--name-only', '--relative', base, '--', ...SOURCE_GLOBS],
       {
         encoding: 'utf8',
+        maxBuffer: MAX_GIT_BUFFER,
         stdio: ['ignore', 'pipe', 'ignore'],
       },
     );
-    const untrackedOut = execFileSync(
+  } catch {
+    return [];
+  }
+
+  let untrackedOut = '';
+  try {
+    untrackedOut = execFileSync(
       'git',
       ['ls-files', '--others', '--exclude-standard', '--', ...SOURCE_GLOBS],
       {
         encoding: 'utf8',
+        maxBuffer: MAX_GIT_BUFFER,
         stdio: ['ignore', 'pipe', 'ignore'],
       },
     );
-    const combined = [...diffOut.split('\n'), ...untrackedOut.split('\n')].filter(isSourceFile);
-    return [...new Set(combined)];
   } catch {
-    return [];
+    // Do not let an untracked-files listing failure (e.g. ENOBUFS) hide tracked diff results.
   }
+
+  const combined = [...diffOut.split('\n'), ...untrackedOut.split('\n')].filter(isSourceFile);
+  return [...new Set(combined)];
 }
 
 const files = changedSourceFiles();
