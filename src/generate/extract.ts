@@ -5,12 +5,15 @@
  * matter how hard the prompt insists, so the pipeline is robust to it rather
  * than relying on prompt compliance:
  *
- *   1. A fenced code block wins (whole-fence contents, verbatim).
+ *   1. An outer line-anchored fenced code block (appearing before any code
+ *      line) wins, matching through the last line-anchored closing fence so
+ *      triple-backtick fixtures inside the code are never truncated.
  *   2. Otherwise leading lines are dropped until the first line that plausibly
  *      starts a TS module, and trailing prose lines are dropped symmetrically.
  *   3. Nothing between the first and last code lines is ever modified.
  */
-const FENCE_RE = /```([a-zA-Z0-9_-]*)\s*\n([\s\S]*?)```/g;
+const OPEN_FENCE_LINE_RE = /^```([a-zA-Z0-9_-]*)\s*$/;
+const CLOSE_FENCE_LINE_RE = /^```\s*$/;
 
 const NON_TEST_FENCE_TAGS = new Set([
   'bash',
@@ -40,34 +43,79 @@ const FENCE_ALIASES: Record<string, readonly string[]> = {
   ruby: ['rb', 'ruby'],
 };
 
-export function extractTestCode(response: string, preferredLang?: string): string {
-  const blocks = [...response.matchAll(FENCE_RE)]
-    .map((m) => ({ tag: (m[1] ?? '').toLowerCase(), body: (m[2] ?? '').trim() }))
-    .filter((b) => b.body.length > 0);
+const NON_TS_CODE_START_RE = /^\s*(?:from\s+\S+\s+import\s|def\s|package\s|func\s|use\s|fn\s|pub\s|#\[)/;
 
-  if (blocks.length > 0) {
-    if (preferredLang) {
-      const key = preferredLang.toLowerCase();
-      const accepted = new Set(FENCE_ALIASES[key] ?? [key]);
-      const exact = blocks.find((b) => accepted.has(b.tag));
-      if (exact) return exact.body;
+export function extractTestCode(response: string, preferredLang?: string): string {
+  const normalized = response.replace(/\r\n/g, '\n');
+  const lines = normalized.split('\n');
+  const isTsOrUnspecified =
+    !preferredLang || FENCE_ALIASES.ts!.includes(preferredLang.toLowerCase());
+  const acceptedPreferred = preferredLang
+    ? new Set(FENCE_ALIASES[preferredLang.toLowerCase()] ?? [preferredLang.toLowerCase()])
+    : undefined;
+
+  let fallbackBlock: string | undefined;
+
+  // Scan lines before any code line for an outer line-anchored opening fence.
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    if (CODE_START_RE.test(line) || (!isTsOrUnspecified && NON_TS_CODE_START_RE.test(line))) {
+      break;
     }
-    const codeBlock = blocks.find((b) => !NON_TEST_FENCE_TAGS.has(b.tag));
-    if (codeBlock) return codeBlock.body;
-    return blocks[0]!.body;
+
+    const openMatch = OPEN_FENCE_LINE_RE.exec(line);
+    if (!openMatch) continue;
+
+    const tag = (openMatch[1] ?? '').toLowerCase();
+    const isNonTestTag =
+      NON_TEST_FENCE_TAGS.has(tag) && !(acceptedPreferred && acceptedPreferred.has(tag));
+
+    if (isNonTestTag) {
+      // Skip leading non-test blocks (e.g. a `bash` install snippet) by
+      // advancing past their closing fence, keeping the first as a fallback.
+      let closeIdx = -1;
+      for (let j = i + 1; j < lines.length; j++) {
+        if (CLOSE_FENCE_LINE_RE.test(lines[j]!)) {
+          closeIdx = j;
+          break;
+        }
+      }
+      if (closeIdx !== -1) {
+        const body = lines.slice(i + 1, closeIdx).join('\n').trim();
+        if (body.length > 0 && fallbackBlock === undefined) fallbackBlock = body;
+        i = closeIdx;
+        continue;
+      }
+      break;
+    }
+
+    // Match the LAST line-anchored closing fence so inner triple-backtick
+    // fixtures inside the test code are preserved verbatim.
+    let lastClose = -1;
+    for (let j = lines.length - 1; j > i; j--) {
+      if (CLOSE_FENCE_LINE_RE.test(lines[j]!)) {
+        lastClose = j;
+        break;
+      }
+    }
+    if (lastClose !== -1) {
+      const body = lines.slice(i + 1, lastClose).join('\n').trim();
+      if (body.length > 0) return body;
+    }
+    break;
   }
+
+  if (fallbackBlock !== undefined) return fallbackBlock;
 
   // Only apply the TS/JS prose-trimming heuristic for TS/JS (or unspecified) targets;
   // other languages start with `package`, `from ... import`, `use`, etc.
-  if (preferredLang && !FENCE_ALIASES.ts!.includes(preferredLang.toLowerCase())) {
-    return response.trim();
+  if (!isTsOrUnspecified) {
+    return normalized.trim();
   }
-
-  const lines = response.split('\n');
 
   let start = 0;
   while (start < lines.length && !CODE_START_RE.test(lines[start]!)) start++;
-  if (start === lines.length) return response.trim(); // nothing looks like code
+  if (start === lines.length) return normalized.trim(); // nothing looks like code
 
   let end = lines.length - 1;
   while (end > start && isTrailingProse(lines[end]!)) end--;

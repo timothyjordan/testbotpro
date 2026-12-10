@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { renderCliContract } from '../e2e/cliContract.js';
 import { CLI_HANDLE_SIGNATURE, CLI_SPECIFIER } from '../e2e/cliHelper.js';
@@ -9,6 +9,7 @@ import { resolveLanguageAdapter } from '../languages/registry.js';
 import { SUBJECT_SPECIFIER } from '../sandbox/execute.js';
 import { parseSpecMarkdown } from '../spec/load.js';
 import { writeManifest } from './manifest.js';
+import { assertSafeUnitName, resolveInside } from './paths.js';
 import {
   MANIFEST_VERSION,
   isCliTarget,
@@ -33,10 +34,23 @@ const E2E_MODES: GenerationMode[] = ['e2e-http', 'e2e-browser'];
 const CLI_MODES: GenerationMode[] = ['e2e-cli'];
 const PLANNABLE_MODES = [...UNIT_MODES, ...E2E_MODES, ...CLI_MODES];
 
+function modesForTarget(t: TargetInput, requested: GenerationMode[]): GenerationMode[] {
+  if (isE2ETarget(t)) {
+    const e2eModes = requested.filter((m) => E2E_MODES.includes(m));
+    return e2eModes.length ? e2eModes : ['e2e-http'];
+  }
+  if (isCliTarget(t)) {
+    const cliModes = requested.filter((m) => CLI_MODES.includes(m));
+    return cliModes.length ? cliModes : ['e2e-cli'];
+  }
+  const unitModes = requested.filter((m) => UNIT_MODES.includes(m));
+  return unitModes.length ? unitModes : ['adversarial'];
+}
+
 /**
- * Deterministic, NO KEY. For each target × mode, build the spec + façade (unit)
+ * Deterministic, NO KEY. For each target x mode, build the spec + facade (unit)
  * or spec + HTTP contract (e2e) and write a per-(unit, mode) generation request
- * — never the implementation/handler source — plus a manifest. Whoever fills
+ * (never the implementation/handler source) plus a manifest. Whoever fills
  * the tests next (a clean subagent or a provider) only ever sees these requests.
  */
 export async function runPlan(opts: PlanOptions): Promise<Manifest> {
@@ -48,6 +62,24 @@ export async function runPlan(opts: PlanOptions): Promise<Manifest> {
   }
   if (new Set(requested).size !== requested.length) throw new Error('duplicate modes');
 
+  // Validate unit names and reject duplicate (unit, mode) pairs before
+  // mutating the work directory so an invalid plan never wipes prior state.
+  const seenPairs = new Set<string>();
+  for (const t of opts.targets) {
+    assertSafeUnitName(t.unit);
+    for (const mode of modesForTarget(t, requested)) {
+      const key = `${t.unit}::${mode}`;
+      if (seenPairs.has(key)) {
+        throw new Error(`duplicate target for unit "${t.unit}" and mode "${mode}"`);
+      }
+      seenPairs.add(key);
+    }
+  }
+
+  // Clear stale requests and tests from any earlier plan so judge never
+  // executes leftover test files.
+  await rm(join(opts.work, 'requests'), { recursive: true, force: true });
+  await rm(join(opts.work, 'tests'), { recursive: true, force: true });
   await mkdir(join(opts.work, 'requests'), { recursive: true });
   await mkdir(join(opts.work, 'tests'), { recursive: true });
 
@@ -60,9 +92,7 @@ export async function runPlan(opts: PlanOptions): Promise<Manifest> {
     if (isE2ETarget(t)) {
       const app = { ...t.app, appDir: resolve(t.app.appDir) };
       const facade = `${TARGET_HANDLE_SIGNATURE}\n\n## HTTP contract\n${renderContract(app)}`;
-      // e2e targets plan their requested e2e modes, defaulting to e2e-http.
-      const e2eModes = requested.filter((m) => E2E_MODES.includes(m));
-      for (const mode of e2eModes.length ? e2eModes : ['e2e-http' as GenerationMode]) {
+      for (const mode of modesForTarget(t, requested)) {
         units.push(
           await writeRequest(opts.work, {
             unit: t.unit,
@@ -82,8 +112,7 @@ export async function runPlan(opts: PlanOptions): Promise<Manifest> {
     if (isCliTarget(t)) {
       const cli = { ...t.cli, appDir: resolve(t.cli.appDir) };
       const facade = `${CLI_HANDLE_SIGNATURE}\n\n## CLI contract\n${renderCliContract(cli)}`;
-      const cliModes = requested.filter((m) => CLI_MODES.includes(m));
-      for (const mode of cliModes.length ? cliModes : ['e2e-cli' as GenerationMode]) {
+      for (const mode of modesForTarget(t, requested)) {
         units.push(
           await writeRequest(opts.work, {
             unit: t.unit,
@@ -103,11 +132,10 @@ export async function runPlan(opts: PlanOptions): Promise<Manifest> {
     const impl = resolve(t.impl);
     const facadeSource = resolve(t.types ?? t.impl);
     const adapter = resolveLanguageAdapter({ language: t.language, filePath: facadeSource });
-    // The façade comes from the type source (a .d.ts or typed source); the
+    // The facade comes from the type source (a .d.ts or typed source); the
     // runtime under judge stays `impl`. They default to the same file.
     const facade = adapter.generateFacade(facadeSource); // once per target, shared across modes
-    const unitModes = requested.filter((m) => UNIT_MODES.includes(m));
-    for (const mode of unitModes.length ? unitModes : ['adversarial' as GenerationMode]) {
+    for (const mode of modesForTarget(t, requested)) {
       units.push(
         await writeRequest(opts.work, {
           unit: t.unit,
@@ -148,8 +176,11 @@ interface WriteRequestInput {
 }
 
 async function writeRequest(work: string, r: WriteRequestInput): Promise<UnitEntry> {
+  assertSafeUnitName(r.unit);
   const requestPath = join('requests', `${r.unit}.${r.mode}.json`);
   const testPath = join('tests', `${r.unit}.${r.mode}${r.testFileExtension ?? '.test.ts'}`);
+  const requestPathAbs = resolveInside(work, requestPath);
+  resolveInside(work, testPath);
   const request: GenerationRequestFile = {
     unit: r.unit,
     mode: r.mode,
@@ -158,7 +189,7 @@ async function writeRequest(work: string, r: WriteRequestInput): Promise<UnitEnt
     facade: r.facade,
     importSpecifier: r.importSpecifier,
   };
-  await writeFile(join(work, requestPath), JSON.stringify(request, null, 2), 'utf8');
+  await writeFile(requestPathAbs, JSON.stringify(request, null, 2), 'utf8');
   return {
     unit: r.unit,
     mode: r.mode,

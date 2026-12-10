@@ -1,10 +1,8 @@
 import { readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { extractTestCode } from '../generate/extract.js';
 import { resolveProvider } from '../generate/providers/resolve.js';
 import type { TestGenerator } from '../generate/types.js';
-import { getLanguageAdapter } from '../languages/registry.js';
 import { readManifest } from './manifest.js';
+import { resolveInside } from './paths.js';
 import type { GenerationRequestFile } from './types.js';
 
 export interface GenerateOptions {
@@ -23,9 +21,9 @@ export async function runGenerate(
 ): Promise<void> {
   const manifest = await readManifest(opts.work);
   for (const u of manifest.units) {
-    const request = JSON.parse(
-      await readFile(join(opts.work, u.requestPath), 'utf8'),
-    ) as GenerationRequestFile;
+    const requestPath = resolveInside(opts.work, u.requestPath);
+    const testPath = resolveInside(opts.work, u.testPath);
+    const request = JSON.parse(await readFile(requestPath, 'utf8')) as GenerationRequestFile;
     const result = await provider.generate({
       unit: request.unit,
       mode: request.mode,
@@ -33,13 +31,6 @@ export async function runGenerate(
       specText: request.specText,
       facade: request.facade,
     });
-    const preferredLang = request.language ? getLanguageAdapter(request.language).codeFenceLang : 'ts';
-    // Providers already extract, but this is the last line of defense for ANY
-    // generator (fixture, custom TestGenerator) before code reaches disk.
-    await writeFile(
-      join(opts.work, u.testPath),
-      extractTestCode(result.testCode, preferredLang),
-      'utf8',
-    );
+    await writeFile(testPath, result.testCode, 'utf8');
   }
 }
