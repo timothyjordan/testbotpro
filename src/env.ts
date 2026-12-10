@@ -29,21 +29,37 @@ export function parseDotenv(content: string): Array<[string, string]> {
 }
 
 /**
- * Dependency-free `.env` loader. Reads `.env` then `.env.local` from `dir`
- * (default cwd) and copies KEY=VALUE pairs into `process.env`, with precedence
- * real environment > `.env.local` > `.env`: a variable already set in the real
- * environment is never overwritten, and `.env.local` overrides `.env`. This is
- * the one ergonomic the keyed paths (the benchmark and the CI provider) need so
- * a local `ANTHROPIC_API_KEY` is picked up without exporting it by hand.
+ * Default allowlist of environment variable names that `loadDotenv` may load
+ * from `.env` / `.env.local`. Restricting to API key variables prevents an
+ * untrusted repository's `.env` from injecting runtime or provider-command
+ * variables such as `NODE_OPTIONS`, `TESTBOTPRO_GEN_COMMAND`, or
+ * `ANTHROPIC_BASE_URL`.
  */
-export function loadDotenv(dir: string = process.cwd()): void {
+export const DEFAULT_DOTENV_ALLOWLIST: ReadonlySet<string> = new Set([
+  'ANTHROPIC_API_KEY',
+  'OPENAI_API_KEY',
+  'TESTBOTPRO_API_KEY',
+]);
+
+/**
+ * Dependency-free `.env` loader. Reads `.env` then `.env.local` from `dir`
+ * (default cwd) and copies allowlisted KEY=VALUE pairs into `process.env`, with
+ * precedence real environment > `.env.local` > `.env`: a variable already set
+ * in the real environment is never overwritten, and `.env.local` overrides
+ * `.env`. Only keys present in `allowlist` (API keys by default) are loaded.
+ */
+export function loadDotenv(
+  dir: string = process.cwd(),
+  allowlist: ReadonlySet<string> | Iterable<string> = DEFAULT_DOTENV_ALLOWLIST,
+): void {
+  const allowed = allowlist instanceof Set ? allowlist : new Set(allowlist);
   const merged = new Map<string, string>();
   // `.env` first, then `.env.local`, so local overrides base.
   for (const file of ['.env', '.env.local']) {
     const path = join(dir, file);
     if (!existsSync(path)) continue;
     for (const [key, value] of parseDotenv(readFileSync(path, 'utf8'))) {
-      merged.set(key, value);
+      if (allowed.has(key)) merged.set(key, value);
     }
   }
   for (const [key, value] of merged) {

@@ -100,6 +100,40 @@ describe('prompt building', () => {
     expect(content).toMatch(/return 42/);
     expect(content).toMatch(/@subject/);
   });
+
+  it('e2e-http user content imports from @target and never mentions @subject', () => {
+    const content = buildUserContent({
+      unit: 'notes-api',
+      mode: 'e2e-http',
+      specText: 'users cannot read other users notes',
+      facade: 'GET /notes/:id',
+    });
+    expect(content).toContain('Import it from the specifier `@target`.');
+    expect(content).not.toContain('@subject');
+  });
+
+  it('e2e-browser user content omits the import specifier line and never mentions @subject', () => {
+    const content = buildUserContent({
+      unit: 'notes-ui',
+      mode: 'e2e-browser',
+      specText: 'shows an error banner on invalid login',
+      facade: 'GET /login',
+    });
+    expect(content).not.toContain('Import it from the specifier');
+    expect(content).not.toContain('@subject');
+    expect(content).toContain("page.goto('/')");
+  });
+
+  it('e2e-cli user content imports from @cli and never mentions @subject', () => {
+    const content = buildUserContent({
+      unit: 'my-cli',
+      mode: 'e2e-cli',
+      specText: 'prints help and exits 0',
+      facade: 'my-cli --help',
+    });
+    expect(content).toContain('Import it from the specifier `@cli`.');
+    expect(content).not.toContain('@subject');
+  });
 });
 
 describe('FixtureGenerator', () => {

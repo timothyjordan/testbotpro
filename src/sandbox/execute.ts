@@ -94,9 +94,11 @@ export async function runGeneratedTest(opts: RunGeneratedTestOptions): Promise<T
 /**
  * Run vitest once against a prepared work dir + config and parse the result.
  * Shared by the unit sandbox and the E2E executor (which alias different
- * specifiers, `@subject` vs `@target`, but run vitest identically). The
- * result file is removed after parsing so a reused work dir never reads a stale
- * result on the next reproduction run.
+ * specifiers, `@subject` vs `@target`, but run vitest identically). Uses a
+ * tiny inline reporter so suite-level hook errors (such as a throwing
+ * `beforeAll`) are distinguished per-suite from deliberate `it.skip`/`it.todo`.
+ * The result file is removed after parsing so a reused work dir never reads a
+ * stale result on the next reproduction run.
  */
 export async function runVitestConfig(
   workDir: string,
@@ -107,10 +109,12 @@ export async function runVitestConfig(
   const projectRoot = findProjectRoot();
   const vitestBin = join(projectRoot, 'node_modules', '.bin', 'vitest');
   const resultPath = join(workDir, 'result.json');
+  const reporterPath = join(workDir, 'tbp-reporter.mjs');
   await rm(resultPath, { force: true });
+  await writeFile(reporterPath, buildVitestReporterSource(resultPath), 'utf8');
   const { stderr, timedOut } = await spawnVitest(
     vitestBin,
-    ['run', '--root', workDir, '--config', configPath, '--reporter=json', '--outputFile', resultPath],
+    ['run', '--root', workDir, '--config', configPath, '--reporter', reporterPath],
     projectRoot,
     effectiveTimeoutMs,
   );
@@ -124,6 +128,58 @@ export async function runVitestConfig(
   const result = parseVitestJson(await readFile(resultPath, 'utf8'));
   await rm(resultPath, { force: true });
   return result;
+}
+
+/**
+ * Build a minimal Vitest 4 reporter that emits Jest-compatible JSON plus a
+ * per-assertion `suiteError` field when a runnable test was skipped due to an
+ * ancestor suite hook failure (e.g. `beforeAll` throwing). Deliberate
+ * `it.skip` and `it.todo` tests do not receive `suiteError`.
+ */
+function buildVitestReporterSource(resultPath: string): string {
+  return `import { writeFileSync } from 'node:fs';
+const fmt = (errs) => (errs || []).map((e) => e?.stack || e?.message || String(e)).join('\\n').trim();
+export default class TestbotproReporter {
+  onTestRunEnd(testModules) {
+    const testResults = [];
+    for (const mod of testModules ?? []) {
+      const modErr = fmt(typeof mod.errors === 'function' ? mod.errors() : []);
+      const assertionResults = [];
+      const walk = (node, ancestors, suiteError) => {
+        const nodeErr = fmt(typeof node.errors === 'function' ? node.errors() : []);
+        const inheritedErr = nodeErr || suiteError || undefined;
+        if (node.type === 'test') {
+          const res = node.result();
+          const mode = node.options?.mode;
+          const fullName = [...ancestors, node.name].join(' ');
+          const failureMessages = (res.errors || []).map((e) => e?.stack || e?.message || String(e));
+          const status = mode === 'todo' ? 'todo' : res.state;
+          assertionResults.push({
+            title: node.name,
+            fullName,
+            status,
+            failureMessages,
+            ...(status === 'skipped' && mode !== 'skip' && mode !== 'todo' && inheritedErr
+              ? { suiteError: inheritedErr }
+              : {}),
+          });
+          return;
+        }
+        const nextAncestors = node.type === 'suite' ? [...ancestors, node.name] : ancestors;
+        for (const child of node.children ?? []) walk(child, nextAncestors, inheritedErr);
+      };
+      walk(mod, [], modErr || undefined);
+      const failed = Boolean(modErr) || assertionResults.some((a) => a.status === 'failed' || a.suiteError);
+      testResults.push({
+        status: failed ? 'failed' : 'passed',
+        message: modErr,
+        assertionResults,
+      });
+    }
+    writeFileSync(${JSON.stringify(resultPath)}, JSON.stringify({ testResults }), 'utf8');
+  }
+}
+`;
 }
 
 function spawnVitest(
@@ -172,7 +228,7 @@ function spawnVitest(
 }
 
 /** Parse vitest's Jest-style JSON reporter output into a flat result. */
-function parseVitestJson(json: string): TestRunResult {
+export function parseVitestJson(json: string): TestRunResult {
   let data: unknown;
   try {
     data = JSON.parse(json);
@@ -202,13 +258,27 @@ function parseVitestJson(json: string): TestRunResult {
         fullName?: string;
         status?: string;
         failureMessages?: string[];
+        suiteError?: string;
       };
-      cases.push({
-        name: a.fullName || a.title || 'unnamed test',
-        status: a.status === 'passed' ? 'passed' : 'failed',
-        failureMessage:
-          a.status === 'passed' ? undefined : (a.failureMessages ?? []).join('\n').trim() || undefined,
-      });
+      if (a.status === 'passed' || a.status === 'failed') {
+        cases.push({
+          name: a.fullName || a.title || 'unnamed test',
+          status: a.status,
+          failureMessage:
+            a.status === 'passed'
+              ? undefined
+              : (a.failureMessages ?? []).join('\n').trim() || undefined,
+        });
+      } else if (a.suiteError) {
+        // A runnable test was skipped because an ancestor suite hook threw.
+        cases.push({
+          name: a.fullName || a.title || 'unnamed test',
+          status: 'failed',
+          failureMessage: a.suiteError.trim() || undefined,
+        });
+      }
+      // Deliberate skipped, pending, todo, or disabled assertions without a
+      // suiteError are ignored so they never false-block triage.
     }
   }
 

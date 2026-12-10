@@ -9,10 +9,6 @@ import type { TargetInput } from './pipeline/types.js';
 import { loadDotenv } from './env.js';
 import { maybeFirstRunNotice, trackCommand } from './telemetry.js';
 
-// Pick up a local .env / .env.local (e.g. ANTHROPIC_API_KEY) before any command
-// resolves a provider. The real environment always wins; this only fills gaps.
-loadDotenv();
-
 const DEFAULT_WORK = '.testbotpro/work';
 
 interface TargetCliOpts {
@@ -112,6 +108,7 @@ program
   .option('-w, --work <dir>', 'work directory', DEFAULT_WORK)
   .option('-p, --provider <id>', 'provider id (anthropic | openai | command)')
   .action(async (opts: { work: string; provider?: string }) => {
+    loadDotenv();
     const { runGenerate } = await import('./pipeline/generate.js');
     await runGenerate({ work: opts.work }, providerFrom(opts.provider));
     console.log(`Generated tests into ${opts.work}/tests`);
@@ -166,6 +163,7 @@ program
         console.log(JSON.stringify(await listClassifyRequests(opts.work), null, 2));
         return;
       }
+      loadDotenv();
       const { ProviderClassifier } = await import('./classify/provider.js');
       const { resolveCompleter } = await import('./generate/providers/resolve.js');
       const completer = resolveCompleter(opts.provider ? { id: opts.provider as ProviderId } : {});
@@ -252,13 +250,13 @@ addTargetOptions(
       gateConfidence?: number;
     },
   ) => {
+    loadDotenv();
     const { runPipeline } = await import('./pipeline/run.js');
+    const { ProviderClassifier } = await import('./classify/provider.js');
     const { shouldFail, DEFAULT_GATE_CONFIDENCE } = await import('./pipeline/gate.js');
-    const provider = providerFrom(opts.provider);
+    const provider = resolveProvider(opts.provider ? { id: opts.provider as ProviderId } : {});
     // With a provider in hand, the same model also classifies (one key, all steps).
-    const classifier = provider
-      ? new (await import('./classify/provider.js')).ProviderClassifier(provider)
-      : undefined;
+    const classifier = new ProviderClassifier(provider);
     const result = await runPipeline(
       {
         targets: resolveTargets(opts),
@@ -303,6 +301,7 @@ program
       classify?: boolean;
       gateConfidence?: number;
     }) => {
+      loadDotenv();
       const { runBenchmark } = await import('./benchmark/run.js');
       await runBenchmark({
         corpus: opts.corpus,
@@ -396,6 +395,9 @@ program.hook('preAction', (_thisCommand, actionCommand) => {
   invokedCommand = actionCommand.name();
 });
 
+// Honor analytics opt-out flags in .env / .env.local before printing the
+// first-run notice or sending telemetry. Opt-out flags only disable behavior.
+loadDotenv(process.cwd(), ['TESTBOTPRO_NO_ANALYTICS', 'DO_NOT_TRACK']);
 maybeFirstRunNotice();
 
 program

@@ -3,11 +3,12 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { E2ETargetInput } from '../src/pipeline/types.js';
+import type { CLITargetInput, E2ETargetInput } from '../src/pipeline/types.js';
 import { buildUserContent, loadSystemPrompt } from '../src/generate/prompts.js';
 import { FixtureGenerator } from '../src/generate/fixture.js';
 import { runGenerate } from '../src/pipeline/generate.js';
 import { runJudge } from '../src/pipeline/judge.js';
+import { listRequests } from '../src/pipeline/manifest.js';
 import { runPlan } from '../src/pipeline/plan.js';
 
 const repoPath = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
@@ -68,6 +69,7 @@ describe('e2e-http prompt and generation request', () => {
       facade: 'GET /notes/:id [session]\nexport const target: TargetHandle;',
     });
     expect(content).toMatch(/@target/);
+    expect(content).not.toMatch(/@subject/);
     expect(content).toMatch(/cannot read another user/);
     expect(content).toMatch(/Target contract/);
   });
@@ -98,6 +100,29 @@ describe('plan + judge an e2e-http target', () => {
     // The barrier: the handler authorization logic is never in the request.
     expect(request.facade).not.toMatch(/canReadNote/);
     expect(request.facade).not.toMatch(/ownerId/);
+
+    const listed = await listRequests(WORK);
+    expect(listed).toHaveLength(1);
+    expect(listed[0]!.importSpecifier).toBe('@target');
+  });
+
+  it('listRequests returns @cli for planned e2e-cli targets', async () => {
+    const cliWork = join(WORK, 'cli-list-requests');
+    const cliTarget: CLITargetInput = {
+      kind: 'e2e-cli',
+      unit: 'greet-cli',
+      spec: repoPath('test/fixtures/python-e2e/cli-spec.md'),
+      cli: {
+        bin: ['node', 'correct.mjs'],
+        appDir: repoPath('test/fixtures/cli'),
+        contract: { summary: 'Greets a name passed via --name.' },
+      },
+    };
+    await runPlan({ targets: [cliTarget], work: cliWork, modes: ['e2e-cli'] });
+    const listed = await listRequests(cliWork);
+    expect(listed).toHaveLength(1);
+    expect(listed[0]!.mode).toBe('e2e-cli');
+    expect(listed[0]!.importSpecifier).toBe('@cli');
   });
 
   it('judges the cross-user test as a candidate bug on the buggy app', async () => {
