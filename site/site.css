@@ -314,3 +314,38 @@ html.js .bars.in .bar__fill { width: var(--w, 0%); }
 .doc-table thead th { font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.72rem; color: var(--cyan); background: color-mix(in oklch, var(--surface-2), transparent 20%); }
 .doc-table tbody tr:last-child td { border-bottom: 0; }
 .doc-table td code { color: var(--cyan); }
+
+/* Tabs (progressive enhancement: without JS, all panels stay visible) */
+.tabs { margin-top: var(--space-xs); }
+.tabs__list {
+  display: none;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: var(--space-xs);
+  border-bottom: 1px solid var(--line-soft);
+  padding-bottom: 0.45rem;
+}
+html.js .tabs__list { display: flex; }
+.tabs__tab {
+  position: relative;
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+  color: var(--ink-muted);
+  background: transparent;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  padding: 0.4em 0.85em;
+  min-height: 36px;
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+.tabs__tab:hover { color: var(--ink); border-color: var(--line); background: color-mix(in oklch, var(--surface-2), transparent 35%); }
+.tabs__tab:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.tabs__tab[aria-selected="true"] {
+  color: var(--cyan);
+  border-color: var(--cyan);
+  background: color-mix(in oklch, var(--surface-2), transparent 15%);
+  box-shadow: 0 0 0 1px oklch(0.84 0.16 205 / 0.18), 0 0 18px oklch(0.84 0.16 205 / 0.16);
+}
+html:not(.js) .tabs__panel[hidden] { display: block; margin-top: var(--space-sm); }
+html.js .tabs__panel[hidden] { display: none; }

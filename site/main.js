@@ -72,6 +72,45 @@
     bar.appendChild(btn);
   });
 
+  // --- Accessible tabs (click + ArrowLeft/ArrowRight/Home/End) ---
+  document.querySelectorAll("[data-tabs]").forEach((root) => {
+    const tabs = [...root.querySelectorAll('[role="tab"]')];
+    const panels = [...root.querySelectorAll('[role="tabpanel"]')];
+    if (tabs.length === 0 || panels.length === 0) return;
+
+    const activate = (nextTab, focus) => {
+      const targetId = nextTab.getAttribute("aria-controls");
+      tabs.forEach((tab) => {
+        const selected = tab === nextTab;
+        tab.setAttribute("aria-selected", selected ? "true" : "false");
+        tab.tabIndex = selected ? 0 : -1;
+      });
+      panels.forEach((panel) => {
+        panel.hidden = panel.id !== targetId;
+      });
+      if (focus) nextTab.focus();
+    };
+
+    tabs.forEach((tab, idx) => {
+      tab.addEventListener("click", () => activate(tab, false));
+      tab.addEventListener("keydown", (event) => {
+        if (event.key === "ArrowRight") {
+          event.preventDefault();
+          activate(tabs[(idx + 1) % tabs.length], true);
+        } else if (event.key === "ArrowLeft") {
+          event.preventDefault();
+          activate(tabs[(idx - 1 + tabs.length) % tabs.length], true);
+        } else if (event.key === "Home") {
+          event.preventDefault();
+          activate(tabs[0], true);
+        } else if (event.key === "End") {
+          event.preventDefault();
+          activate(tabs[tabs.length - 1], true);
+        }
+      });
+    });
+  });
+
   // --- Scroll reveals (also drives the pipeline bars and proof bars) ---
   const revealables = document.querySelectorAll("[data-reveal], .pipe, .bars");
   if (reduceMotion || !("IntersectionObserver" in window)) {

@@ -79,7 +79,7 @@
         </div>
 
         <h3 class="sub">1. Install the skill</h3>
-        <p class="muted-note">One command adds the <code>testbotpro</code> skill across Claude Code, Antigravity, Cursor, Codex, GitHub Copilot, Gemini CLI, and more. Pass <code>-g</code> to install globally.</p>
+        <p class="muted-note">One command adds the <code>testbotpro</code> skill via <code>npx skills</code> across Claude Code, Antigravity, Cursor, Codex, GitHub Copilot, Gemini CLI, and more. Pass <code>-g</code> to install globally.</p>
         <div class="cli" data-copy>
           <div class="cli__bar">
             <span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span>
@@ -109,7 +109,7 @@
         declared types, and docstrings (never the implementation body) and shows it to you
         first. Confirm that the rules you care about sit under <code>## Should</code> or
         <code>## Acceptance criteria</code>. From there, the skill handles the CLI behind the
-        scenes: it builds black-box requests, spawns a <strong>clean subagent</strong> that
+        scenes: it validates the spec and plans black-box requests, spawns a <strong>clean subagent</strong> that
         cannot see the implementation to write the tests, and runs them against your real
         code.</p>
 
@@ -182,7 +182,7 @@
         <div class="flow" role="list" aria-label="Coding-agent flow">
           <div class="flow__node" role="listitem"><span class="flow__k">nudge</span><span class="flow__t">Rules + hooks</span><span class="flow__d">Rules file and an optional post-change hook tell the agent to run the pass.</span></div>
           <span class="flow__arrow" aria-hidden="true">&rarr;</span>
-          <div class="flow__node" role="listitem"><span class="flow__k">host</span><span class="flow__t">Coding agent</span><span class="flow__d">Claude Code, Cursor, Copilot, and more.</span></div>
+          <div class="flow__node" role="listitem"><span class="flow__k">host</span><span class="flow__t">Coding agent</span><span class="flow__d">Any supported agent (Claude Code, Antigravity, Cursor, Codex, Copilot, and more).</span></div>
           <span class="flow__arrow" aria-hidden="true">&rarr;</span>
           <div class="flow__node" role="listitem"><span class="flow__k">skill</span><span class="flow__t">testbotpro skill</span><span class="flow__d">Plans the pass and dispatches clean subagents.</span></div>
           <span class="flow__arrow" aria-hidden="true">&rarr;</span>
@@ -232,36 +232,25 @@
         </div>
 
         <h3 class="sub">2. Opt-in post-change hook</h3>
-        <p class="muted-note">A deterministic nudge after every change. Wire the bundled script into a Git hook (works with any agent or editor) or your coding agent's lifecycle hooks.</p>
-        <div class="cli" data-copy>
-          <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span><span class="terminal__title">any agent or editor: .git/hooks/pre-commit (or Husky / lefthook)</span></div>
-          <pre class="cli__body"><code>node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs --plain</code></pre>
-        </div>
-        <div class="cli" data-copy style="margin-top:var(--space-sm)">
-          <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span><span class="terminal__title">Cursor: .cursor/hooks.json</span></div>
-          <pre class="cli__body"><code>{
-  "version": 1,
-  "hooks": {
-    "stop": [
-      { "command": "node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs --format cursor" }
-    ]
-  }
-}</code></pre>
-        </div>
-        <div class="cli" data-copy style="margin-top:var(--space-sm)">
-          <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span><span class="terminal__title">Gemini CLI: .gemini/settings.json</span></div>
-          <pre class="cli__body"><code>{
-  "hooks": {
-    "AfterAgent": [
-      { "matcher": "*", "hooks": [ { "type": "command",
-        "command": "node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs" } ] }
-    ]
-  }
-}</code></pre>
-        </div>
-        <div class="cli" data-copy style="margin-top:var(--space-sm)">
-          <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span><span class="terminal__title">Claude Code: .claude/settings.json</span></div>
-          <pre class="cli__body"><code>{
+        <p class="muted-note">A deterministic nudge after every change. Pick a generic Git hook (works with any agent or editor) or your coding agent's lifecycle hook.</p>
+        <div class="tabs" data-tabs>
+          <div class="tabs__list" role="tablist" aria-label="Post-change hook setup">
+            <button type="button" class="tabs__tab" role="tab" id="hook-tab-generic" aria-controls="hook-panel-generic" aria-selected="true" tabindex="0">Generic (Git)</button>
+            <button type="button" class="tabs__tab" role="tab" id="hook-tab-claude" aria-controls="hook-panel-claude" aria-selected="false" tabindex="-1">Claude Code</button>
+            <button type="button" class="tabs__tab" role="tab" id="hook-tab-gemini" aria-controls="hook-panel-gemini" aria-selected="false" tabindex="-1">Gemini CLI</button>
+            <button type="button" class="tabs__tab" role="tab" id="hook-tab-cursor" aria-controls="hook-panel-cursor" aria-selected="false" tabindex="-1">Cursor</button>
+          </div>
+          <div class="tabs__panel" role="tabpanel" id="hook-panel-generic" aria-labelledby="hook-tab-generic">
+            <div class="cli" data-copy>
+              <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span><span class="terminal__title">.git/hooks/pre-commit (or Husky / lefthook)</span></div>
+              <pre class="cli__body"><code><span class="cli__c"># For pre-push, set TESTBOTPRO_BASE_REF=origin/main</span>
+node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs --plain</code></pre>
+            </div>
+          </div>
+          <div class="tabs__panel" role="tabpanel" id="hook-panel-claude" aria-labelledby="hook-tab-claude" hidden>
+            <div class="cli" data-copy>
+              <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span><span class="terminal__title">.claude/settings.json</span></div>
+              <pre class="cli__body"><code>{
   "hooks": {
     "Stop": [
       { "hooks": [ { "type": "command",
@@ -269,6 +258,34 @@
     ]
   }
 }</code></pre>
+            </div>
+          </div>
+          <div class="tabs__panel" role="tabpanel" id="hook-panel-gemini" aria-labelledby="hook-tab-gemini" hidden>
+            <div class="cli" data-copy>
+              <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span><span class="terminal__title">.gemini/settings.json</span></div>
+              <pre class="cli__body"><code>{
+  "hooks": {
+    "AfterAgent": [
+      { "matcher": "*", "hooks": [ { "type": "command",
+        "command": "node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs" } ] }
+    ]
+  }
+}</code></pre>
+            </div>
+          </div>
+          <div class="tabs__panel" role="tabpanel" id="hook-panel-cursor" aria-labelledby="hook-tab-cursor" hidden>
+            <div class="cli" data-copy>
+              <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span><span class="terminal__title">.cursor/hooks.json</span></div>
+              <pre class="cli__body"><code>{
+  "version": 1,
+  "hooks": {
+    "stop": [
+      { "command": "node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs --format cursor" }
+    ]
+  }
+}</code></pre>
+            </div>
+          </div>
         </div>
 
         <h3 class="sub">3. Install the skill everywhere</h3>
@@ -287,8 +304,9 @@
       <div class="container">
         <div class="section__head">
           <h2>CI</h2>
-          <p>In CI there is no agent, so a provider fills the tests (the one place a key is
-          needed). The build blocks only on reproduced, high-confidence spec-violations.</p>
+          <p>In CI there is no agent, so a provider fills and classifies the tests (the one
+          place a key is needed). The build blocks only on reproduced, high-confidence
+          spec-violations.</p>
         </div>
         <div class="cli" data-copy>
           <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span></div>
@@ -320,7 +338,7 @@
               <tr><td><code>report</code></td><td>no</td><td>Merge verdicts, recompose confidence, rewrite the reports.</td></tr>
               <tr><td><code>catches</code></td><td>no</td><td>Print the persistent catch log: gate-worthy bugs found across every past run, the ones your regular suite never ran.</td></tr>
               <tr><td><code>run</code></td><td>yes</td><td><code>plan &rarr; generate &rarr; judge &rarr; classify &rarr; report</code> in one shot, for CI/headless.</td></tr>
-              <tr><td><code>benchmark</code></td><td>yes</td><td>Adversarial-vs-baseline benchmark and leaderboard. <code>--mutation</code>, <code>--engine</code>.</td></tr>
+              <tr><td><code>benchmark</code></td><td>yes</td><td>Adversarial-vs-baseline benchmark and leaderboard. <code>--mutation</code>, <code>--engine</code>, <code>--max-mutants</code>, <code>--classify</code>, <code>--gate-confidence</code>.</td></tr>
               <tr><td><code>capabilities</code></td><td>no</td><td>Print harness capabilities used to choose the generation path.</td></tr>
               <tr><td><code>install</code></td><td>no</td><td>Install the agent skill via <code>npx skills add</code>. Pass <code>-g</code> to also run <code>npm install -g testbotpro</code> and install the skill globally.</td></tr>
               <tr><td><code>skill</code></td><td>no</td><td>Manage the agent skill via <code>npx skills</code> (<code>add</code>, <code>remove</code>, <code>check</code>, <code>update</code>, <code>list</code>). Forwards <code>-g</code>, <code>-a &lt;agent&gt;</code>, <code>-y</code>, and extra flags.</td></tr>
