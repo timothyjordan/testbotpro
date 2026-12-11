@@ -139,4 +139,59 @@ describe('stop-testbotpro hook (AUD-021)', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('supports --format antigravity using stdin cwd and continuationActive / terminationReason guards', () => {
+    const dir = initTempGitRepo();
+    try {
+      const agentsDir = join(dir, '.agents');
+      mkdirSync(agentsDir, { recursive: true });
+      writeFileSync(join(dir, 'app.js'), 'export const v = 2;\n', 'utf8');
+
+      // Antigravity runs hooks from `.agents/` and passes the workspace path in stdin `cwd`.
+      const continueOut = runHook(
+        agentsDir,
+        {},
+        ['--format', 'antigravity'],
+        JSON.stringify({
+          cwd: dir,
+          executionNum: 0,
+          continuationActive: false,
+          terminationReason: 'NO_TOOL_CALL',
+        }),
+      );
+      const parsedContinue = JSON.parse(continueOut) as { decision: string; reason: string };
+      expect(parsedContinue.decision).toBe('continue');
+      expect(parsedContinue.reason).toContain('app.js');
+
+      // Guard against repeat loop when continuationActive is true
+      const loopOut = runHook(
+        agentsDir,
+        {},
+        ['--format', 'antigravity'],
+        JSON.stringify({
+          cwd: dir,
+          executionNum: 1,
+          continuationActive: true,
+          terminationReason: 'NO_TOOL_CALL',
+        }),
+      );
+      expect(JSON.parse(loopOut)).toEqual({});
+
+      // Guard against continuing on USER_CANCELED or ERROR
+      const canceledOut = runHook(
+        agentsDir,
+        {},
+        ['--format', 'antigravity'],
+        JSON.stringify({
+          cwd: dir,
+          executionNum: 0,
+          continuationActive: false,
+          terminationReason: 'USER_CANCELED',
+        }),
+      );
+      expect(JSON.parse(canceledOut)).toEqual({});
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

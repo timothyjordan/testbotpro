@@ -237,7 +237,7 @@
           <div class="tabs__list" role="tablist" aria-label="Post-change hook setup">
             <button type="button" class="tabs__tab" role="tab" id="hook-tab-generic" aria-controls="hook-panel-generic" aria-selected="true" tabindex="0">Generic (Git)</button>
             <button type="button" class="tabs__tab" role="tab" id="hook-tab-claude" aria-controls="hook-panel-claude" aria-selected="false" tabindex="-1">Claude Code</button>
-            <button type="button" class="tabs__tab" role="tab" id="hook-tab-gemini" aria-controls="hook-panel-gemini" aria-selected="false" tabindex="-1">Gemini CLI</button>
+            <button type="button" class="tabs__tab" role="tab" id="hook-tab-antigravity" aria-controls="hook-panel-antigravity" aria-selected="false" tabindex="-1">Antigravity</button>
             <button type="button" class="tabs__tab" role="tab" id="hook-tab-cursor" aria-controls="hook-panel-cursor" aria-selected="false" tabindex="-1">Cursor</button>
           </div>
           <div class="tabs__panel" role="tabpanel" id="hook-panel-generic" aria-labelledby="hook-tab-generic">
@@ -260,14 +260,16 @@ node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs --plain</c
 }</code></pre>
             </div>
           </div>
-          <div class="tabs__panel" role="tabpanel" id="hook-panel-gemini" aria-labelledby="hook-tab-gemini" hidden>
+          <div class="tabs__panel" role="tabpanel" id="hook-panel-antigravity" aria-labelledby="hook-tab-antigravity" hidden>
             <div class="cli" data-copy>
-              <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span><span class="terminal__title">.gemini/settings.json</span></div>
+              <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span><span class="terminal__title">.agents/hooks.json</span></div>
               <pre class="cli__body"><code>{
-  "hooks": {
-    "AfterAgent": [
-      { "matcher": "*", "hooks": [ { "type": "command",
-        "command": "node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs" } ] }
+  "testbotpro": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ../node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs --format antigravity"
+      }
     ]
   }
 }</code></pre>

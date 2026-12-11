@@ -194,14 +194,16 @@ node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs --plain
 }
 ```
 
-**Gemini CLI (`.gemini/settings.json`):**
+**Antigravity (`.agents/hooks.json`):**
 
 ```json
 {
-  "hooks": {
-    "AfterAgent": [
-      { "matcher": "*", "hooks": [ { "type": "command",
-        "command": "node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs" } ] }
+  "testbotpro": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ../node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs --format antigravity"
+      }
     ]
   }
 }

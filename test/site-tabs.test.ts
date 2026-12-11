@@ -51,7 +51,7 @@ function makeTab(id: string, controls: string, selected: boolean): MockTab {
 }
 
 describe('site hook tabs', () => {
-  it('renders Generic (default), Claude Code, Gemini CLI, and Cursor tabs in order', () => {
+  it('renders Generic (default), Claude Code, Antigravity, and Cursor tabs in order', () => {
     const tabMatches = [
       ...GETTING_STARTED_HTML.matchAll(
         /<button[^>]*role="tab"[^>]*aria-selected="(true|false)"[^>]*>([^<]+)<\/button>/g,
@@ -60,7 +60,7 @@ describe('site hook tabs', () => {
     expect(tabMatches.map((m) => [m[2], m[1]])).toEqual([
       ['Generic (Git)', 'true'],
       ['Claude Code', 'false'],
-      ['Gemini CLI', 'false'],
+      ['Antigravity', 'false'],
       ['Cursor', 'false'],
     ]);
   });
@@ -69,13 +69,13 @@ describe('site hook tabs', () => {
     const tabs = [
       makeTab('hook-tab-generic', 'hook-panel-generic', true),
       makeTab('hook-tab-claude', 'hook-panel-claude', false),
-      makeTab('hook-tab-gemini', 'hook-panel-gemini', false),
+      makeTab('hook-tab-antigravity', 'hook-panel-antigravity', false),
       makeTab('hook-tab-cursor', 'hook-panel-cursor', false),
     ];
     const panels: MockPanel[] = [
       { id: 'hook-panel-generic', hidden: false },
       { id: 'hook-panel-claude', hidden: true },
-      { id: 'hook-panel-gemini', hidden: true },
+      { id: 'hook-panel-antigravity', hidden: true },
       { id: 'hook-panel-cursor', hidden: true },
     ];
     const root = {
@@ -114,7 +114,7 @@ describe('site hook tabs', () => {
     expect(tabs.map((t) => t.getAttribute('aria-selected'))).toEqual(['false', 'true', 'false', 'false']);
     expect(panels.map((p) => p.hidden)).toEqual([true, false, true, true]);
 
-    // ArrowRight moves to Gemini CLI and focuses it
+    // ArrowRight moves to Antigravity and focuses it
     let prevented = false;
     tabs[1]!.listeners.keydown?.forEach((fn) =>
       fn({ key: 'ArrowRight', preventDefault: () => { prevented = true; } }),
