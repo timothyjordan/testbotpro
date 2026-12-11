@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: timothyjordan/testbotpro@v0 # the composite action (needs the npm publish, M2.6)
+      - uses: timothyjordan/testbotpro@v0.9.0 # pin to a release tag or commit SHA
         with:
           targets: testbotpro.targets.json
           provider: anthropic # or openai / command
