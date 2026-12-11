@@ -52,12 +52,12 @@
       btn.textContent = ok ? "copied" : "copy failed";
       if (ok) {
         btn.dataset.copied = "1";
-        if (typeof window.gtag === "function") {
+        if (text && typeof window.gtag === "function") {
           try {
-            const firstLine = text.split("\n")[0] || "";
+            const firstLine = text.split(/\r?\n|\r/)[0] || "";
             window.gtag("event", "copy_command", {
               page_path: window.location.pathname,
-              command_preview: firstLine.trim().slice(0, 60),
+              command_preview: firstLine.trim().slice(0, 60).trimEnd(),
             });
           } catch {
             /* analytics must never break clipboard UX */

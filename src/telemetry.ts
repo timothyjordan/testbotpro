@@ -70,19 +70,31 @@ export function buildCliCommandParams(
   extra: Record<string, string | number | boolean> = {},
   nowMs: number = Date.now(),
 ): Record<string, string | number | boolean> {
-  const safeNowMs = Number.isFinite(nowMs) && nowMs > 0 ? nowMs : Date.now();
-  const fallbackSessionId = Math.max(1, Math.floor(safeNowMs / 1000));
+  const rawNowSec = Number.isFinite(nowMs) && nowMs > 0 ? Math.floor(nowMs / 1000) : Number.NaN;
+  const fallbackSessionId =
+    Number.isSafeInteger(rawNowSec) && rawNowSec >= 1
+      ? rawNowSec
+      : Number.isFinite(nowMs) && nowMs > 0 && nowMs < 1000
+        ? 1
+        : Math.max(1, Math.floor(Date.now() / 1000));
+
   const rawSessionId = extra.session_id;
-  const sessionId =
-    typeof rawSessionId === 'number' && Number.isFinite(rawSessionId) && rawSessionId >= 1
+  const truncatedSessionId =
+    typeof rawSessionId === 'number' && Number.isFinite(rawSessionId)
       ? Math.trunc(rawSessionId)
+      : Number.NaN;
+  const sessionId =
+    Number.isSafeInteger(truncatedSessionId) && truncatedSessionId >= 1
+      ? truncatedSessionId
       : fallbackSessionId;
 
   const rawEngagement = extra.engagement_time_msec;
-  const engagementTimeMsec =
+  const roundedEngagement =
     typeof rawEngagement === 'number' && Number.isFinite(rawEngagement)
-      ? Math.max(1, Math.round(rawEngagement))
-      : 1;
+      ? Math.round(rawEngagement)
+      : Number.NaN;
+  const engagementTimeMsec =
+    Number.isSafeInteger(roundedEngagement) && roundedEngagement >= 1 ? roundedEngagement : 1;
 
   return {
     command,
@@ -175,7 +187,7 @@ export function maybeFirstRunNotice(): void {
   try {
     process.stderr.write(
       `\n${NAME} collects anonymous usage analytics (an anonymous install ID, which commands run, ` +
-        `success/failure, ${NAME} + Node version, OS) to improve the tool. No code, file paths, or content are sent.\n` +
+        `success/failure, a per-run session timestamp and command duration, ${NAME} + Node version, OS) to improve the tool. No code, file paths, or content are sent.\n` +
         `Opt out any time with TESTBOTPRO_NO_ANALYTICS=1 (or DO_NOT_TRACK=1). Details: ${INFO_URL}\n\n`,
     );
   } catch {

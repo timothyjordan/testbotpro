@@ -3,7 +3,7 @@ import { buildCliCommandParams, buildEvent } from '../../src/telemetry.js';
 import { VERSION } from '../../src/version.js';
 
 describe('buildCliCommandParams', () => {
-  it('populates command metadata with integer session_id and default engagement_time_msec', () => {
+  it('populates command metadata with safe integer session_id and default engagement_time_msec', () => {
     const nowMs = 1_765_400_000_987;
     const params = buildCliCommandParams('plan', { outcome: 'success' }, nowMs);
 
@@ -16,11 +16,11 @@ describe('buildCliCommandParams', () => {
       session_id: 1_765_400_000,
       engagement_time_msec: 1,
     });
-    expect(Number.isInteger(params.session_id)).toBe(true);
-    expect(Number.isInteger(params.engagement_time_msec)).toBe(true);
+    expect(Number.isSafeInteger(params.session_id)).toBe(true);
+    expect(Number.isSafeInteger(params.engagement_time_msec)).toBe(true);
   });
 
-  it('rounds positive engagement_time_msec and clamps non-positive or non-finite values to 1', () => {
+  it('rounds positive engagement_time_msec and clamps invalid or unsafe values to 1', () => {
     const nowMs = 1_765_400_000_000;
 
     expect(
@@ -41,15 +41,24 @@ describe('buildCliCommandParams', () => {
         .engagement_time_msec,
     ).toBe(1);
     expect(
+      buildCliCommandParams('run', { engagement_time_msec: 1e25 }, nowMs).engagement_time_msec,
+    ).toBe(1);
+    expect(
       buildCliCommandParams('run', { engagement_time_msec: '250' }, nowMs).engagement_time_msec,
+    ).toBe(1);
+    expect(
+      buildCliCommandParams('run', { engagement_time_msec: true }, nowMs).engagement_time_msec,
     ).toBe(1);
   });
 
-  it('preserves valid numeric session_id and falls back to nowMs for invalid values', () => {
+  it('preserves valid safe integer session_id and falls back to nowMs for invalid or unsafe values', () => {
     const nowMs = 1_765_400_123_456;
 
     expect(buildCliCommandParams('score', { session_id: 1_700_000_000.9 }, nowMs).session_id).toBe(
       1_700_000_000,
+    );
+    expect(buildCliCommandParams('score', { session_id: 0.9 }, nowMs).session_id).toBe(
+      1_765_400_123,
     );
     expect(buildCliCommandParams('score', { session_id: 0 }, nowMs).session_id).toBe(1_765_400_123);
     expect(buildCliCommandParams('score', { session_id: -5 }, nowMs).session_id).toBe(
@@ -58,9 +67,29 @@ describe('buildCliCommandParams', () => {
     expect(buildCliCommandParams('score', { session_id: Number.NaN }, nowMs).session_id).toBe(
       1_765_400_123,
     );
+    expect(
+      buildCliCommandParams('score', { session_id: Number.POSITIVE_INFINITY }, nowMs).session_id,
+    ).toBe(1_765_400_123);
+    expect(buildCliCommandParams('score', { session_id: 1e25 }, nowMs).session_id).toBe(
+      1_765_400_123,
+    );
     expect(buildCliCommandParams('score', { session_id: 'not-a-number' }, nowMs).session_id).toBe(
       1_765_400_123,
     );
+    expect(buildCliCommandParams('score', { session_id: false }, nowMs).session_id).toBe(
+      1_765_400_123,
+    );
+  });
+
+  it('handles sub-second and invalid nowMs values without producing non-safe integers', () => {
+    expect(buildCliCommandParams('plan', {}, 500).session_id).toBe(1);
+
+    for (const badNowMs of [0, -100, Number.NaN, Number.POSITIVE_INFINITY, 1e25]) {
+      const sid = buildCliCommandParams('plan', {}, badNowMs).session_id;
+      expect(typeof sid).toBe('number');
+      expect(Number.isSafeInteger(sid)).toBe(true);
+      expect(sid as number).toBeGreaterThanOrEqual(1);
+    }
   });
 
   it('does not mutate the extra params object and produces a valid GA4 Measurement Protocol event body', () => {
