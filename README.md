@@ -1,17 +1,18 @@
 <p align="center">
-  <img src="site/assets/banner.svg" alt="Test Bot Pro: adversarial testing agent" width="600">
+  <img src="https://testbotpro.dev/assets/banner.svg" alt="Test Bot Pro: adversarial testing agent" width="600">
 </p>
 
 <p align="center">
   <strong>adversarial testing agent</strong><br>
+  <a href="https://testbotpro.dev">website</a> ·
   <a href="https://www.npmjs.com/package/testbotpro">npm</a> ·
-  <a href="HOWITWORKS.md">how it works</a> ·
+  <a href="https://testbotpro.dev/how-it-works">how it works</a> ·
   Apache-2.0 · Node ≥ 22 · <em>alpha</em>
 </p>
 
 # testbotpro (alpha)
 
-**An adversarial testing suite.** A separate pass, optionally on a separate model, that writes
+**An adversarial testing agent.** A separate pass, optionally on a separate model, that writes
 unit and E2E tests from a genuinely *independent perspective*, deliberately probing both what your
 code **should** do and what it **should not** do. It exists to catch the bugs nobody thought of
 during planning, the ones a same-agent "write code, write tests that pass" loop bakes in instead of
@@ -39,7 +40,7 @@ The separation is built mechanically, not promised. The TypeScript compiler stri
 body before the request is assembled, your implementation path is kept out of what the test writer
 receives, and a test that asserts values your spec never mentions is flagged and loses confidence.
 
-For the full mechanism, read [**HOWITWORKS.md**](HOWITWORKS.md): how the barrier is built, which of
+For the full mechanism, read [**HOWITWORKS.md**](https://github.com/timothyjordan/testbotpro/blob/main/HOWITWORKS.md): how the barrier is built, which of
 its layers are enforced and which are honest gaps, and how a finding earns the right to fail a
 build.
 
@@ -57,8 +58,8 @@ build.
   emits standard Vitest and Playwright files, so they run in your normal test command.
 
 For non-TypeScript projects, copy
-[`examples/targets.e2e-http.example.json`](examples/targets.e2e-http.example.json) or
-[`examples/targets.e2e-cli.example.json`](examples/targets.e2e-cli.example.json) to `targets.json`,
+[`examples/targets.e2e-http.example.json`](https://github.com/timothyjordan/testbotpro/blob/main/examples/targets.e2e-http.example.json) or
+[`examples/targets.e2e-cli.example.json`](https://github.com/timothyjordan/testbotpro/blob/main/examples/targets.e2e-cli.example.json) to `targets.json`,
 write the spec file it references, point `start` (or `bin`) and `appDir` at your app, then run:
 
 ```bash
@@ -109,7 +110,7 @@ for the in-agent flow below.
 
 ## Install the skill
 
-Install the [agent skill](skills/testbotpro/SKILL.md) with one command (delegates to `npx skills add timothyjordan/testbotpro --skill testbotpro` across Claude Code, Antigravity, Cursor, Codex, GitHub Copilot, Gemini CLI, and more, and works in read-only VMs without touching global npm directories):
+Install the [agent skill](https://github.com/timothyjordan/testbotpro/blob/main/skills/testbotpro/SKILL.md) with one command (delegates to `npx skills add timothyjordan/testbotpro --skill testbotpro` across Claude Code, Antigravity, Cursor, Codex, GitHub Copilot, Gemini CLI, and more, and works in read-only VMs without touching global npm directories):
 
 ```bash
 npx testbotpro install
@@ -224,7 +225,7 @@ node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs --plain
 
 Point the command at wherever testbotpro is installed: `node_modules/testbotpro/...` for a project
 dependency, or copy
-[`harness/claude/hooks/stop-testbotpro.mjs`](harness/claude/hooks/stop-testbotpro.mjs) into your repo
+[`harness/claude/hooks/stop-testbotpro.mjs`](https://github.com/timothyjordan/testbotpro/blob/main/harness/claude/hooks/stop-testbotpro.mjs) into your repo
 and reference that path. The hook is a reminder; the skill still runs the no-key flow.
 
 ### 3. CI gate
@@ -232,7 +233,7 @@ and reference that path. The hook is a reminder; the skill still runs the no-key
 In CI there is no agent to author the tests, so the headless path fills and classifies them with a
 provider (the one place an API key is needed). Run `testbotpro run` (or the composite GitHub Action)
 to plan, generate, judge, classify, and report in one shot. See
-[`harness/claude/README.md`](harness/claude/README.md) and [`harness/ci/README.md`](harness/ci/README.md).
+[`harness/claude/README.md`](https://github.com/timothyjordan/testbotpro/blob/main/harness/claude/README.md) and [`harness/ci/README.md`](https://github.com/timothyjordan/testbotpro/blob/main/harness/ci/README.md).
 
 ## Quickstart (no key, in-agent)
 
@@ -288,9 +289,9 @@ npx testbotpro report
 
 </details>
 
-See [`skills/testbotpro/SKILL.md`](skills/testbotpro/SKILL.md) for the full agent flow,
-[`harness/claude/README.md`](harness/claude/README.md) for the exact subagent dispatch, and
-[`HOWITWORKS.md`](HOWITWORKS.md) for what each step is doing and why.
+See [`skills/testbotpro/SKILL.md`](https://github.com/timothyjordan/testbotpro/blob/main/skills/testbotpro/SKILL.md) for the full agent flow,
+[`harness/claude/README.md`](https://github.com/timothyjordan/testbotpro/blob/main/harness/claude/README.md) for the exact subagent dispatch, and
+[`HOWITWORKS.md`](https://github.com/timothyjordan/testbotpro/blob/main/HOWITWORKS.md) for what each step is doing and why.
 
 ## CLI reference
 
@@ -314,7 +315,7 @@ See [`skills/testbotpro/SKILL.md`](skills/testbotpro/SKILL.md) for the full agen
 
 The benchmark measures every claim on known-buggy code; spec-only modes never see the implementation.
 `testbotpro benchmark` renders the two views below. Numbers are from a pinned run on the 13-unit
-[`ts-mini`](benchmark/corpus/ts-mini) corpus, provider `anthropic`, model `claude-opus-4-8`, measured
+[`ts-mini`](https://github.com/timothyjordan/testbotpro/tree/main/benchmark/corpus/ts-mini) corpus, provider `anthropic`, model `claude-opus-4-8`, measured
 2026-06-11.
 
 **Bug-catch** (`testbotpro benchmark --corpus ts-mini`):
@@ -353,19 +354,19 @@ Each cell shows **bug-catching tests / total tests · spec-fidelity** on the cor
 
 | unit | adversarial | property | keep-passing control | Stryker mutants (adversarial) |
 |------|-------------|----------|----------------------|-------------------------------|
-| [`capitalize`](benchmark/corpus/ts-mini/capitalize) | 4/22 caught · 96% | 4/9 caught · 100% | 0/9 · 67% | 7/7 (100%) |
-| [`chunk`](benchmark/corpus/ts-mini/chunk) | 9/19 caught · 100% | 6/10 caught · 100% | 0/9 · 78% | 13/14 (93%) |
-| [`clamp`](benchmark/corpus/ts-mini/clamp) | 7/20 caught · 100% | 4/11 caught · 100% | 0/7 · 86% | 7/9 (78%) |
-| [`gcd`](benchmark/corpus/ts-mini/gcd) | 14/16 caught · 100% | 10/16 caught · 100% | 0/7 · 14% | 5/5 (100%) |
-| [`isLeapYear`](benchmark/corpus/ts-mini/is-leap-year) | 6/21 caught · 100% | 2/7 caught · 100% | 0/5 · 80% | 15/15 (100%) |
-| [`isPowerOfTwo`](benchmark/corpus/ts-mini/is-power-of-two) | 2/33 caught · 97% | 2/11 caught · 82% | 0/5 · 80% | 13/13 (100%) |
-| [`median`](benchmark/corpus/ts-mini/median) | 4/18 caught · 100% | 2/11 caught · 100% | 0/7 · 71% | 16/17 (94%) |
-| [`mod`](benchmark/corpus/ts-mini/mod) | 26/75 caught · 100% | 5/11 caught · 100% | 0/6 · 67% | 4/4 (100%) |
-| [`range`](benchmark/corpus/ts-mini/range) | 9/13 caught · 100% | 5/10 caught · 100% | 0/5 · 20% | 6/6 (100%) |
-| [`slugify`](benchmark/corpus/ts-mini/slugify) | 6/16 caught · 100% | 3/11 caught · 100% | 0/9 · 67% | 8/11 (73%) |
-| [`truncate`](benchmark/corpus/ts-mini/truncate) | 7/14 caught · 100% | 3/7 caught · 100% | 0/7 · 43% | 8/8 (100%) |
-| [`uniq`](benchmark/corpus/ts-mini/uniq) | 5/18 caught · 100% | 4/10 caught · 100% | 0/8 · 63% | 7/7 (100%) |
-| [`wordCount`](benchmark/corpus/ts-mini/word-count) | 4/17 caught · 100% | 6/13 caught · 100% | 0/8 · 75% | 8/8 (100%) |
+| [`capitalize`](https://github.com/timothyjordan/testbotpro/tree/main/benchmark/corpus/ts-mini/capitalize) | 4/22 caught · 96% | 4/9 caught · 100% | 0/9 · 67% | 7/7 (100%) |
+| [`chunk`](https://github.com/timothyjordan/testbotpro/tree/main/benchmark/corpus/ts-mini/chunk) | 9/19 caught · 100% | 6/10 caught · 100% | 0/9 · 78% | 13/14 (93%) |
+| [`clamp`](https://github.com/timothyjordan/testbotpro/tree/main/benchmark/corpus/ts-mini/clamp) | 7/20 caught · 100% | 4/11 caught · 100% | 0/7 · 86% | 7/9 (78%) |
+| [`gcd`](https://github.com/timothyjordan/testbotpro/tree/main/benchmark/corpus/ts-mini/gcd) | 14/16 caught · 100% | 10/16 caught · 100% | 0/7 · 14% | 5/5 (100%) |
+| [`isLeapYear`](https://github.com/timothyjordan/testbotpro/tree/main/benchmark/corpus/ts-mini/is-leap-year) | 6/21 caught · 100% | 2/7 caught · 100% | 0/5 · 80% | 15/15 (100%) |
+| [`isPowerOfTwo`](https://github.com/timothyjordan/testbotpro/tree/main/benchmark/corpus/ts-mini/is-power-of-two) | 2/33 caught · 97% | 2/11 caught · 82% | 0/5 · 80% | 13/13 (100%) |
+| [`median`](https://github.com/timothyjordan/testbotpro/tree/main/benchmark/corpus/ts-mini/median) | 4/18 caught · 100% | 2/11 caught · 100% | 0/7 · 71% | 16/17 (94%) |
+| [`mod`](https://github.com/timothyjordan/testbotpro/tree/main/benchmark/corpus/ts-mini/mod) | 26/75 caught · 100% | 5/11 caught · 100% | 0/6 · 67% | 4/4 (100%) |
+| [`range`](https://github.com/timothyjordan/testbotpro/tree/main/benchmark/corpus/ts-mini/range) | 9/13 caught · 100% | 5/10 caught · 100% | 0/5 · 20% | 6/6 (100%) |
+| [`slugify`](https://github.com/timothyjordan/testbotpro/tree/main/benchmark/corpus/ts-mini/slugify) | 6/16 caught · 100% | 3/11 caught · 100% | 0/9 · 67% | 8/11 (73%) |
+| [`truncate`](https://github.com/timothyjordan/testbotpro/tree/main/benchmark/corpus/ts-mini/truncate) | 7/14 caught · 100% | 3/7 caught · 100% | 0/7 · 43% | 8/8 (100%) |
+| [`uniq`](https://github.com/timothyjordan/testbotpro/tree/main/benchmark/corpus/ts-mini/uniq) | 5/18 caught · 100% | 4/10 caught · 100% | 0/8 · 63% | 7/7 (100%) |
+| [`wordCount`](https://github.com/timothyjordan/testbotpro/tree/main/benchmark/corpus/ts-mini/word-count) | 4/17 caught · 100% | 6/13 caught · 100% | 0/8 · 75% | 8/8 (100%) |
 | **Total / mean (13)** | **13/13 (100%) · 99%** | **13/13 (100%) · 99%** | **0/13 (0%) · 62%** | **117/124 (95% mean)** |
 
 </details>
@@ -387,8 +388,8 @@ clear the CI gate). Needs an `ANTHROPIC_API_KEY`; results land in
 In CI there is no agent, so a provider fills the tests. The build blocks only on reproduced,
 high-confidence spec-violations, so a red build means a real, reproduced disagreement with your
 spec. See
-[`harness/ci/README.md`](harness/ci/README.md) and the composite action in
-[`action.yml`](action.yml).
+[`harness/ci/README.md`](https://github.com/timothyjordan/testbotpro/blob/main/harness/ci/README.md) and the composite action in
+[`action.yml`](https://github.com/timothyjordan/testbotpro/blob/main/action.yml).
 
 ```bash
 testbotpro run --targets testbotpro.targets.json --provider anthropic --gate-confidence 0.8
@@ -435,7 +436,7 @@ browser's Do Not Track (`navigator.doNotTrack`) and Global Privacy Control
 
 ## Contributing
 
-Want to contribute or add unit and property testing support for another language (Python, Go, Rust, Ruby, etc.)? See [**CONTRIBUTING.md**](CONTRIBUTING.md) for local setup, the `LanguageAdapter` interface (`src/languages/`), the shared conformance test suite, and the PR checklist.
+Want to contribute or add unit and property testing support for another language (Python, Go, Rust, Ruby, etc.)? See [**CONTRIBUTING.md**](https://github.com/timothyjordan/testbotpro/blob/main/CONTRIBUTING.md) for local setup, the `LanguageAdapter` interface (`src/languages/`), the shared conformance test suite, and the PR checklist.
 
 ## License
 
