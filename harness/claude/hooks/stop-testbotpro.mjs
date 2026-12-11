@@ -8,6 +8,7 @@
 //   --format cursor            { "followup_message": "..." } (.cursor/hooks.json)
 //   --format json (default)    { "systemMessage": "..." } (Gemini CLI AfterAgent, Claude Code Stop)
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 
 const SOURCE_GLOBS = ['*.ts', '*.tsx', '*.js', '*.jsx', '*.mjs', '*.cjs'];
 
@@ -75,7 +76,32 @@ function resolveFormat(argv) {
   return 'json';
 }
 
+/**
+ * In Cursor `stop` hook mode, returning `followup_message` auto-prompts the
+ * agent again. Skip emitting a follow-up when Cursor reports a repeat loop
+ * (`loop_count > 0`) or a non-completed stop (`status` set and !== 'completed').
+ */
+function shouldSkipCursorFollowup() {
+  if (process.stdin.isTTY) return false;
+  let raw;
+  try {
+    raw = readFileSync(0, 'utf8').trim();
+  } catch {
+    return false;
+  }
+  if (!raw) return false;
+  try {
+    const payload = JSON.parse(raw);
+    if (typeof payload.loop_count === 'number' && payload.loop_count > 0) return true;
+    if (typeof payload.status === 'string' && payload.status !== 'completed') return true;
+  } catch {
+    // Malformed or non-JSON stdin: fall through rather than silently failing.
+  }
+  return false;
+}
+
 const format = resolveFormat(process.argv.slice(2));
+if (format === 'cursor' && shouldSkipCursorFollowup()) process.exit(0);
 const files = changedSourceFiles();
 if (files.length === 0) process.exit(0);
 

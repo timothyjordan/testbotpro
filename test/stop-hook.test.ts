@@ -24,11 +24,13 @@ function runHook(
   cwd: string,
   env: Record<string, string | undefined> = {},
   args: string[] = [],
+  input?: string,
 ): string {
   return execFileSync(process.execPath, [HOOK_SCRIPT, ...args], {
     cwd,
     encoding: 'utf8',
     env: { ...process.env, ...env },
+    ...(input !== undefined ? { input } : {}),
   });
 }
 
@@ -109,9 +111,30 @@ describe('stop-testbotpro hook (AUD-021)', () => {
       const formatPlainOut = runHook(dir, {}, ['--format=plain']);
       expect(formatPlainOut).toBe(plainOut);
 
-      const cursorOut = runHook(dir, {}, ['--format', 'cursor']);
+      const cursorOut = runHook(
+        dir,
+        {},
+        ['--format', 'cursor'],
+        JSON.stringify({ status: 'completed', loop_count: 0 }),
+      );
       const parsedCursor = JSON.parse(cursorOut) as { followup_message: string };
       expect(parsedCursor.followup_message).toContain('app.js');
+
+      const cursorLoopOut = runHook(
+        dir,
+        {},
+        ['--format', 'cursor'],
+        JSON.stringify({ status: 'completed', loop_count: 1 }),
+      );
+      expect(cursorLoopOut.trim()).toBe('');
+
+      const cursorAbortedOut = runHook(
+        dir,
+        {},
+        ['--format', 'cursor'],
+        JSON.stringify({ status: 'aborted', loop_count: 0 }),
+      );
+      expect(cursorAbortedOut.trim()).toBe('');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
