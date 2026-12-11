@@ -57,7 +57,7 @@ fail a build.
   - [7. Stage 2 classifier, also blind](#7-stage-2-classifier-also-blind)
   - [8. Confidence composition and the gate](#8-confidence-composition-and-the-gate)
   - [9. The empirical proof](#9-the-empirical-proof)
-  - [10. How solid the barrier is](#10-how-solid-the-barrier-is)
+  - [10. Five layers enforce the barrier](#10-five-layers-enforce-the-barrier)
     - [The honest gaps](#the-honest-gaps)
   - [The short version](#the-short-version)
   - [Glossary](#glossary)
@@ -449,7 +449,9 @@ way, which is what keeps a gate from crying wolf until someone turns it off.
 The benchmark is how the barrier gets validated instead of asserted (`src/benchmark/run.ts`).
 
 Each corpus item ships three files: a correct implementation, a buggy one, and a spec. The
-spec-only modes see the spec and the façade. The baseline control sees the buggy source.
+spec-only modes see the spec and the façade. The keep-passing baseline control sees only
+the buggy source (no spec) and keeps tests that pass, modeling automated coverage generators
+rather than a coding agent working from a spec.
 The evaluation holds itself to the same barrier it tests: the generator never sees the
 correct implementation. Scoring then runs the generated tests twice, against the buggy
 implementation to ask whether the bug was caught, and against the correct one to ask
@@ -472,10 +474,10 @@ matrix.
 A spec-only mode that was quietly peeking at the implementation would score like the
 baseline. It scores better, and the size of that difference is the evidence.
 
-## 10. How solid the barrier is
+## 10. Five layers enforce the barrier
 
-The barrier is five layers, and they are not equally strong. Knowing which is which is the
-difference between trusting this and trusting it blindly.
+They are not equally strong. Knowing which is which is the difference between trusting this
+and trusting it blindly.
 
 1. **The request is built mechanically.** The compiler strips the bodies, the request file
    carries five fields, and your implementation path is written to a separate manifest that

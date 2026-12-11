@@ -1,7 +1,7 @@
 ---
 title: Getting started · testbotpro
 description: Install testbotpro and run the adversarial pass, in a coding agent with no key or in CI. How it activates, agent rules and hooks, the CLI reference, and how the pieces fit together.
-updated: 2026-08-01
+updated: 2026-12-11
 ---
 
 # Getting started
@@ -12,50 +12,50 @@ workflow.
 
 ## Quickstart
 
-Requires Node >= 22. One command installs the agent skill via `npx skills` (pass `-g` to also install the CLI globally):
+Requires Node >= 22. Most people run testbotpro through their coding agent (Claude Code,
+Cursor, Codex, Antigravity, Copilot, and more): the model you already pay for writes the
+tests, so there is **no key and no account**.
+
+### 1. Install the skill
+
+One command installs the agent skill via `npx skills` (pass `-g` to install globally):
 
 ```bash
 npx testbotpro install
 ```
 
-Then just ask your coding agent to test something ("adversarially test this", "find the
-bugs my tests miss"), or drive the CLI yourself. Inside a coding agent the model you already
-pay for writes the tests, so there is **no key and no account**.
+### 2. Wire it into AGENTS.md or CLAUDE.md
 
-### Start with the spec, because the spec is the oracle
+Add a short rule to your repo's agent instructions so your agent runs testbotpro
+automatically after implementing a plan or feature (or add the optional Stop hook under
+How it activates):
 
-Write one `spec.md` per unit from intent: the task, the plan you already worked out with
-your agent, the PR or issue, docstrings, declared types, the README. Never from the
-implementation body. Your agent can do this for you, and should show you the result before
-going further.
-
-```bash
-# optional: scaffold a draft from the public signature (no key)
-testbotpro spec --impl src/clamp.ts --unit clamp --out specs/clamp.md
+```markdown
+## Testing
+- Use the `testbotpro` skill to author and update unit, property, and E2E tests (never hand-write tests against the implementation).
+- Run it after implementing a plan or code change, deriving specs from the plan, task, PR, or docs rather than the code.
+- Treat failing generated tests as candidate bugs to triage; never weaken assertions to make a suite pass.
+- Commit generated tests (and remove obsolete ones) so they run in your normal test command.
 ```
 
-The draft proposes only what the signature and the docstring reveal, and it files everything
-under the weakest headings. **Promote** the claims that matter to `## Should` or
-`## Acceptance criteria`, since only those carry enough authority to fail a build, and add
-the acceptance criteria from your plan or issue.
+You can also trigger it on demand in chat by asking your agent to "use testbotpro to
+adversarially test the functions I changed in this branch."
 
-### Then run the pass
+### 3. Approve the spec, then let the clean subagent run
 
-```bash
-# 1. Plan: build a spec + black-box requests (no key)
-testbotpro plan --unit clamp --impl src/clamp.ts --spec specs/clamp.md --modes adversarial,property
-# 2. Generate: the agent dispatches one clean subagent per request
-testbotpro requests
-# 3. Judge: run the tests against the real code, triage, report (no key)
-testbotpro judge
-# 4. Classify + report: the agent fills verdicts, confidence composes
-testbotpro classify --list
-testbotpro report
-```
+Your agent drafts a `spec.md` from your plan, task, PR or issue, declared types, and
+docstrings (never the implementation body) and shows it to you first. Confirm that the
+rules you care about sit under `## Should` or `## Acceptance criteria`. From there, the
+skill drives the CLI behind the scenes: it plans black-box requests, spawns a **clean
+subagent** that cannot see the implementation to write the tests, and runs them against
+your real code.
 
-Findings land in `.testbotpro/work/findings.{md,json,sarif}`. What lands in your repo is
-ordinary Vitest and Playwright files: commit them and they run in your normal test command,
-whether or not testbotpro is installed.
+### 4. Triage findings and commit the tests
+
+Reproduced bugs land in `.testbotpro/work/findings.{md,json,sarif}` ranked by confidence.
+The generated tests are ordinary Vitest and Playwright files: commit them and they run in
+your normal test command, whether or not testbotpro is installed. See CLI reference and
+CI below if you prefer to drive the commands manually or run headless in CI.
 
 ## What it works on
 
@@ -68,27 +68,7 @@ whether or not testbotpro is installed.
 
 Running the generated tests needs Node 22 or newer, whatever the subject is written in (your app itself does not need to use Node).
 
-### Two starting paths
-
-**Path 1: TypeScript / JavaScript project (unit + property + E2E)**
-
-```bash
-npx testbotpro plan --unit clamp --impl src/clamp.ts --spec specs/clamp.md --modes adversarial,property
-# Generate tests via your coding agent's clean subagent (no API key)
-npx testbotpro judge
-```
-
-**Path 2: Any other language (Python, Go, Rust, Ruby) for E2E**
-
-```bash
-# Copy examples/targets.e2e-http.example.json or examples/targets.e2e-cli.example.json
-# and point "start" / "bin" at your app (for example ["python3", "server.py"])
-npx testbotpro plan --targets targets.json --modes e2e-http
-# Generate tests via your coding agent's clean subagent (no API key)
-npx testbotpro judge
-```
-
-## How it works
+## Agent flow vs. CI flow
 
 The oracle comes from the spec, never from the code under test. A **clean subagent** is the
 structural barrier that keeps the pass honest: it writes tests from the public signatures,
@@ -126,13 +106,11 @@ To make the authoring pass reliable instead of best-effort, layer on as much as 
 Drop these into your agent's rules file (`CLAUDE.md`, `AGENTS.md`, `.cursorrules`, ...):
 
 ```markdown
-## Testing rules
-- Author and update tests with testbotpro, never by hand. Derive the oracle from the
-  spec/intent (task, plan, PR/issue, docstrings, types, README), never the implementation.
-- Per change: pick the changed units, write a spec.md per unit from intent, then run
-  testbotpro plan -> requests -> judge -> classify -> report. One clean subagent per request.
-- Treat a failing generated test as a candidate bug to triage, not noise to delete.
-- Run the generated Vitest/Playwright files with your normal test command before every commit.
+## Testing
+- Use the `testbotpro` skill to author and update unit, property, and E2E tests (never hand-write tests against the implementation).
+- Run it after implementing a plan or code change, deriving specs from the plan, task, PR, or docs rather than the code.
+- Treat failing generated tests as candidate bugs to triage; never weaken assertions to make a suite pass.
+- Commit generated tests (and remove obsolete ones) so they run in your normal test command.
 ```
 
 ### 2. Opt-in Stop hook

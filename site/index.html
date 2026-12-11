@@ -7,7 +7,7 @@
   <meta name="description" content="Your coding agent is cheating to write tests that pass, not tests that matter. testbotpro runs a separate, adversarial, spec-only pass to finally give you confidence in your agentic workflow. Alpha, Apache-2.0, free with no key.">
 
   <link rel="canonical" href="https://testbotpro.dev/">
-  <meta name="last_updated" content="2026-07-25">
+  <meta name="last_updated" content="2026-12-11">
   <meta name="robots" content="index,follow">
   <link rel="alternate" type="text/markdown" href="/index.md" title="Markdown source of truth">
 
@@ -37,10 +37,8 @@
     <nav class="nav__links" aria-label="Primary">
       <a class="nav__hideable" href="#why">The Problem</a>
       <a class="nav__hideable" href="/how-it-works">How it works</a>
-      <a class="nav__hideable" href="#modes">Modes</a>
-      <a class="nav__hideable" href="#proof">Proof</a>
-      <a class="nav__hideable" href="https://github.com/timothyjordan/testbotpro">GitHub</a>
       <a class="btn" href="/getting-started">Get started</a>
+      <a class="btn btn--github nav__hideable" href="https://github.com/timothyjordan/testbotpro"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>GitHub</a>
     </nav>
   </header>
 
@@ -66,11 +64,9 @@
         </div>
         <nav class="hero__nav" aria-label="Jump to a section">
           <a class="btn btn--muted" href="#why">The Problem</a>
-          <a class="btn btn--muted" href="#how">How it works</a>
-          <a class="btn btn--muted" href="#modes">Modes</a>
-          <a class="btn btn--muted" href="#proof">Proof</a>
-          <a class="btn btn--muted" href="https://github.com/timothyjordan/testbotpro">GitHub</a>
+          <a class="btn btn--muted" href="/how-it-works">How it works</a>
           <a class="btn" href="/getting-started">Get started</a>
+          <a class="btn btn--github" href="https://github.com/timothyjordan/testbotpro"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>GitHub</a>
         </nav>
       </div>
     </section>
@@ -135,7 +131,7 @@
     <section class="section section--tint" id="modes">
       <div class="container">
         <div class="section__head" data-reveal>
-          <h2>One spec, many adversaries.</h2>
+          <h2>Six ways to test from a spec.</h2>
           <p>Every mode writes from the same spec-only stance, aimed at a different surface.</p>
         </div>
         <div class="terminal" data-reveal>
@@ -160,7 +156,7 @@
           target <strong>TypeScript and JavaScript</strong>. End-to-end modes (<code>e2e-http</code>,
           <code>e2e-browser</code>, <code>e2e-cli</code>) are <strong>language-agnostic</strong> and work
           against Python, Go, Rust, Ruby, or any other stack.
-          <a href="/getting-started#works-on">See both starting paths &rarr;</a>
+          <a href="/getting-started#works-on">See supported languages and modes &rarr;</a>
         </p>
       </div>
     </section>
@@ -180,52 +176,165 @@
         <div class="bars" data-reveal>
           <div class="bar">
             <div class="bar__label">spec-only adversarial<b>bug-catch rate</b></div>
-            <div class="bar__track"><div class="bar__fill win" style="--w:100%">100%</div></div>
+            <div class="bar__track"><div class="bar__fill win" style="--w:100%">100% (13/13)</div></div>
           </div>
           <div class="bar">
-            <div class="bar__label">write-and-keep-passing<b>baseline</b></div>
-            <div class="bar__track"><div class="bar__fill lose" style="--w:2%">0%</div></div>
+            <div class="bar__label">pass rate on correct code<b>spec-fidelity</b></div>
+            <div class="bar__track"><div class="bar__fill win" style="--w:99%">99%</div></div>
+          </div>
+          <div class="bar">
+            <div class="bar__label">Stryker mutants killed<b>mutation score</b></div>
+            <div class="bar__track"><div class="bar__fill win" style="--w:95%">95%</div></div>
           </div>
           <p class="bars__foot">
-            And it stays honest on correct code: <b>99% spec-fidelity</b>, versus 62% for the
-            baseline, which fails on the correct implementation more than a third of the time
-            because it baked the bug into the oracle.
+            Without ever reading the implementation, spec-only adversarial tests caught all
+            <b>13/13</b> planted bugs, stayed at <b>99% spec-fidelity</b> on correct code, and
+            killed <b>95% of Stryker mutants</b> (matching the 96% score of a suite written
+            directly from the correct source). Property mode also caught <b>13/13</b> at 99%
+            spec-fidelity (88% mutation score). For comparison, an implementation-only,
+            keep-passing coverage control (reads only <code>buggy.ts</code> with no spec,
+            modeling the 2024 filtered-generation study) caught 0/13 by construction and dropped
+            to 62% spec-fidelity because 38% of its assertions baked the bugs in.
           </p>
         </div>
 
-        <div class="finding" data-reveal>
-          <div class="finding__top">
-            <span class="finding__tag">spec-violation</span>
-            <span class="finding__where">radash · trim() · confidence 0.85</span>
-          </div>
-          <div class="finding__body">
-            <p style="margin-bottom:var(--space-sm)">Caught in the wild. The docs say
-            <em>"like the builtin trim function"</em>, but the default only strips spaces,
-            not tabs or newlines. The maintained suite never tested it.</p>
-            <div class="cli" data-copy>
-              <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span></div>
-              <pre class="cli__body"><code>trim('\thello\t')   // =&gt; '\thello\t'   (builtin .trim() =&gt; 'hello')
-trim('  hello  ')   // =&gt; 'hello'        (spaces only)</code></pre>
+        <details class="proof-details" data-reveal>
+          <summary>
+            <span>Per-unit breakdown (13 units + Stryker mutation scores)</span>
+            <span class="proof-details__meta">ts-mini · claude-opus-4-8 · 2026-06-11</span>
+          </summary>
+          <div class="proof-details__body">
+            <p class="proof-details__note">
+              Each cell shows <strong>bug-catching tests / total tests · spec-fidelity</strong> on
+              the correct code. The <strong>keep-passing control</strong> sees only
+              <code>buggy.ts</code> (no spec) and keeps tests that pass, modeling automated
+              coverage generators rather than an agent working from a spec. The rightmost column
+              shows Stryker mutants killed by the adversarial suite (mean 95% adversarial, 88%
+              property, 96% when generated from correct code).
+            </p>
+            <div class="doc-table__wrap">
+              <table class="doc-table">
+                <thead>
+                  <tr>
+                    <th>unit</th>
+                    <th>adversarial</th>
+                    <th>property</th>
+                    <th>keep-passing control</th>
+                    <th>Stryker mutants</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><a href="https://github.com/timothyjordan/testbotpro/tree/main/benchmark/corpus/ts-mini/capitalize"><code>capitalize</code></a></td>
+                    <td><span class="proof-details__caught">4/22 caught</span> · 96%</td>
+                    <td><span class="proof-details__caught">4/9 caught</span> · 100%</td>
+                    <td><span class="proof-details__missed">0/9</span> · 67%</td>
+                    <td>7/7 (100%)</td>
+                  </tr>
+                  <tr>
+                    <td><a href="https://github.com/timothyjordan/testbotpro/tree/main/benchmark/corpus/ts-mini/chunk"><code>chunk</code></a></td>
+                    <td><span class="proof-details__caught">9/19 caught</span> · 100%</td>
+                    <td><span class="proof-details__caught">6/10 caught</span> · 100%</td>
+                    <td><span class="proof-details__missed">0/9</span> · 78%</td>
+                    <td>13/14 (93%)</td>
+                  </tr>
+                  <tr>
+                    <td><a href="https://github.com/timothyjordan/testbotpro/tree/main/benchmark/corpus/ts-mini/clamp"><code>clamp</code></a></td>
+                    <td><span class="proof-details__caught">7/20 caught</span> · 100%</td>
+                    <td><span class="proof-details__caught">4/11 caught</span> · 100%</td>
+                    <td><span class="proof-details__missed">0/7</span> · 86%</td>
+                    <td>7/9 (78%)</td>
+                  </tr>
+                  <tr>
+                    <td><a href="https://github.com/timothyjordan/testbotpro/tree/main/benchmark/corpus/ts-mini/gcd"><code>gcd</code></a></td>
+                    <td><span class="proof-details__caught">14/16 caught</span> · 100%</td>
+                    <td><span class="proof-details__caught">10/16 caught</span> · 100%</td>
+                    <td><span class="proof-details__missed">0/7</span> · 14%</td>
+                    <td>5/5 (100%)</td>
+                  </tr>
+                  <tr>
+                    <td><a href="https://github.com/timothyjordan/testbotpro/tree/main/benchmark/corpus/ts-mini/is-leap-year"><code>isLeapYear</code></a></td>
+                    <td><span class="proof-details__caught">6/21 caught</span> · 100%</td>
+                    <td><span class="proof-details__caught">2/7 caught</span> · 100%</td>
+                    <td><span class="proof-details__missed">0/5</span> · 80%</td>
+                    <td>15/15 (100%)</td>
+                  </tr>
+                  <tr>
+                    <td><a href="https://github.com/timothyjordan/testbotpro/tree/main/benchmark/corpus/ts-mini/is-power-of-two"><code>isPowerOfTwo</code></a></td>
+                    <td><span class="proof-details__caught">2/33 caught</span> · 97%</td>
+                    <td><span class="proof-details__caught">2/11 caught</span> · 82%</td>
+                    <td><span class="proof-details__missed">0/5</span> · 80%</td>
+                    <td>13/13 (100%)</td>
+                  </tr>
+                  <tr>
+                    <td><a href="https://github.com/timothyjordan/testbotpro/tree/main/benchmark/corpus/ts-mini/median"><code>median</code></a></td>
+                    <td><span class="proof-details__caught">4/18 caught</span> · 100%</td>
+                    <td><span class="proof-details__caught">2/11 caught</span> · 100%</td>
+                    <td><span class="proof-details__missed">0/7</span> · 71%</td>
+                    <td>16/17 (94%)</td>
+                  </tr>
+                  <tr>
+                    <td><a href="https://github.com/timothyjordan/testbotpro/tree/main/benchmark/corpus/ts-mini/mod"><code>mod</code></a></td>
+                    <td><span class="proof-details__caught">26/75 caught</span> · 100%</td>
+                    <td><span class="proof-details__caught">5/11 caught</span> · 100%</td>
+                    <td><span class="proof-details__missed">0/6</span> · 67%</td>
+                    <td>4/4 (100%)</td>
+                  </tr>
+                  <tr>
+                    <td><a href="https://github.com/timothyjordan/testbotpro/tree/main/benchmark/corpus/ts-mini/range"><code>range</code></a></td>
+                    <td><span class="proof-details__caught">9/13 caught</span> · 100%</td>
+                    <td><span class="proof-details__caught">5/10 caught</span> · 100%</td>
+                    <td><span class="proof-details__missed">0/5</span> · 20%</td>
+                    <td>6/6 (100%)</td>
+                  </tr>
+                  <tr>
+                    <td><a href="https://github.com/timothyjordan/testbotpro/tree/main/benchmark/corpus/ts-mini/slugify"><code>slugify</code></a></td>
+                    <td><span class="proof-details__caught">6/16 caught</span> · 100%</td>
+                    <td><span class="proof-details__caught">3/11 caught</span> · 100%</td>
+                    <td><span class="proof-details__missed">0/9</span> · 67%</td>
+                    <td>8/11 (73%)</td>
+                  </tr>
+                  <tr>
+                    <td><a href="https://github.com/timothyjordan/testbotpro/tree/main/benchmark/corpus/ts-mini/truncate"><code>truncate</code></a></td>
+                    <td><span class="proof-details__caught">7/14 caught</span> · 100%</td>
+                    <td><span class="proof-details__caught">3/7 caught</span> · 100%</td>
+                    <td><span class="proof-details__missed">0/7</span> · 43%</td>
+                    <td>8/8 (100%)</td>
+                  </tr>
+                  <tr>
+                    <td><a href="https://github.com/timothyjordan/testbotpro/tree/main/benchmark/corpus/ts-mini/uniq"><code>uniq</code></a></td>
+                    <td><span class="proof-details__caught">5/18 caught</span> · 100%</td>
+                    <td><span class="proof-details__caught">4/10 caught</span> · 100%</td>
+                    <td><span class="proof-details__missed">0/8</span> · 63%</td>
+                    <td>7/7 (100%)</td>
+                  </tr>
+                  <tr>
+                    <td><a href="https://github.com/timothyjordan/testbotpro/tree/main/benchmark/corpus/ts-mini/word-count"><code>wordCount</code></a></td>
+                    <td><span class="proof-details__caught">4/17 caught</span> · 100%</td>
+                    <td><span class="proof-details__caught">6/13 caught</span> · 100%</td>
+                    <td><span class="proof-details__missed">0/8</span> · 75%</td>
+                    <td>8/8 (100%)</td>
+                  </tr>
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td>Total / mean (13)</td>
+                    <td>13/13 (100%) · 99%</td>
+                    <td>13/13 (100%) · 99%</td>
+                    <td>0/13 (0%) · 62%</td>
+                    <td>117/124 (95% mean)</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            <div class="proof-details__links">
+              <a href="https://github.com/timothyjordan/testbotpro/tree/main/benchmark/corpus/ts-mini">Browse ts-mini corpus</a>
+              <a href="https://github.com/timothyjordan/testbotpro#leaderboard">Full leaderboard &amp; methodology</a>
+              <a href="/how-it-works#proof">How the benchmark works</a>
+              <span>Reproduce: <code>npx testbotpro benchmark --corpus ts-mini</code></span>
             </div>
           </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- AGENT-READABLE -->
-    <section class="section" id="agents">
-      <div class="container">
-        <div class="agentnote" data-reveal>
-          <h2>Agents read this page too.</h2>
-          <p style="margin-top:var(--space-sm);color:var(--ink-muted)">Humans get the neon;
-          agents get the source of truth. This page ships a clean markdown twin and a
-          machine index, so a coding agent can read it without reverse-engineering the DOM.</p>
-          <div class="endpoints">
-            <a href="/index.md"><code>/index.md</code></a>
-            <a href="/llms.txt"><code>/llms.txt</code></a>
-            <a href="/sitemap.md"><code>/sitemap.md</code></a>
-          </div>
-        </div>
+        </details>
       </div>
     </section>
   </main>
@@ -236,12 +345,18 @@ trim('  hello  ')   // =&gt; 'hello'        (spaces only)</code></pre>
         <span class="nav__wordmark" style="font-size:1rem">testbotpro</span>
         <span style="color:var(--ink-faint)"> · adversarial testing agent · alpha</span>
       </div>
-      <nav class="footer__links" aria-label="Footer">
-        <a href="https://www.npmjs.com/package/testbotpro">npm</a>
-        <a href="https://github.com/timothyjordan/testbotpro">GitHub</a>
-        <a href="https://github.com/timothyjordan/testbotpro/blob/main/LICENSE">Apache-2.0</a>
-        <a href="/llms.txt">llms.txt</a>
-      </nav>
+      <div class="footer__navs">
+        <nav class="footer__links" aria-label="Footer">
+          <a href="https://www.npmjs.com/package/testbotpro">npm</a>
+          <a href="https://github.com/timothyjordan/testbotpro">GitHub</a>
+          <a href="https://github.com/timothyjordan/testbotpro/blob/main/LICENSE">Apache-2.0</a>
+        </nav>
+        <nav class="footer__agents" aria-label="For Agents">
+          <span class="footer__label">For Agents</span>
+          <a href="/llms.txt">llms.txt</a>
+          <a href="/sitemap.md">sitemap.md</a>
+        </nav>
+      </div>
     </div>
   </footer>
 </body>

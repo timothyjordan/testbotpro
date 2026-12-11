@@ -7,7 +7,7 @@
   <meta name="description" content="Install testbotpro and run the adversarial pass, in a coding agent with no key or in CI. How it activates, agent rules and hooks, the CLI reference, and how the pieces fit together.">
 
   <link rel="canonical" href="https://testbotpro.dev/getting-started">
-  <meta name="last_updated" content="2026-08-01">
+  <meta name="last_updated" content="2026-12-11">
   <meta name="robots" content="index,follow">
   <link rel="alternate" type="text/markdown" href="/getting-started.md" title="Markdown source of truth">
 
@@ -36,10 +36,8 @@
     <nav class="nav__links" aria-label="Primary">
       <a class="nav__hideable" href="/#why">The Problem</a>
       <a class="nav__hideable" href="/how-it-works">How it works</a>
-      <a class="nav__hideable" href="/#modes">Modes</a>
-      <a class="nav__hideable" href="/#proof">Proof</a>
-      <a class="nav__hideable" href="https://github.com/timothyjordan/testbotpro">GitHub</a>
       <a class="btn" href="/getting-started">Get started</a>
+      <a class="btn btn--github nav__hideable" href="https://github.com/timothyjordan/testbotpro"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>GitHub</a>
     </nav>
   </header>
 
@@ -62,7 +60,7 @@
         </div>
         <div class="page-header__links">
           <a class="btn btn--muted" href="#works-on">What it works on</a>
-          <a class="btn btn--muted" href="#how">How it works</a>
+          <a class="btn btn--muted" href="#how">Agent flow vs. CI flow</a>
           <a class="btn btn--muted" href="#activate">How it activates</a>
           <a class="btn btn--muted" href="#cli">CLI reference</a>
           <a class="btn btn--muted" href="https://github.com/timothyjordan/testbotpro">GitHub</a>
@@ -75,42 +73,52 @@
       <div class="container">
         <div class="section__head">
           <h2>Quickstart</h2>
-          <p>Requires Node ≥ 22. Inside a coding agent the model you already pay for writes
-          the tests, so there is no key and no account.</p>
+          <p>Requires Node ≥ 22. Most people run testbotpro through their coding agent (like
+          Claude Code, Cursor, Codex, or Antigravity): the model you already pay for writes
+          the tests, with no API key and no account.</p>
         </div>
 
-        <h3 class="sub">Start with the spec, because the spec is the oracle</h3>
-        <p>Write one <code>spec.md</code> per unit from intent: the task, the plan you already
-        worked out with your agent, the PR or issue, docstrings, declared types, the README.
-        Never from the implementation body. Your agent can do this for you, and should show
-        you the result before going further.</p>
-        <div class="cli" data-copy style="max-width:52rem">
+        <h3 class="sub">1. Install the skill</h3>
+        <p class="muted-note">One command adds the <code>testbotpro</code> skill across 75+ coding agents. Pass <code>-g</code> to install globally.</p>
+        <div class="cli" data-copy>
           <div class="cli__bar">
             <span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span>
-            <span class="terminal__title">optional: scaffold a draft</span>
+            <span class="terminal__title">terminal</span>
           </div>
-          <pre class="cli__body"><code><span class="cli__prompt">$</span> testbotpro spec --impl src/clamp.ts --unit clamp --out specs/clamp.md</code></pre>
+          <pre class="cli__body"><code><span class="cli__prompt">$</span> npx testbotpro install</code></pre>
         </div>
-        <p class="muted-note">The draft proposes only what the signature and the docstring
-        reveal, and it files everything under the weakest headings. <strong>Promote</strong>
-        the claims that matter to <code>## Should</code> or <code>## Acceptance criteria</code>,
-        since only those carry enough authority to fail a build, and add the acceptance
-        criteria from your plan or issue.</p>
 
-        <h3 class="sub">Then run the pass</h3>
-        <div class="cli" data-copy style="max-width:52rem">
+        <h3 class="sub">2. Wire it into AGENTS.md or CLAUDE.md</h3>
+        <p class="muted-note">Add a short rule to your repo's agent instructions so your agent runs testbotpro automatically after implementing a plan or feature. (See <a href="#activate">How it activates</a> for an optional Stop hook.)</p>
+        <div class="cli" data-copy>
           <div class="cli__bar">
             <span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span>
-            <span class="terminal__title">no key, in a coding agent</span>
+            <span class="terminal__title">AGENTS.md / CLAUDE.md</span>
           </div>
-          <pre class="cli__body"><code><span class="cli__prompt">$</span> testbotpro plan --unit clamp --impl src/clamp.ts --spec specs/clamp.md --modes adversarial,property
-<span class="cli__prompt">$</span> testbotpro requests   <span class="cli__c"># the agent fills one clean subagent per request</span>
-<span class="cli__prompt">$</span> testbotpro judge      <span class="cli__c"># run against the real code, triage</span>
-<span class="cli__prompt">$</span> testbotpro report</code></pre>
+          <pre class="cli__body"><code>## Testing
+- Use the `testbotpro` skill to author and update unit, property, and E2E tests (never hand-write tests against the implementation).
+- Run it after implementing a plan or code change, deriving specs from the plan, task, PR, or docs rather than the code.
+- Treat failing generated tests as candidate bugs to triage; never weaken assertions to make a suite pass.
+- Commit generated tests (and remove obsolete ones) so they run in your normal test command.</code></pre>
         </div>
-        <p class="muted-note">Findings land in <code>.testbotpro/work/findings.{md,json,sarif}</code>.
-        What lands in your repo is ordinary Vitest and Playwright files: commit them and they
-        run in your normal test command, whether or not testbotpro is installed.</p>
+        <p class="muted-note">You can also trigger it on demand in chat: ask your agent to
+        <em>"use testbotpro to adversarially test the functions I changed in this branch."</em></p>
+
+        <h3 class="sub">3. Approve the spec, then let the clean subagent run</h3>
+        <p>Your agent drafts a <code>spec.md</code> from your plan, task, PR or issue,
+        declared types, and docstrings (never the implementation body) and shows it to you
+        first. Confirm that the rules you care about sit under <code>## Should</code> or
+        <code>## Acceptance criteria</code>. From there, the skill handles the CLI behind the
+        scenes: it builds black-box requests, spawns a <strong>clean subagent</strong> that
+        cannot see the implementation to write the tests, and runs them against your real
+        code.</p>
+
+        <h3 class="sub">4. Triage findings and commit the tests</h3>
+        <p class="muted-note">Reproduced bugs land in <code>.testbotpro/work/findings.{md,json,sarif}</code>
+        ranked by confidence. The generated tests are ordinary Vitest and Playwright files:
+        commit them and they run in your normal test command, whether or not testbotpro is
+        installed. Prefer to invoke the CLI manually or run headless in CI? Jump to
+        <a href="#cli">CLI reference</a> or <a href="#ci">CI</a>.</p>
       </div>
     </section>
 
@@ -153,32 +161,16 @@
         </div>
         <p class="muted-note">Running the generated tests needs Node 22 or newer, whatever the
         subject is written in (your app itself does not need to use Node).</p>
-
-        <h3 class="flow-title" style="margin-top:var(--space-lg)">Two starting paths</h3>
-        <div class="cli" data-copy style="margin-bottom:var(--space-md)">
-          <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span><span class="terminal__title">Path 1: TypeScript / JavaScript project (unit + property + E2E)</span></div>
-          <pre class="cli__body"><code>npx testbotpro plan --unit clamp --impl src/clamp.ts --spec specs/clamp.md --modes adversarial,property
-# Generate tests via your coding agent's clean subagent (no API key)
-npx testbotpro judge</code></pre>
-        </div>
-        <div class="cli" data-copy>
-          <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span><span class="terminal__title">Path 2: Any other language (Python, Go, Rust, Ruby) for E2E</span></div>
-          <pre class="cli__body"><code># Copy examples/targets.e2e-http.example.json or examples/targets.e2e-cli.example.json
-# and point "start" / "bin" at your app (for example ["python3", "server.py"])
-npx testbotpro plan --targets targets.json --modes e2e-http
-# Generate tests via your coding agent's clean subagent (no API key)
-npx testbotpro judge</code></pre>
-        </div>
       </div>
     </section>
 
     <div class="divider" aria-hidden="true"><span></span><b></b><span></span></div>
 
-    <!-- HOW IT WORKS -->
+    <!-- AGENT FLOW VS CI FLOW -->
     <section class="section" id="how">
       <div class="container">
         <div class="section__head">
-          <h2>How it works</h2>
+          <h2>Agent flow vs. CI flow</h2>
           <p>The oracle comes from the spec, never the code. The <strong>clean subagent</strong>
           is the structural barrier that keeps the pass honest: it writes tests from the public
           contract and never sees the implementation body. For the full mechanism, including
@@ -230,19 +222,18 @@ npx testbotpro judge</code></pre>
 
         <h3 class="sub">1. Agent rules</h3>
         <p class="muted-note">Drop these into <code>CLAUDE.md</code>, <code>AGENTS.md</code>, <code>.cursorrules</code>, or the equivalent.</p>
-        <div class="cli" data-copy style="max-width:60rem">
+        <div class="cli" data-copy>
           <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span><span class="terminal__title">rules file</span></div>
-          <pre class="cli__body"><code>## Testing rules
-- Author and update tests with testbotpro, never by hand. Derive the oracle from the
-  spec/intent (task, plan, PR/issue, docstrings, types, README), never the implementation.
-- Per change: pick the changed units, write a spec.md per unit, then run
-  testbotpro plan -&gt; requests -&gt; judge -&gt; classify -&gt; report. One clean subagent per request.
-- Treat a failing generated test as a candidate bug to triage, not noise to delete.</code></pre>
+          <pre class="cli__body"><code>## Testing
+- Use the `testbotpro` skill to author and update unit, property, and E2E tests (never hand-write tests against the implementation).
+- Run it after implementing a plan or code change, deriving specs from the plan, task, PR, or docs rather than the code.
+- Treat failing generated tests as candidate bugs to triage; never weaken assertions to make a suite pass.
+- Commit generated tests (and remove obsolete ones) so they run in your normal test command.</code></pre>
         </div>
 
         <h3 class="sub">2. Opt-in Stop hook</h3>
         <p class="muted-note">A deterministic nudge after every change. Wire it into Claude Code's <code>settings.json</code>.</p>
-        <div class="cli" data-copy style="max-width:60rem">
+        <div class="cli" data-copy>
           <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span><span class="terminal__title">settings.json</span></div>
           <pre class="cli__body"><code>{
   "hooks": {
@@ -256,7 +247,7 @@ npx testbotpro judge</code></pre>
 
         <h3 class="sub">3. Install the skill everywhere</h3>
         <p class="muted-note">Powered by <code>npx skills</code> across 75+ coding agents (Claude Code, Antigravity, Cursor, Codex, GitHub Copilot, Gemini CLI, Windsurf, and more).</p>
-        <div class="cli" data-copy style="max-width:60rem">
+        <div class="cli" data-copy>
           <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span></div>
           <pre class="cli__body"><code><span class="cli__prompt">$</span> npx testbotpro install             <span class="cli__c"># install the skill via npx skills</span>
 <span class="cli__prompt">$</span> npx testbotpro -g install          <span class="cli__c"># global CLI (npm i -g) + global skill</span>
@@ -273,7 +264,7 @@ npx testbotpro judge</code></pre>
           <p>In CI there is no agent, so a provider fills the tests (the one place a key is
           needed). The build blocks only on reproduced, high-confidence spec-violations.</p>
         </div>
-        <div class="cli" data-copy style="max-width:60rem">
+        <div class="cli" data-copy>
           <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span></div>
           <pre class="cli__body"><code><span class="cli__prompt">$</span> testbotpro run --targets testbotpro.targets.json --provider anthropic --gate-confidence 0.8</code></pre>
         </div>
@@ -320,14 +311,20 @@ npx testbotpro judge</code></pre>
         <span class="nav__wordmark" style="font-size:1rem">testbotpro</span>
         <span style="color:var(--ink-faint)"> · adversarial testing agent · alpha</span>
       </div>
-      <nav class="footer__links" aria-label="Footer">
-        <a href="/">Home</a>
-        <a href="/how-it-works">How it works</a>
-        <a href="https://www.npmjs.com/package/testbotpro">npm</a>
-        <a href="https://github.com/timothyjordan/testbotpro">GitHub</a>
-        <a href="https://github.com/timothyjordan/testbotpro/blob/main/LICENSE">Apache-2.0</a>
-        <a href="/llms.txt">llms.txt</a>
-      </nav>
+      <div class="footer__navs">
+        <nav class="footer__links" aria-label="Footer">
+          <a href="/">Home</a>
+          <a href="/how-it-works">How it works</a>
+          <a href="https://www.npmjs.com/package/testbotpro">npm</a>
+          <a href="https://github.com/timothyjordan/testbotpro">GitHub</a>
+          <a href="https://github.com/timothyjordan/testbotpro/blob/main/LICENSE">Apache-2.0</a>
+        </nav>
+        <nav class="footer__agents" aria-label="For Agents">
+          <span class="footer__label">For Agents</span>
+          <a href="/llms.txt">llms.txt</a>
+          <a href="/sitemap.md">sitemap.md</a>
+        </nav>
+      </div>
     </div>
   </footer>
 </body>
