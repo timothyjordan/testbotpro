@@ -306,16 +306,5 @@ The numbers are on the home page: https://testbotpro.dev/#proof
 - **Mutation score.** The share of injected labeled bugs a generated suite catches, measured
   over many mutants rather than one.
 
-## Try it on something you already shipped
-
-Point it at a function you believe is correct. The interesting result is the test that
-fails.
-
-```bash
-npx testbotpro install
-```
-
-Get started at https://testbotpro.dev/getting-started.
-
 Apache-2.0, free with no key for the local flow. Source and source-level detail:
 https://github.com/timothyjordan/testbotpro/blob/main/HOWITWORKS.md
