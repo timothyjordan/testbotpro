@@ -2,7 +2,7 @@
 
 Thank you for contributing to `testbotpro`. This guide covers local development, core architectural invariants, and how to add a new language adapter for unit and property testing.
 
-## Local Setup and Checks
+## Local setup and checks
 
 Requirements: Node.js 22+ and `pnpm`.
 
@@ -23,21 +23,21 @@ pnpm check:agent-readability
 
 Run the CLI from source with `pnpm exec tsx src/cli.ts <command>`.
 
-## Core Invariants
+## Core invariants
 
 Every contribution must preserve three architectural rules:
 
 1. **The oracle never comes from the code under test.** The test writer may only see the spec and a body-stripped public façade (signatures, types, docstrings). Implementation bodies must never appear in planned requests or failure diagnostics.
-2. **Keyless by default.** `plan`, `judge`, `triage`, and `report` run deterministically without any model API key. Only `generate` and `run --provider` call an external model API.
+2. **Keyless by default.** `spec`, `plan`, `requests`, `judge` (including mechanical triage), `classify --list`, `report`, `catches`, `capabilities`, `install`, and `skill` run deterministically without any model API key. Only `generate`, `classify` (without `--list`), `run`, and `benchmark` call an external model API.
 3. **Apache-2.0 only.** Do not import, bundle, name, or recommend copyleft-licensed tools or dependencies.
 
-## Adding a New Language Adapter
+## Adding a new language adapter
 
 End-to-end modes (`e2e-http`, `e2e-browser`, `e2e-cli`) are already language-agnostic because they drive any running HTTP server or CLI binary.
 
 Unit and property testing (`adversarial`, `property`) are dispatched through the `LanguageAdapter` interface in [`src/languages/types.ts`](src/languages/types.ts). Adding a new language does not require changing `plan`, `judge`, or `triage` internals.
 
-### Step 1: Implement `LanguageAdapter`
+### Step 1: implement `LanguageAdapter`
 
 Create `src/languages/<language>.ts` (see [`src/languages/typescript.ts`](src/languages/typescript.ts) as the reference implementation) and implement:
 
@@ -54,15 +54,15 @@ Create `src/languages/<language>.ts` (see [`src/languages/typescript.ts`](src/la
 - `loadSystemPrompt(mode)` and `buildClosingInstruction(mode)`: return the language-specific prompts for `'adversarial'`, `'property'`, and `'baseline'`.
 - `lintTestHygiene?(testCode)`: optional warnings (for example, unseeded property tests).
 
-### Step 2: Add Prompts
+### Step 2: add prompts
 
 Add system prompt files under `prompts/` (for example `prompts/python-adversarial-spec-only.md` and `prompts/python-property-spec-only.md`) targeting the ecosystem's idiomatic unit and property testing libraries (such as `pytest` + `Hypothesis`, `go test` + `rapid`, or Rust `#[test]` + `proptest`).
 
-### Step 3: Register the Adapter
+### Step 3: register the adapter
 
 Register your adapter in [`src/languages/registry.ts`](src/languages/registry.ts) (using `registerLanguageAdapter` or adding it to the built-in `adapters` map) and export it from [`src/languages/index.ts`](src/languages/index.ts).
 
-### Step 4: Pass the Adapter Conformance Suite
+### Step 4: pass the adapter conformance suite
 
 Create `test/language-adapter-<language>.test.ts` and call `runLanguageAdapterContractTests(...)` from [`test/helpers/languageAdapterContract.ts`](test/helpers/languageAdapterContract.ts). The conformance suite verifies:
 
@@ -71,23 +71,23 @@ Create `test/language-adapter-<language>.test.ts` and call `runLanguageAdapterCo
 3. `lintBarrier` accepts clean subject imports and flags direct path/file-read bypasses.
 4. `extractTestBlocks` extracts expected test case names.
 
-If the language runtime is not guaranteed on every contributor machine, check runtime availability cleanly and document the CI setup in your PR.
+If the language runtime is not guaranteed on every contributor machine, probe for the runtime binary and gate the suite cleanly with `describe.skipIf(...)`, and document the CI setup in your PR.
 
-### Step 5: Optional Follow-Ups
+### Step 5: optional follow-ups
 
 These are not required to land a language adapter:
 
 - **Spec scaffolding:** `src/spec/scaffold.ts` and `src/spec/extract.ts` (for `testbotpro spec` draft generation).
 - **Mutation benchmarking:** a `MutationEngine` implementation under `src/mutation/` for `benchmark --mutation`.
 
-### Step 6: Update Documentation
+### Step 6: update documentation
 
 When a new language adapter is ready to ship:
 
-- Update the compatibility tables in `README.md`, `site/index.html`, `site/index.md`, `site/getting-started.html`, `site/getting-started.md`, `site/how-it-works.html`, `site/how-it-works.md`, `skills/testbotpro/SKILL.md`, and `.agents/skills/testbotpro/SKILL.md`.
+- Update the compatibility sections and tables in `README.md`, `site/index.html`, `site/index.md`, `site/getting-started.html`, `site/getting-started.md`, `site/how-it-works.html`, `site/how-it-works.md`, `skills/testbotpro/SKILL.md`, and `.agents/skills/testbotpro/SKILL.md`.
 - Run `pnpm site:agents` and confirm `pnpm site:agents:check` and `pnpm check:agent-readability` pass.
 
-## Pull Request Checklist
+## Pull request checklist
 
 - Branch from `main` (never commit directly to `main`).
 - Keep commits atomic and descriptive.

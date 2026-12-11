@@ -260,7 +260,7 @@ program
 addTargetOptions(
   program
     .command('run')
-    .description('plan -> generate(provider) -> judge in one shot (CI/headless).')
+    .description('plan -> generate(provider) -> judge -> classify -> report in one shot (CI/headless).')
     .option('-p, --provider <id>', 'provider id (anthropic | openai | command)')
     .option('-r, --reproduce <n>', 'reproduction runs', parsePositiveInt, 3)
     .option('--confidence-cap <n>', 'cap finding confidence', parseProbability)

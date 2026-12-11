@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Test Bot Pro: adversarial testing agent</title>
-  <meta name="description" content="Your coding agent is cheating to write tests that pass, not tests that matter. testbotpro runs a separate, adversarial, spec-only pass to finally give you confidence in your agentic workflow. Alpha, Apache-2.0, free with no key.">
+  <meta name="description" content="Your coding agent is cheating to write tests that pass, not tests that matter. testbotpro runs a separate, spec-only pass through a clean subagent that never sees your implementation, so a failing test actually means a bug. Alpha, Apache-2.0, free with no key.">
 
   <link rel="canonical" href="https://testbotpro.dev/">
   <meta name="last_updated" content="2026-12-11">
@@ -13,7 +13,7 @@
 
   <meta property="og:type" content="website">
   <meta property="og:title" content="Test Bot Pro: adversarial testing agent">
-  <meta property="og:description" content="Your coding agent is cheating to write tests that pass. testbotpro runs a separate, adversarial pass to finally give you confidence in your agentic workflow.">
+  <meta property="og:description" content="Your coding agent is cheating to write tests that pass. testbotpro runs a separate, spec-only pass through a clean subagent that never sees your implementation, so a failing test actually means a bug.">
   <meta property="og:url" content="https://testbotpro.dev/">
   <meta property="og:image" content="https://testbotpro.dev/assets/banner.svg">
 
@@ -51,8 +51,9 @@
         <h1>Tests your agent can't fake.</h1>
         <p class="hero__lede">
           Your coding agent is cheating to write tests that pass, not tests that matter.
-          <strong>testbotpro</strong> runs a separate, adversarial, spec-only pass to
-          finally give you confidence in your agentic workflow.
+          <strong>testbotpro</strong> runs a separate, spec-only pass through a clean
+          subagent that never sees your implementation, so a failing test actually means a
+          bug.
         </p>
         <div class="cli hero__install" data-copy>
           <div class="cli__bar">
@@ -81,7 +82,7 @@
             Most LLM test generators write tests against the implementation and keep only
             the ones that pass. That turns the author's behavior, bugs included, into the
             oracle. A <a href="https://arxiv.org/abs/2412.14137" target="_blank" rel="noopener">2024 study</a> found such filtered tools caught <strong>0%</strong> of
-            injected bugs while validating most of them into the suite as "correct."
+            injected bugs while validating 60 to 68% of them into the suite as "correct."
           </p>
         </div>
         <div class="contrast">
@@ -108,18 +109,19 @@
       <div class="container">
         <div class="section__head" data-reveal>
           <h2>The oracle comes from the spec, never the code.</h2>
-          <p>Four deterministic steps. In a coding agent, the model you already pay for fills
-          the tests through a clean subagent, so there is no key and no account.</p>
+          <p>Four steps, three of them deterministic. In a coding agent, the model you already
+          pay for fills the tests through a clean subagent, so there is no key and no account.</p>
         </div>
         <div class="pipeline">
-          <div class="pipe" data-reveal><div class="pipe__bar"></div><h3>Plan</h3><p>Build a spec and black-box requests from intent.</p></div>
+          <div class="pipe" data-reveal><div class="pipe__bar"></div><h3>Plan</h3><p>Validate your spec and build black-box requests from intent.</p></div>
           <div class="pipe" data-reveal><div class="pipe__bar"></div><h3>Generate</h3><p>A clean subagent writes tests without reading the code.</p></div>
           <div class="pipe" data-reveal><div class="pipe__bar"></div><h3>Judge</h3><p>Run against the real code, reproduce, triage findings.</p></div>
           <div class="pipe" data-reveal><div class="pipe__bar"></div><h3>Report</h3><p>Confidence composes; only real violations gate CI.</p></div>
         </div>
         <p class="note-strong" data-reveal>
           The <strong>clean subagent</strong> is the structural barrier that keeps the pass
-          honest. It cannot be contaminated by the implementation it is testing.
+          honest. It starts with an empty context holding only the spec and public signatures,
+          never the implementation.
         </p>
         <div class="page-header__links" style="margin-top:var(--space-md)" data-reveal>
           <a class="btn btn--muted" href="/how-it-works">How it works, in full</a>
@@ -140,7 +142,7 @@
             <span class="terminal__title">testbotpro plan --modes</span>
           </div>
           <div class="terminal__body">
-            <div class="cmd"><span class="cli__prompt">$</span> testbotpro plan --modes adversarial,property,e2e-http,e2e-browser,e2e-cli</div>
+            <div class="cmd"><span class="cli__prompt">$</span> testbotpro plan --targets targets.json --modes adversarial,property,e2e-http,e2e-browser,e2e-cli</div>
             <dl>
               <div class="mode-row"><dt>adversarial</dt><dd>Example-based tests probing what the code should and should not do.</dd></div>
               <div class="mode-row"><dt>property</dt><dd>Seeded property and metamorphic tests (fast-check) that can't encode behavior.</dd></div>
@@ -153,9 +155,11 @@
         </div>
         <p class="note-strong" data-reveal style="margin-top:var(--space-md)">
           <strong>Compatibility:</strong> Unit and property modes (<code>adversarial</code>, <code>property</code>)
-          target <strong>TypeScript and JavaScript</strong>. End-to-end modes (<code>e2e-http</code>,
-          <code>e2e-browser</code>, <code>e2e-cli</code>) are <strong>language-agnostic</strong> and work
-          against Python, Go, Rust, Ruby, or any other stack.
+          target <strong>TypeScript and JavaScript</strong> (JSDoc-typed <code>.js</code> works as
+          well as <code>.ts</code>; untyped files still work with a thinner signature). End-to-end
+          modes (<code>e2e-http</code>, <code>e2e-browser</code>, <code>e2e-cli</code>) are
+          <strong>language-agnostic</strong> and work against Python, Go, Rust, Ruby, or any other
+          stack. Running the generated tests requires Node 22 or newer.
           <a href="/getting-started#works-on">See supported languages and modes &rarr;</a>
         </p>
       </div>
@@ -170,7 +174,7 @@
           <span class="kicker">The proof</span>
           <h2>Measured on known-buggy code.</h2>
           <p>Pinned run on the 13-unit <code>ts-mini</code> corpus, <code>claude-opus-4-8</code>,
-          measured 2026-06-11. Generation never sees the implementation.</p>
+          measured 2026-06-11. Spec-only modes never see the implementation.</p>
         </div>
 
         <div class="bars" data-reveal>

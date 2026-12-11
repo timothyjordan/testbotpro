@@ -50,7 +50,7 @@
         <p class="page-header__lede">
           Install the agent skill (add <code>-g</code> to also install the CLI globally),
           then let your coding agent write the adversarial tests (no key), or run it
-          headless in CI. Here is the whole flow.
+          headless in CI.
         </p>
         <div class="cli page-header__install" data-copy>
           <div class="cli__bar">
@@ -79,7 +79,7 @@
         </div>
 
         <h3 class="sub">1. Install the skill</h3>
-        <p class="muted-note">One command adds the <code>testbotpro</code> skill across 75+ coding agents. Pass <code>-g</code> to install globally.</p>
+        <p class="muted-note">One command adds the <code>testbotpro</code> skill via <code>npx skills</code> across Claude Code, Antigravity, Cursor, Codex, GitHub Copilot, Gemini CLI, and more. Pass <code>-g</code> to install globally.</p>
         <div class="cli" data-copy>
           <div class="cli__bar">
             <span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span>
@@ -89,7 +89,7 @@
         </div>
 
         <h3 class="sub">2. Wire it into AGENTS.md or CLAUDE.md</h3>
-        <p class="muted-note">Add a short rule to your repo's agent instructions so your agent runs testbotpro automatically after implementing a plan or feature. (See <a href="#activate">How it activates</a> for an optional Stop hook.)</p>
+        <p class="muted-note">Add a short rule to your repo's agent instructions so your agent runs testbotpro automatically after implementing a plan or feature. (See <a href="#activate">How it activates</a> for an optional post-change hook.)</p>
         <div class="cli" data-copy>
           <div class="cli__bar">
             <span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span>
@@ -109,7 +109,7 @@
         declared types, and docstrings (never the implementation body) and shows it to you
         first. Confirm that the rules you care about sit under <code>## Should</code> or
         <code>## Acceptance criteria</code>. From there, the skill handles the CLI behind the
-        scenes: it builds black-box requests, spawns a <strong>clean subagent</strong> that
+        scenes: it validates the spec and plans black-box requests, spawns a <strong>clean subagent</strong> that
         cannot see the implementation to write the tests, and runs them against your real
         code.</p>
 
@@ -154,7 +154,7 @@
               <tr>
                 <td><code>e2e-browser</code></td>
                 <td>Any backend</td>
-                <td>A running app and a URL.</td>
+                <td>Same start command, <code>TESTBOTPRO_PORT=&lt;n&gt;</code>, health route, and reset route as <code>e2e-http</code>, plus <code>@playwright/test</code> and an installed Chromium browser.</td>
               </tr>
             </tbody>
           </table>
@@ -180,13 +180,13 @@
 
         <h3 class="flow-title">In a coding agent <span class="flow-title__tag">no key</span></h3>
         <div class="flow" role="list" aria-label="Coding-agent flow">
-          <div class="flow__node" role="listitem"><span class="flow__k">nudge</span><span class="flow__t">Rules + hooks</span><span class="flow__d">Rules file and an optional Stop hook tell the agent to run the pass.</span></div>
+          <div class="flow__node" role="listitem"><span class="flow__k">nudge</span><span class="flow__t">Rules + hooks</span><span class="flow__d">Rules file and an optional post-change hook tell the agent to run the pass.</span></div>
           <span class="flow__arrow" aria-hidden="true">&rarr;</span>
-          <div class="flow__node" role="listitem"><span class="flow__k">host</span><span class="flow__t">Coding agent</span><span class="flow__d">Claude Code, Cursor, Copilot, and more.</span></div>
+          <div class="flow__node" role="listitem"><span class="flow__k">host</span><span class="flow__t">Coding agent</span><span class="flow__d">Any supported agent (Claude Code, Antigravity, Cursor, Codex, Copilot, and more).</span></div>
           <span class="flow__arrow" aria-hidden="true">&rarr;</span>
           <div class="flow__node" role="listitem"><span class="flow__k">skill</span><span class="flow__t">testbotpro skill</span><span class="flow__d">Plans the pass and dispatches clean subagents.</span></div>
           <span class="flow__arrow" aria-hidden="true">&rarr;</span>
-          <div class="flow__node" role="listitem"><span class="flow__k">cli</span><span class="flow__t">CLI · plan</span><span class="flow__d">Builds a spec and black-box requests. No key.</span></div>
+          <div class="flow__node" role="listitem"><span class="flow__k">cli</span><span class="flow__t">CLI · plan</span><span class="flow__d">Validates your spec and builds black-box requests. No key.</span></div>
           <span class="flow__arrow" aria-hidden="true">&rarr;</span>
           <div class="flow__node is-barrier" role="listitem"><span class="flow__k">barrier</span><span class="flow__t">Clean subagent</span><span class="flow__d">Writes tests from the spec only, never the code.</span></div>
           <span class="flow__arrow" aria-hidden="true">&rarr;</span>
@@ -199,11 +199,11 @@
         <div class="flow" role="list" aria-label="CI flow">
           <div class="flow__node" role="listitem"><span class="flow__k">trigger</span><span class="flow__t">CI</span><span class="flow__d">push / pull request</span></div>
           <span class="flow__arrow" aria-hidden="true">&rarr;</span>
-          <div class="flow__node" role="listitem"><span class="flow__k">one shot</span><span class="flow__t">testbotpro run</span><span class="flow__d">plan &rarr; generate &rarr; judge</span></div>
+          <div class="flow__node" role="listitem"><span class="flow__k">one shot</span><span class="flow__t">testbotpro run</span><span class="flow__d">plan &rarr; generate &rarr; judge &rarr; classify &rarr; report</span></div>
           <span class="flow__arrow" aria-hidden="true">&rarr;</span>
-          <div class="flow__node" role="listitem"><span class="flow__k">model</span><span class="flow__t">Provider</span><span class="flow__d">anthropic / openai / command fills the tests.</span></div>
+          <div class="flow__node" role="listitem"><span class="flow__k">model</span><span class="flow__t">Provider</span><span class="flow__d">anthropic / openai / command fills and classifies.</span></div>
           <span class="flow__arrow" aria-hidden="true">&rarr;</span>
-          <div class="flow__node" role="listitem"><span class="flow__k">triage</span><span class="flow__t">Judge</span><span class="flow__d">Reproduce, classify, compose confidence.</span></div>
+          <div class="flow__node" role="listitem"><span class="flow__k">triage</span><span class="flow__t">Judge + report</span><span class="flow__d">Reproduce, classify, compose confidence.</span></div>
           <span class="flow__arrow" aria-hidden="true">&rarr;</span>
           <div class="flow__node is-barrier" role="listitem"><span class="flow__k">gate</span><span class="flow__t">CI gate</span><span class="flow__d">Blocks only on reproduced spec-violations.</span></div>
         </div>
@@ -221,7 +221,7 @@
         </div>
 
         <h3 class="sub">1. Agent rules</h3>
-        <p class="muted-note">Drop these into <code>CLAUDE.md</code>, <code>AGENTS.md</code>, <code>.cursorrules</code>, or the equivalent.</p>
+        <p class="muted-note">Drop these into <code>AGENTS.md</code>, <code>CLAUDE.md</code>, <code>.cursorrules</code>, or the equivalent.</p>
         <div class="cli" data-copy>
           <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span><span class="terminal__title">rules file</span></div>
           <pre class="cli__body"><code>## Testing
@@ -231,11 +231,26 @@
 - Commit generated tests (and remove obsolete ones) so they run in your normal test command.</code></pre>
         </div>
 
-        <h3 class="sub">2. Opt-in Stop hook</h3>
-        <p class="muted-note">A deterministic nudge after every change. Wire it into Claude Code's <code>settings.json</code>.</p>
-        <div class="cli" data-copy>
-          <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span><span class="terminal__title">settings.json</span></div>
-          <pre class="cli__body"><code>{
+        <h3 class="sub">2. Opt-in post-change hook</h3>
+        <p class="muted-note">A deterministic nudge after every change. Pick a generic Git hook (works with any agent or editor) or your coding agent's lifecycle hook.</p>
+        <div class="tabs" data-tabs>
+          <div class="tabs__list" role="tablist" aria-label="Post-change hook setup">
+            <button type="button" class="tabs__tab" role="tab" id="hook-tab-generic" aria-controls="hook-panel-generic" aria-selected="true" tabindex="0">Generic (Git)</button>
+            <button type="button" class="tabs__tab" role="tab" id="hook-tab-claude" aria-controls="hook-panel-claude" aria-selected="false" tabindex="-1">Claude Code</button>
+            <button type="button" class="tabs__tab" role="tab" id="hook-tab-antigravity" aria-controls="hook-panel-antigravity" aria-selected="false" tabindex="-1">Antigravity</button>
+            <button type="button" class="tabs__tab" role="tab" id="hook-tab-cursor" aria-controls="hook-panel-cursor" aria-selected="false" tabindex="-1">Cursor</button>
+          </div>
+          <div class="tabs__panel" role="tabpanel" id="hook-panel-generic" aria-labelledby="hook-tab-generic">
+            <div class="cli" data-copy>
+              <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span><span class="terminal__title">.git/hooks/pre-commit (or Husky / lefthook)</span></div>
+              <pre class="cli__body"><code><span class="cli__c"># For pre-push, set TESTBOTPRO_BASE_REF=origin/main</span>
+node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs --plain</code></pre>
+            </div>
+          </div>
+          <div class="tabs__panel" role="tabpanel" id="hook-panel-claude" aria-labelledby="hook-tab-claude" hidden>
+            <div class="cli" data-copy>
+              <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span><span class="terminal__title">.claude/settings.json</span></div>
+              <pre class="cli__body"><code>{
   "hooks": {
     "Stop": [
       { "hooks": [ { "type": "command",
@@ -243,10 +258,40 @@
     ]
   }
 }</code></pre>
+            </div>
+          </div>
+          <div class="tabs__panel" role="tabpanel" id="hook-panel-antigravity" aria-labelledby="hook-tab-antigravity" hidden>
+            <div class="cli" data-copy>
+              <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span><span class="terminal__title">.agents/hooks.json</span></div>
+              <pre class="cli__body"><code>{
+  "testbotpro": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ../node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs --format antigravity"
+      }
+    ]
+  }
+}</code></pre>
+            </div>
+          </div>
+          <div class="tabs__panel" role="tabpanel" id="hook-panel-cursor" aria-labelledby="hook-tab-cursor" hidden>
+            <div class="cli" data-copy>
+              <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span><span class="terminal__title">.cursor/hooks.json</span></div>
+              <pre class="cli__body"><code>{
+  "version": 1,
+  "hooks": {
+    "stop": [
+      { "command": "node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs --format cursor" }
+    ]
+  }
+}</code></pre>
+            </div>
+          </div>
         </div>
 
         <h3 class="sub">3. Install the skill everywhere</h3>
-        <p class="muted-note">Powered by <code>npx skills</code> across 75+ coding agents (Claude Code, Antigravity, Cursor, Codex, GitHub Copilot, Gemini CLI, Windsurf, and more).</p>
+        <p class="muted-note">Powered by <code>npx skills</code> across Claude Code, Antigravity, Cursor, Codex, GitHub Copilot, Gemini CLI, Windsurf, and more.</p>
         <div class="cli" data-copy>
           <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span></div>
           <pre class="cli__body"><code><span class="cli__prompt">$</span> npx testbotpro install             <span class="cli__c"># install the skill via npx skills</span>
@@ -261,8 +306,9 @@
       <div class="container">
         <div class="section__head">
           <h2>CI</h2>
-          <p>In CI there is no agent, so a provider fills the tests (the one place a key is
-          needed). The build blocks only on reproduced, high-confidence spec-violations.</p>
+          <p>In CI there is no agent, so a provider fills and classifies the tests (the one
+          place a key is needed). The build blocks only on reproduced, high-confidence
+          spec-violations.</p>
         </div>
         <div class="cli" data-copy>
           <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span></div>
@@ -293,8 +339,8 @@
               <tr><td><code>classify</code></td><td>no with <code>--list</code></td><td>List classification requests, or run a provider classifier.</td></tr>
               <tr><td><code>report</code></td><td>no</td><td>Merge verdicts, recompose confidence, rewrite the reports.</td></tr>
               <tr><td><code>catches</code></td><td>no</td><td>Print the persistent catch log: gate-worthy bugs found across every past run, the ones your regular suite never ran.</td></tr>
-              <tr><td><code>run</code></td><td>yes</td><td><code>plan &rarr; generate &rarr; judge</code> in one shot, for CI/headless.</td></tr>
-              <tr><td><code>benchmark</code></td><td>yes</td><td>Adversarial-vs-baseline benchmark and leaderboard. <code>--mutation</code>, <code>--engine</code>.</td></tr>
+              <tr><td><code>run</code></td><td>yes</td><td><code>plan &rarr; generate &rarr; judge &rarr; classify &rarr; report</code> in one shot, for CI/headless.</td></tr>
+              <tr><td><code>benchmark</code></td><td>yes</td><td>Adversarial-vs-baseline benchmark and leaderboard. <code>--mutation</code>, <code>--engine</code>, <code>--max-mutants</code>, <code>--classify</code>, <code>--gate-confidence</code>.</td></tr>
               <tr><td><code>capabilities</code></td><td>no</td><td>Print harness capabilities used to choose the generation path.</td></tr>
               <tr><td><code>install</code></td><td>no</td><td>Install the agent skill via <code>npx skills add</code>. Pass <code>-g</code> to also run <code>npm install -g testbotpro</code> and install the skill globally.</td></tr>
               <tr><td><code>skill</code></td><td>no</td><td>Manage the agent skill via <code>npx skills</code> (<code>add</code>, <code>remove</code>, <code>check</code>, <code>update</code>, <code>list</code>). Forwards <code>-g</code>, <code>-a &lt;agent&gt;</code>, <code>-y</code>, and extra flags.</td></tr>

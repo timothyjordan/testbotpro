@@ -17,9 +17,9 @@ code **should** do and what it **should not** do. It exists to catch the bugs no
 during planning, the ones a same-agent "write code, write tests that pass" loop bakes in instead of
 catching.
 
-> **Status:** the unit path, property mode, the staged triage classifier, the E2E adversary (HTTP
-> and Playwright), and the mutation-scored benchmark are all shipped and verified. Filling the
-> published leaderboard with pinned-model numbers is the remaining polish step.
+> **Status:** the unit path, property mode, the staged triage classifier, the E2E adversaries (HTTP,
+> Playwright, and CLI), and the mutation-scored benchmark with published pinned-model leaderboard
+> numbers are all shipped and verified.
 
 ## Why this is different
 
@@ -50,8 +50,9 @@ build.
   oracle.
 - **E2E tests: any language.** For `e2e-http`, `e2e-cli`, and `e2e-browser`, your app is started by a
   command you supply and driven over HTTP, the command line, or a browser, so a Python, Go, or Ruby
-  service qualifies. An HTTP target prints `TESTBOTPRO_PORT=<n>` when it listens and serves a health
-  route plus a reset route.
+  service qualifies. An `e2e-http` or `e2e-browser` target prints `TESTBOTPRO_PORT=<n>` when it
+  listens and serves a health route plus a reset route (`e2e-browser` also uses `@playwright/test`
+  and an installed Chromium browser).
 - **Running the generated tests: Node 22 or newer**, whatever the subject is written in. testbotpro
   emits standard Vitest and Playwright files, so they run in your normal test command.
 
@@ -70,7 +71,8 @@ npx testbotpro judge
 
 - **The test writer sees the spec and the public signature, and that is all.** Every function body is
   removed by the TypeScript compiler before the request is built.
-- **The oracle comes from your stated intent.** (See above, this is the whole point.)
+- **The oracle comes from your stated intent.** A failing test means the code and your spec disagree,
+  not that the test failed to guess what the implementation currently does.
 - **Spec-only generation modes:** example-based adversarial tests, seeded property/metamorphic tests
   (fast-check) whose invariants cannot encode what the implementation happens to do, and
   end-to-end tests against a running app: HTTP-level authorization/negative invariants ("user A
@@ -101,12 +103,13 @@ Or add it to a project:
 pnpm add -D testbotpro
 ```
 
-The local tool is **free and needs no API key or account.** A key is required only for the headless
-CI path (one provider call per test), never for the in-agent flow below.
+The local tool is **free and needs no API key or account.** An API key is required only when calling
+a model provider directly (`run`, `generate`, `classify` without `--list`, and `benchmark`), never
+for the in-agent flow below.
 
 ## Install the skill
 
-Install the [agent skill](skills/testbotpro/SKILL.md) with one command (delegates to `npx skills add timothyjordan/testbotpro --skill testbotpro` across 75+ coding agents, and works in read-only VMs without touching global npm directories):
+Install the [agent skill](skills/testbotpro/SKILL.md) with one command (delegates to `npx skills add timothyjordan/testbotpro --skill testbotpro` across Claude Code, Antigravity, Cursor, Codex, GitHub Copilot, Gemini CLI, and more, and works in read-only VMs without touching global npm directories):
 
 ```bash
 npx testbotpro install
@@ -154,7 +157,7 @@ instead of best-effort, layer on as much of the following as you want.
 
 ### 1. Recommended agent rules
 
-Drop these into your agent's rules file (`CLAUDE.md`, `AGENTS.md`, `.cursorrules`, or the equivalent) so
+Drop these into your agent's rules file (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, or the equivalent) so
 the agent invokes the `testbotpro` skill instead of hand-writing tests:
 
 ```markdown
@@ -165,11 +168,20 @@ the agent invokes the `testbotpro` skill instead of hand-writing tests:
 - Commit generated tests (and remove obsolete ones) so they run in your normal test command.
 ```
 
-### 2. Opt-in Stop hook
+### 2. Opt-in post-change hook
 
-For a deterministic nudge after every change, wire the bundled Stop hook into Claude Code's
-`settings.json`. It detects changed source files (skipping tests and `.d.ts`) and reminds the agent to
-run the pass before wrapping up:
+For a deterministic nudge after every change, wire the bundled hook script into your Git workflow
+or coding agent. It detects changed source files (skipping tests and `.d.ts`) and reminds you or
+the agent to run the pass before wrapping up.
+
+**Generic (Git: `.git/hooks/pre-commit`, Husky, or lefthook):**
+
+```bash
+# For pre-push, set TESTBOTPRO_BASE_REF=origin/main
+node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs --plain
+```
+
+**Claude Code (`.claude/settings.json`):**
 
 ```json
 {
@@ -182,6 +194,34 @@ run the pass before wrapping up:
 }
 ```
 
+**Antigravity (`.agents/hooks.json`):**
+
+```json
+{
+  "testbotpro": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ../node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs --format antigravity"
+      }
+    ]
+  }
+}
+```
+
+**Cursor (`.cursor/hooks.json`):**
+
+```json
+{
+  "version": 1,
+  "hooks": {
+    "stop": [
+      { "command": "node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs --format cursor" }
+    ]
+  }
+}
+```
+
 Point the command at wherever testbotpro is installed: `node_modules/testbotpro/...` for a project
 dependency, or copy
 [`harness/claude/hooks/stop-testbotpro.mjs`](harness/claude/hooks/stop-testbotpro.mjs) into your repo
@@ -189,18 +229,18 @@ and reference that path. The hook is a reminder; the skill still runs the no-key
 
 ### 3. CI gate
 
-In CI there is no agent to author the tests, so the headless path fills them with a provider (the one
-place an API key is needed). Run `testbotpro run` (or the composite GitHub Action) to plan, generate,
-and judge in one shot. See [`harness/claude/README.md`](harness/claude/README.md) and
-[`harness/ci/README.md`](harness/ci/README.md).
+In CI there is no agent to author the tests, so the headless path fills and classifies them with a
+provider (the one place an API key is needed). Run `testbotpro run` (or the composite GitHub Action)
+to plan, generate, judge, classify, and report in one shot. See
+[`harness/claude/README.md`](harness/claude/README.md) and [`harness/ci/README.md`](harness/ci/README.md).
 
 ## Quickstart (no key, in-agent)
 
 Inside a coding agent (Claude Code, Cursor, Codex, Antigravity, Copilot, and more), the model you
 already pay for writes the tests, so there is no API key and no account. The CLI builds the
 requests, runs the tests, and does the arithmetic, while a fresh clean subagent that has never seen
-your implementation writes the tests. (In CI there is no agent to hand that work to, so `generate`
-and `run` call a provider instead. That is the one path that needs a key.)
+your implementation writes the tests. (In CI there is no agent to hand that work to, so `run` calls
+a provider to generate and classify tests instead.)
 
 1. **Install the skill once** (Node >= 22, pass `-g` to install globally):
 
@@ -210,7 +250,7 @@ and `run` call a provider instead. That is the one path that needs a key.)
 
 2. **Wire it into `AGENTS.md` or `CLAUDE.md`** using the 4-line `## Testing` rule above so your
    agent runs testbotpro automatically after implementing a plan or code change (or add the optional
-   Stop hook). You can also trigger it on demand in chat: ask your agent to *"use testbotpro to
+   post-change hook). You can also trigger it on demand in chat: ask your agent to *"use testbotpro to
    adversarially test the functions I changed in this branch."*
 
 3. **Approve the spec, then let the clean subagent run.** Your agent drafts a `spec.md` from your
@@ -230,20 +270,20 @@ and `run` call a provider instead. That is the one path that needs a key.)
 
 ```bash
 # 0. Optional: scaffold a draft spec from the public signature (no key)
-testbotpro spec --impl src/clamp.ts --unit clamp --out specs/clamp.md
+npx testbotpro spec --impl src/clamp.ts --unit clamp --out specs/clamp.md
 
 # 1. Plan: build spec + façade requests (no key)
-testbotpro plan --unit clamp --impl src/clamp.ts --spec specs/clamp.md --modes adversarial,property
+npx testbotpro plan --unit clamp --impl src/clamp.ts --spec specs/clamp.md --modes adversarial,property
 
 # 2. Generate: dispatch one clean subagent per request
-testbotpro requests
+npx testbotpro requests
 
 # 3. Judge: run the tests against the real code, triage, report (no key)
-testbotpro judge
+npx testbotpro judge
 
 # 4. Classify + report: fill verdicts, compose confidence (no key)
-testbotpro classify --list
-testbotpro report
+npx testbotpro classify --list
+npx testbotpro report
 ```
 
 </details>
@@ -264,7 +304,7 @@ See [`skills/testbotpro/SKILL.md`](skills/testbotpro/SKILL.md) for the full agen
 | `classify` | no with `--list` | List classification requests for the agent (`--list`), or run a provider classifier. |
 | `report` | no | Merge verdicts, recompose confidence, rewrite the reports. |
 | `catches` | no | Print the persistent catch log: gate-worthy bugs found across every past `report`, the ones your regular test suite never ran. `--json` for the raw log. |
-| `run` | yes | `plan -> generate(provider) -> judge` in one shot, for CI/headless. |
+| `run` | yes | `plan -> generate(provider) -> judge -> classify -> report` in one shot, for CI/headless. |
 | `capabilities` | no | Print harness capabilities used to choose the generation path. |
 | `benchmark` | yes | Run the adversarial-vs-baseline benchmark and render a leaderboard. `--mutation`, `--engine`, `--max-mutants`, `--classify`, `--gate-confidence`. |
 | `install` | no | Install the agent skill via `npx skills add`. Pass `-g` (`testbotpro -g install`) to also run `npm install -g testbotpro` and install the skill globally. |
@@ -381,39 +421,17 @@ its outcome (success, failure, or error), a per-run session timestamp and comman
 testbotpro and Node versions, and the OS platform.
 **Never** your source code, spec or test content, file paths, or repository identifiers.
 
-**Opt out** any time, honored on the CLI and the website:
+**Opt out** any time on the CLI:
 
 ```bash
 export TESTBOTPRO_NO_ANALYTICS=1   # or the community standard:
 export DO_NOT_TRACK=1
 ```
 
-Analytics is also disabled automatically when `CI` is set. A one-time notice is printed on
-first use when analytics is active.
-
-**Configuring the destination (maintainers).** Open-source clone-and-builds ship inert because
-no GA4 destination is configured in the repository. Official npm publishes bake in the GA4
-destination at publish time from GitHub Actions secrets (and honor the opt-out flags and `CI`
-above). Secrets are never committed: they live only in GitHub Actions secrets and a local,
-gitignored `.env.local`.
-
-- CLI (GA4 Measurement Protocol): the GA4 measurement id and Measurement Protocol API secret
-  are baked into `dist/` at publish time by `scripts/inject-telemetry-config.mjs`, which reads
-  `GA4_MEASUREMENT_ID` and `GA4_MP_API_SECRET` from the environment. Set them once as repo
-  secrets so the publish workflow can bake them:
-
-  ```bash
-  gh secret set GA4_MEASUREMENT_ID   # value: G-XXXXXXXXXX
-  gh secret set GA4_MP_API_SECRET    # GA4 -> Admin -> Data streams -> Measurement Protocol API secrets
-  ```
-
-  To exercise it locally, put the same two keys in `.env.local` at the repo root; the injector
-  reads it (real env vars win). When both are absent, the generated config is null and the CLI
-  stays inert.
-- Website (GA4): set `PUBLIC_GA_ID` as a Cloudflare Workers Builds environment
-  variable and set the build command to `node scripts/site/inject-analytics.mjs`. It generates
-  `site/analytics.js` and injects a deferred same-origin script tag at deploy time only, so
-  the committed source stays clean and agent-readable.
+Analytics is also disabled automatically when `CI` is set, and a one-time notice is printed on
+first use when analytics is active. On the website (`testbotpro.dev`), analytics honors your
+browser's Do Not Track (`navigator.doNotTrack`) and Global Privacy Control
+(`navigator.globalPrivacyControl`) settings.
 
 ## Contributing
 
