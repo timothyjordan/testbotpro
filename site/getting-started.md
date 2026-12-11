@@ -26,7 +26,7 @@ npx testbotpro install
 ### 2. Wire it into AGENTS.md or CLAUDE.md
 
 Add a short rule to your repo's agent instructions so your agent runs testbotpro
-automatically after implementing a plan or feature (or add the optional Stop hook under
+automatically after implementing a plan or feature (or add the optional post-change hook under
 How it activates):
 
 ```markdown
@@ -102,7 +102,7 @@ To make the authoring pass reliable instead of best-effort, layer on as much as 
 
 ### 1. Agent rules
 
-Drop these into your agent's rules file (`CLAUDE.md`, `AGENTS.md`, `.cursorrules`, ...):
+Drop these into your agent's rules file (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, or the equivalent):
 
 ```markdown
 ## Testing
@@ -112,10 +112,44 @@ Drop these into your agent's rules file (`CLAUDE.md`, `AGENTS.md`, `.cursorrules
 - Commit generated tests (and remove obsolete ones) so they run in your normal test command.
 ```
 
-### 2. Opt-in Stop hook
+### 2. Opt-in post-change hook
 
-For a deterministic nudge after every change, wire the bundled Stop hook into Claude Code's
-`settings.json`. It detects changed source files and reminds the agent to run the pass:
+For a deterministic nudge after every change, wire the bundled script into a Git hook
+(works with any agent or editor) or your coding agent's lifecycle hooks.
+
+**Any agent or editor (`.git/hooks/pre-commit`, Husky, or lefthook):**
+
+```bash
+node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs --plain
+```
+
+**Cursor (`.cursor/hooks.json`):**
+
+```json
+{
+  "version": 1,
+  "hooks": {
+    "stop": [
+      { "command": "node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs --format cursor" }
+    ]
+  }
+}
+```
+
+**Gemini CLI (`.gemini/settings.json`):**
+
+```json
+{
+  "hooks": {
+    "AfterAgent": [
+      { "matcher": "*", "hooks": [ { "type": "command",
+        "command": "node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs" } ] }
+    ]
+  }
+}
+```
+
+**Claude Code (`.claude/settings.json`):**
 
 ```json
 {

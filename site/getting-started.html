@@ -89,7 +89,7 @@
         </div>
 
         <h3 class="sub">2. Wire it into AGENTS.md or CLAUDE.md</h3>
-        <p class="muted-note">Add a short rule to your repo's agent instructions so your agent runs testbotpro automatically after implementing a plan or feature. (See <a href="#activate">How it activates</a> for an optional Stop hook.)</p>
+        <p class="muted-note">Add a short rule to your repo's agent instructions so your agent runs testbotpro automatically after implementing a plan or feature. (See <a href="#activate">How it activates</a> for an optional post-change hook.)</p>
         <div class="cli" data-copy>
           <div class="cli__bar">
             <span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span>
@@ -180,7 +180,7 @@
 
         <h3 class="flow-title">In a coding agent <span class="flow-title__tag">no key</span></h3>
         <div class="flow" role="list" aria-label="Coding-agent flow">
-          <div class="flow__node" role="listitem"><span class="flow__k">nudge</span><span class="flow__t">Rules + hooks</span><span class="flow__d">Rules file and an optional Stop hook tell the agent to run the pass.</span></div>
+          <div class="flow__node" role="listitem"><span class="flow__k">nudge</span><span class="flow__t">Rules + hooks</span><span class="flow__d">Rules file and an optional post-change hook tell the agent to run the pass.</span></div>
           <span class="flow__arrow" aria-hidden="true">&rarr;</span>
           <div class="flow__node" role="listitem"><span class="flow__k">host</span><span class="flow__t">Coding agent</span><span class="flow__d">Claude Code, Cursor, Copilot, and more.</span></div>
           <span class="flow__arrow" aria-hidden="true">&rarr;</span>
@@ -221,7 +221,7 @@
         </div>
 
         <h3 class="sub">1. Agent rules</h3>
-        <p class="muted-note">Drop these into <code>CLAUDE.md</code>, <code>AGENTS.md</code>, <code>.cursorrules</code>, or the equivalent.</p>
+        <p class="muted-note">Drop these into <code>AGENTS.md</code>, <code>CLAUDE.md</code>, <code>.cursorrules</code>, or the equivalent.</p>
         <div class="cli" data-copy>
           <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span><span class="terminal__title">rules file</span></div>
           <pre class="cli__body"><code>## Testing
@@ -231,10 +231,36 @@
 - Commit generated tests (and remove obsolete ones) so they run in your normal test command.</code></pre>
         </div>
 
-        <h3 class="sub">2. Opt-in Stop hook</h3>
-        <p class="muted-note">A deterministic nudge after every change. Wire it into Claude Code's <code>settings.json</code>.</p>
+        <h3 class="sub">2. Opt-in post-change hook</h3>
+        <p class="muted-note">A deterministic nudge after every change. Wire the bundled script into a Git hook (works with any agent or editor) or your coding agent's lifecycle hooks.</p>
         <div class="cli" data-copy>
-          <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span><span class="terminal__title">settings.json</span></div>
+          <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span><span class="terminal__title">any agent or editor: .git/hooks/pre-commit (or Husky / lefthook)</span></div>
+          <pre class="cli__body"><code>node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs --plain</code></pre>
+        </div>
+        <div class="cli" data-copy style="margin-top:var(--space-sm)">
+          <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span><span class="terminal__title">Cursor: .cursor/hooks.json</span></div>
+          <pre class="cli__body"><code>{
+  "version": 1,
+  "hooks": {
+    "stop": [
+      { "command": "node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs --format cursor" }
+    ]
+  }
+}</code></pre>
+        </div>
+        <div class="cli" data-copy style="margin-top:var(--space-sm)">
+          <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span><span class="terminal__title">Gemini CLI: .gemini/settings.json</span></div>
+          <pre class="cli__body"><code>{
+  "hooks": {
+    "AfterAgent": [
+      { "matcher": "*", "hooks": [ { "type": "command",
+        "command": "node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs" } ] }
+    ]
+  }
+}</code></pre>
+        </div>
+        <div class="cli" data-copy style="margin-top:var(--space-sm)">
+          <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span><span class="terminal__title">Claude Code: .claude/settings.json</span></div>
           <pre class="cli__body"><code>{
   "hooks": {
     "Stop": [

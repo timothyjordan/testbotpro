@@ -77,10 +77,11 @@ design.
 says what this code is for. You review the spec before any test is written, and you decide
 what to do with the findings. If the intent is missing, you get asked for it.
 
-**The host agent.** Claude Code, or whatever coding agent is driving. It picks the units,
-writes the spec from your intent, runs the CLI, spawns the test writers, and later acts as
-the classifier that labels each failure. It has already read your implementation, which is
-exactly why it isn't allowed to write the tests itself.
+**The host agent.** Whatever coding agent is driving (Claude Code, Antigravity, Cursor,
+Codex, and similar). It picks the units, writes the spec from your intent, runs the CLI,
+spawns the test writers, and later acts as the classifier that labels each failure. It has
+already read your implementation, which is exactly why it isn't allowed to write the tests
+itself.
 
 **The clean subagent.** One per test request, spawned fresh with an empty context. It
 writes a test file and does nothing else. It is the only thing that ever authors a test,
@@ -150,7 +151,7 @@ continues. Here is the whole sequence:
 
 The intended behavior captured in step 2 can't be done by testbotpro on your behalf
 because it must come from somewhere outside the code. If you already wrote a plan with
-Claude Code, that plan is the intent, and the host agent's job here is translation: one
+your coding agent, that plan is the intent, and the host agent's job here is translation: one
 spec per unit, in the spec grammar, with your acceptance criteria landing under
 `## Acceptance criteria`. You review the result. What cannot be automated is deciding what
 the code is supposed to do, not typing it out.

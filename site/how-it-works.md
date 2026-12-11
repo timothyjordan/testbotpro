@@ -54,9 +54,10 @@ Three parties are involved, and the split between them is the design.
 - **You.** You supply the intent: the task, the plan, the issue. You review the spec before
   any test is written, and you decide what to do with the findings. If the intent is
   missing, you get asked for it.
-- **The host agent.** Claude Code, or whatever agent is driving. It picks the units, writes
-  the spec from your intent, runs the CLI, and labels each failure. It has already read your
-  implementation, which is exactly why it is not allowed to write the tests.
+- **The host agent.** Whatever coding agent is driving (Claude Code, Antigravity, Cursor,
+  Codex, and similar). It picks the units, writes the spec from your intent, runs the CLI,
+  and labels each failure. It has already read your implementation, which is exactly why it
+  is not allowed to write the tests.
 - **The clean subagent.** One per test request, spawned fresh with an empty context. It
   writes a test file and does nothing else. It is the only thing that ever authors a test,
   and it cannot see your code.

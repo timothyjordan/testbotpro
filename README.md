@@ -156,7 +156,7 @@ instead of best-effort, layer on as much of the following as you want.
 
 ### 1. Recommended agent rules
 
-Drop these into your agent's rules file (`CLAUDE.md`, `AGENTS.md`, `.cursorrules`, or the equivalent) so
+Drop these into your agent's rules file (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, or the equivalent) so
 the agent invokes the `testbotpro` skill instead of hand-writing tests:
 
 ```markdown
@@ -167,11 +167,46 @@ the agent invokes the `testbotpro` skill instead of hand-writing tests:
 - Commit generated tests (and remove obsolete ones) so they run in your normal test command.
 ```
 
-### 2. Opt-in Stop hook
+### 2. Opt-in post-change hook
 
-For a deterministic nudge after every change, wire the bundled Stop hook into Claude Code's
-`settings.json`. It detects changed source files (skipping tests and `.d.ts`) and reminds the agent to
-run the pass before wrapping up:
+For a deterministic nudge after every change, wire the bundled hook script into your Git workflow
+or coding agent. It detects changed source files (skipping tests and `.d.ts`) and reminds you or
+the agent to run the pass before wrapping up.
+
+**Any agent or editor (Git hook, Husky, or lefthook):**
+
+```bash
+# .git/hooks/pre-commit (or pre-push / Husky / lefthook)
+node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs --plain
+```
+
+**Cursor (`.cursor/hooks.json`):**
+
+```json
+{
+  "version": 1,
+  "hooks": {
+    "stop": [
+      { "command": "node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs --format cursor" }
+    ]
+  }
+}
+```
+
+**Gemini CLI (`.gemini/settings.json`):**
+
+```json
+{
+  "hooks": {
+    "AfterAgent": [
+      { "matcher": "*", "hooks": [ { "type": "command",
+        "command": "node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs" } ] }
+    ]
+  }
+}
+```
+
+**Claude Code (`.claude/settings.json`):**
 
 ```json
 {
@@ -212,7 +247,7 @@ and `run` call a provider instead. That is the one path that needs a key.)
 
 2. **Wire it into `AGENTS.md` or `CLAUDE.md`** using the 4-line `## Testing` rule above so your
    agent runs testbotpro automatically after implementing a plan or code change (or add the optional
-   Stop hook). You can also trigger it on demand in chat: ask your agent to *"use testbotpro to
+   post-change hook). You can also trigger it on demand in chat: ask your agent to *"use testbotpro to
    adversarially test the functions I changed in this branch."*
 
 3. **Approve the spec, then let the clean subagent run.** Your agent drafts a `spec.md` from your
