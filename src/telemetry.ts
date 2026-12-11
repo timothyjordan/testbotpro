@@ -9,10 +9,12 @@ import { GA4_MEASUREMENT_ID, GA4_MP_API_SECRET } from './generated/telemetry-con
  * Anonymous CLI usage analytics via the GA4 Measurement Protocol.
  *
  * Privacy posture: we send only an anonymous random per-install client-id UUID,
- * the command name, success/failure/error outcome, the testbotpro and Node versions,
- * and the OS platform. Never source code, spec/test content, file paths, or
- * repository identifiers. It is opt-out (see analyticsDisabled), off in CI, and
- * completely inert until a GA destination is configured.
+ * the command name, success/failure/error outcome, a per-run session_id timestamp
+ * and command duration (engagement_time_msec) so GA4 Realtime and Active Users
+ * count CLI runs, the testbotpro and Node versions, and the OS platform. Never
+ * source code, spec/test content, file paths, or repository identifiers. It is
+ * opt-out (see analyticsDisabled), off in CI, and completely inert until a GA
+ * destination is configured.
  */
 
 // GA4 destination, baked in at build time by scripts/inject-telemetry-config.mjs from the
@@ -55,6 +57,54 @@ export function buildEvent(
   params: Record<string, string | number | boolean>,
 ): { client_id: string; events: Array<{ name: string; params: Record<string, string | number | boolean> }> } {
   return { client_id: clientId, events: [{ name, params }] };
+}
+
+/**
+ * Build the event parameters for a `cli_command` Measurement Protocol event.
+ * Always includes positive integer `session_id` (Unix seconds) and
+ * `engagement_time_msec` (>= 1) so GA4 counts CLI events in Realtime and Active Users.
+ * Pure; does not mutate `extra`.
+ */
+export function buildCliCommandParams(
+  command: string,
+  extra: Record<string, string | number | boolean> = {},
+  nowMs: number = Date.now(),
+): Record<string, string | number | boolean> {
+  const rawNowSec = Number.isFinite(nowMs) && nowMs > 0 ? Math.floor(nowMs / 1000) : Number.NaN;
+  const fallbackSessionId =
+    Number.isSafeInteger(rawNowSec) && rawNowSec >= 1
+      ? rawNowSec
+      : Number.isFinite(nowMs) && nowMs > 0 && nowMs < 1000
+        ? 1
+        : Math.max(1, Math.floor(Date.now() / 1000));
+
+  const rawSessionId = extra.session_id;
+  const truncatedSessionId =
+    typeof rawSessionId === 'number' && Number.isFinite(rawSessionId)
+      ? Math.trunc(rawSessionId)
+      : Number.NaN;
+  const sessionId =
+    Number.isSafeInteger(truncatedSessionId) && truncatedSessionId >= 1
+      ? truncatedSessionId
+      : fallbackSessionId;
+
+  const rawEngagement = extra.engagement_time_msec;
+  const roundedEngagement =
+    typeof rawEngagement === 'number' && Number.isFinite(rawEngagement)
+      ? Math.round(rawEngagement)
+      : Number.NaN;
+  const engagementTimeMsec =
+    Number.isSafeInteger(roundedEngagement) && roundedEngagement >= 1 ? roundedEngagement : 1;
+
+  return {
+    command,
+    version: VERSION,
+    node: process.versions.node,
+    os: platform(),
+    ...extra,
+    session_id: sessionId,
+    engagement_time_msec: engagementTimeMsec,
+  };
 }
 
 function configDir(): string {
@@ -137,7 +187,7 @@ export function maybeFirstRunNotice(): void {
   try {
     process.stderr.write(
       `\n${NAME} collects anonymous usage analytics (an anonymous install ID, which commands run, ` +
-        `success/failure, ${NAME} + Node version, OS) to improve the tool. No code, file paths, or content are sent.\n` +
+        `success/failure, a per-run session timestamp and command duration, ${NAME} + Node version, OS) to improve the tool. No code, file paths, or content are sent.\n` +
         `Opt out any time with TESTBOTPRO_NO_ANALYTICS=1 (or DO_NOT_TRACK=1). Details: ${INFO_URL}\n\n`,
     );
   } catch {
@@ -156,13 +206,7 @@ export async function trackCommand(
 ): Promise<void> {
   if (analyticsDisabled() || !isConfigured()) return;
   const body = JSON.stringify(
-    buildEvent(clientId(), 'cli_command', {
-      command,
-      version: VERSION,
-      node: process.versions.node,
-      os: platform(),
-      ...extra,
-    }),
+    buildEvent(clientId(), 'cli_command', buildCliCommandParams(command, extra)),
   );
   const url =
     `https://www.google-analytics.com/mp/collect` +

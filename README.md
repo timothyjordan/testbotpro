@@ -351,7 +351,8 @@ configured.
 
 **What is collected:** an anonymous random per-install `client-id` UUID (cached locally under
 `~/.config/testbotpro/client-id` or `$XDG_CONFIG_HOME/testbotpro/client-id`), which command ran,
-its outcome (success, failure, or error), the testbotpro and Node versions, and the OS platform.
+its outcome (success, failure, or error), a per-run session timestamp and command duration, the
+testbotpro and Node versions, and the OS platform.
 **Never** your source code, spec or test content, file paths, or repository identifiers.
 
 **Opt out** any time, honored on the CLI and the website:
