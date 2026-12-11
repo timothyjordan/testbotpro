@@ -584,9 +584,9 @@ only after the test is written.
 **Request file.** The JSON handed to the test writer (`unit`, `mode`, `specText`,
 `facade`, and `importSpecifier`, plus `language` on unit targets). Its entire universe.
 
-**Host agent.** The coding agent driving testbotpro (Claude Code, for example). It writes
-the spec, runs the CLI, spawns the test writers, and classifies failures. It has read your
-implementation, so it never writes a test itself.
+**Host agent.** The coding agent driving testbotpro (for example, Claude Code, Antigravity,
+Cursor, or Codex). It writes the spec, runs the CLI, spawns the test writers, and classifies
+failures. It has read your implementation, so it never writes a test itself.
 
 **Clean subagent.** A fresh agent whose context starts empty and contains only one request
 file. What makes independence real, given the host agent has usually already read the
@@ -603,8 +603,12 @@ separate process, N times, then applies mechanical triage.
 
 **Reproduction.** Failing in every run. Mixed results are demoted as flaky.
 
-**Fidelity lint.** The cheat detector. Flags asserted literals that appear nowhere in the
-spec, since those suggest the test transcribed behavior instead of intent.
+**Barrier-bypass lint.** Static AST check (`src/triage/importLint.ts`) that flags literal
+bypass imports (absolute paths, `file://` URLs, `../` escapes, dynamic imports) and direct
+`fs` reads of the subject path, capping findings at 0.5 and skipping Stage 2.
+
+**Fidelity lint.** The assertion-level cheat detector. Flags asserted literals that appear
+nowhere in the spec, since those suggest the test transcribed behavior instead of intent.
 
 **Finding.** One reported result: a failure plus its classification and confidence.
 

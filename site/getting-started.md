@@ -17,7 +17,8 @@ tests, so there is **no key and no account**.
 
 ### 1. Install the skill
 
-One command installs the agent skill via `npx skills` (pass `-g` to install globally):
+One command adds the `testbotpro` skill via `npx skills` across Claude Code, Antigravity,
+Cursor, Codex, GitHub Copilot, Gemini CLI, and more (pass `-g` to install globally):
 
 ```bash
 npx testbotpro install
@@ -45,9 +46,9 @@ adversarially test the functions I changed in this branch."
 Your agent drafts a `spec.md` from your plan, task, PR or issue, declared types, and
 docstrings (never the implementation body) and shows it to you first. Confirm that the
 rules you care about sit under `## Should` or `## Acceptance criteria`. From there, the
-skill drives the CLI behind the scenes: it plans black-box requests, spawns a **clean
-subagent** that cannot see the implementation to write the tests, and runs them against
-your real code.
+skill drives the CLI behind the scenes: it validates the spec and plans black-box requests,
+spawns a **clean subagent** that cannot see the implementation to write the tests, and runs
+them against your real code.
 
 ### 4. Triage findings and commit the tests
 
@@ -78,7 +79,7 @@ https://testbotpro.dev/how-it-works
 **In a coding agent (no key):**
 
 1. **Your rules and hooks** nudge the agent to run the pass.
-2. The **coding agent** (Claude Code, Cursor, Copilot, ...) invokes the **testbotpro skill**.
+2. The **coding agent** (any supported agent: Claude Code, Antigravity, Cursor, Codex, Copilot, and more) invokes the **testbotpro skill**.
 3. The skill drives the **CLI** (`plan`) to validate your spec and build black-box requests.
 4. A **clean subagent** fills each request, writing tests without reading the code.
 5. The CLI (`judge`) runs the tests against the real code, reproduces, and triages.
@@ -114,23 +115,24 @@ Drop these into your agent's rules file (`AGENTS.md`, `CLAUDE.md`, `.cursorrules
 
 ### 2. Opt-in post-change hook
 
-For a deterministic nudge after every change, wire the bundled script into a Git hook
-(works with any agent or editor) or your coding agent's lifecycle hooks.
+For a deterministic nudge after every change, wire the bundled script into a generic Git
+hook (works with any agent or editor) or your coding agent's lifecycle hook.
 
-**Any agent or editor (`.git/hooks/pre-commit`, Husky, or lefthook):**
+**Generic (Git: `.git/hooks/pre-commit`, Husky, or lefthook):**
 
 ```bash
+# For pre-push, set TESTBOTPRO_BASE_REF=origin/main
 node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs --plain
 ```
 
-**Cursor (`.cursor/hooks.json`):**
+**Claude Code (`.claude/settings.json`):**
 
 ```json
 {
-  "version": 1,
   "hooks": {
-    "stop": [
-      { "command": "node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs --format cursor" }
+    "Stop": [
+      { "hooks": [ { "type": "command",
+        "command": "node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs" } ] }
     ]
   }
 }
@@ -149,14 +151,14 @@ node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs --plain
 }
 ```
 
-**Claude Code (`.claude/settings.json`):**
+**Cursor (`.cursor/hooks.json`):**
 
 ```json
 {
+  "version": 1,
   "hooks": {
-    "Stop": [
-      { "hooks": [ { "type": "command",
-        "command": "node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs" } ] }
+    "stop": [
+      { "command": "node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs --format cursor" }
     ]
   }
 }
@@ -175,8 +177,9 @@ npx testbotpro skill check         # check for skill updates
 
 ## CI
 
-In CI a provider fills the tests (the one place a key is needed). Run `testbotpro run` or the
-composite GitHub Action; the build blocks only on reproduced, high-confidence spec-violations.
+In CI there is no agent, so a provider fills and classifies the tests (the one place a key
+is needed). Run `testbotpro run` or the composite GitHub Action; the build blocks only on
+reproduced, high-confidence spec-violations.
 
 ```bash
 testbotpro run --targets testbotpro.targets.json --provider anthropic --gate-confidence 0.8
@@ -198,7 +201,7 @@ shell-out to any model CLI (`command`). The key lives only here.
 | `report` | no | Merge verdicts, recompose confidence, rewrite the reports. |
 | `catches` | no | Print the persistent catch log: gate-worthy bugs found across every past run, the ones your regular suite never ran. |
 | `run` | yes | `plan -> generate -> judge -> classify -> report` in one shot, for CI/headless. |
-| `benchmark` | yes | Adversarial-vs-baseline benchmark and leaderboard. `--mutation`, `--engine`. |
+| `benchmark` | yes | Adversarial-vs-baseline benchmark and leaderboard. `--mutation`, `--engine`, `--max-mutants`, `--classify`, `--gate-confidence`. |
 | `capabilities` | no | Print harness capabilities used to choose the generation path. |
 | `install` | no | Install the agent skill via `npx skills add`. Pass `-g` to also run `npm install -g testbotpro` and install the skill globally. |
 | `skill` | no | Manage the agent skill via `npx skills` (`add`, `remove`, `check`, `update`, `list`). Forwards `-g`, `-a <agent>`, `-y`, and extra flags. |

@@ -297,7 +297,11 @@ The numbers are on the home page: https://testbotpro.dev/#proof
 - **Judge.** The stage that runs generated tests against the real implementation in a
   separate process, several times, then triages.
 - **Reproduction.** Failing in every run. Mixed results are demoted as flaky.
-- **Fidelity lint.** The cheat detector. Flags asserted literals absent from the spec.
+- **Barrier-bypass lint.** Static AST check that flags literal bypass imports (absolute
+  paths, `file://` URLs, `../` escapes, dynamic imports) and direct `fs` reads of the
+  subject path, capping findings at 0.5 and skipping Stage 2.
+- **Fidelity lint.** The assertion-level cheat detector. Flags asserted literals absent from
+  the spec.
 - **Candidate bug.** A finding that reproduced and survived mechanical triage, before a
   classifier labels it.
 - **Triage.** Sorting failures into spec-violation, spec-ambiguity, test-wrong, and

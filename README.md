@@ -50,8 +50,9 @@ build.
   oracle.
 - **E2E tests: any language.** For `e2e-http`, `e2e-cli`, and `e2e-browser`, your app is started by a
   command you supply and driven over HTTP, the command line, or a browser, so a Python, Go, or Ruby
-  service qualifies. An HTTP target prints `TESTBOTPRO_PORT=<n>` when it listens and serves a health
-  route plus a reset route.
+  service qualifies. An `e2e-http` or `e2e-browser` target prints `TESTBOTPRO_PORT=<n>` when it
+  listens and serves a health route plus a reset route (`e2e-browser` also uses `@playwright/test`
+  and an installed Chromium browser).
 - **Running the generated tests: Node 22 or newer**, whatever the subject is written in. testbotpro
   emits standard Vitest and Playwright files, so they run in your normal test command.
 
@@ -173,21 +174,21 @@ For a deterministic nudge after every change, wire the bundled hook script into 
 or coding agent. It detects changed source files (skipping tests and `.d.ts`) and reminds you or
 the agent to run the pass before wrapping up.
 
-**Any agent or editor (Git hook, Husky, or lefthook):**
+**Generic (Git: `.git/hooks/pre-commit`, Husky, or lefthook):**
 
 ```bash
-# .git/hooks/pre-commit (or Husky / lefthook; for pre-push, set TESTBOTPRO_BASE_REF=origin/main)
+# For pre-push, set TESTBOTPRO_BASE_REF=origin/main
 node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs --plain
 ```
 
-**Cursor (`.cursor/hooks.json`):**
+**Claude Code (`.claude/settings.json`):**
 
 ```json
 {
-  "version": 1,
   "hooks": {
-    "stop": [
-      { "command": "node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs --format cursor" }
+    "Stop": [
+      { "hooks": [ { "type": "command",
+        "command": "node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs" } ] }
     ]
   }
 }
@@ -206,14 +207,14 @@ node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs --plain
 }
 ```
 
-**Claude Code (`.claude/settings.json`):**
+**Cursor (`.cursor/hooks.json`):**
 
 ```json
 {
+  "version": 1,
   "hooks": {
-    "Stop": [
-      { "hooks": [ { "type": "command",
-        "command": "node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs" } ] }
+    "stop": [
+      { "command": "node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs --format cursor" }
     ]
   }
 }
@@ -236,8 +237,8 @@ to plan, generate, judge, classify, and report in one shot. See
 Inside a coding agent (Claude Code, Cursor, Codex, Antigravity, Copilot, and more), the model you
 already pay for writes the tests, so there is no API key and no account. The CLI builds the
 requests, runs the tests, and does the arithmetic, while a fresh clean subagent that has never seen
-your implementation writes the tests. (In CI there is no agent to hand that work to, so `generate`
-and `run` call a provider instead. That is the one path that needs a key.)
+your implementation writes the tests. (In CI there is no agent to hand that work to, so `run` calls
+a provider to generate and classify tests instead.)
 
 1. **Install the skill once** (Node >= 22, pass `-g` to install globally):
 

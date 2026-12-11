@@ -475,7 +475,8 @@ export declare function clamp(value: number, min: number, max: number): number;<
               <div class="mode-row"><dt>confidence cap</dt><dd>The ceiling a harness imposes on every finding. Without a clean subagent it sits below the gate.</dd></div>
               <div class="mode-row"><dt>judge</dt><dd>The stage that runs generated tests against the real implementation in a separate process, several times, then triages.</dd></div>
               <div class="mode-row"><dt>reproduction</dt><dd>Failing in every run. Mixed results are demoted as flaky.</dd></div>
-              <div class="mode-row"><dt>fidelity lint</dt><dd>The cheat detector. Flags asserted literals absent from the spec.</dd></div>
+              <div class="mode-row"><dt>barrier-bypass lint</dt><dd>Static AST check that flags literal bypass imports (absolute paths, <code>file://</code> URLs, <code>../</code> escapes, dynamic imports) and direct <code>fs</code> reads of the subject path, capping findings at 0.5 and skipping Stage 2.</dd></div>
+              <div class="mode-row"><dt>fidelity lint</dt><dd>The assertion-level cheat detector. Flags asserted literals absent from the spec.</dd></div>
               <div class="mode-row"><dt>candidate bug</dt><dd>A finding that reproduced and survived mechanical triage, before a classifier labels it.</dd></div>
               <div class="mode-row"><dt>triage</dt><dd>Sorting failures into spec-violation, spec-ambiguity, test-wrong, and environment.</dd></div>
               <div class="mode-row"><dt>gate</dt><dd>The CI decision. Only reproduced candidate bugs and classified spec violations at 0.8 or above can fail a build.</dd></div>

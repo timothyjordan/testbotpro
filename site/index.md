@@ -28,7 +28,9 @@ them into the suite as "correct."
 The oracle comes from the spec, never from the code under test. The test-writer works
 black-box: it sees public signatures, types, and a normalized spec, never the
 implementation bodies. A test that *fails* is the interesting signal, not garbage to
-discard. The **clean subagent** is the structural barrier that keeps the pass honest.
+discard. The **clean subagent** is the structural barrier that keeps the pass honest. It
+starts with an empty context holding only the spec and public signatures, never the
+implementation.
 
 Four steps, three of them deterministic. Inside a coding agent, the model you already pay
 for fills the tests through a clean subagent, so there is no key and no account.
@@ -93,8 +95,9 @@ Each cell shows bug-catching tests / total tests · spec-fidelity on the correct
 
 ## Install
 
-The local tool is free and needs no API key or account. A key is required only for the
-headless CI path, never for the in-agent flow.
+The local tool is free and needs no API key or account. An API key is required only when
+calling a model provider directly (`run`, `generate`, `classify` without `--list`, and
+`benchmark`), never for the in-agent flow.
 
 ```bash
 npx testbotpro install      # install the agent skill via npx skills
@@ -102,9 +105,9 @@ npx testbotpro -g install   # global CLI (npm i -g) + global skill
 npx testbotpro --help
 ```
 
-Installs into Claude Code, Cursor, GitHub Copilot, Gemini CLI, Codex, and more. Full flow
-in Getting started (https://testbotpro.dev/getting-started). How the barrier is built,
-enforced, and measured, plus the honest gaps, in How it works
+Installs into Claude Code, Antigravity, Cursor, Codex, GitHub Copilot, Gemini CLI, and
+more. Full flow in Getting started (https://testbotpro.dev/getting-started). How the
+barrier is built, enforced, and measured, plus the honest gaps, in How it works
 (https://testbotpro.dev/how-it-works).
 
 ## What it works on
