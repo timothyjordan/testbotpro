@@ -8,6 +8,7 @@ const REPO_ROOT = resolve(import.meta.dirname, '..');
 interface ReleasePleaseConfig {
   'include-v-in-tag'?: boolean;
   'include-component-in-tag'?: boolean;
+  'last-release-sha'?: string;
   packages?: Record<
     string,
     {
@@ -74,6 +75,9 @@ describe('release tag format alignment (TJ-2259)', () => {
     expect(releasePleaseConfig['include-v-in-tag']).toBe(true);
     expect(releasePleaseConfig['include-component-in-tag']).toBe(false);
     expect(releasePleaseConfig.packages?.['.']?.['include-component-in-tag']).not.toBe(true);
+    if (releasePleaseConfig['last-release-sha'] !== undefined) {
+      expect(releasePleaseConfig['last-release-sha']).toMatch(/^[0-9a-f]{40}$/);
+    }
   });
 
   it('accepts v$PKG_VERSION and legacy testbotpro-v$PKG_VERSION in publish.yml', () => {
