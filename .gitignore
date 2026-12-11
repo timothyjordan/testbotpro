@@ -19,10 +19,6 @@ benchmark/results/
 .superpowers/
 .worktrees/
 
-# ghostrail factory: run store and per-run agent scratch (result.json, feedback.md)
-.factory/
-.ghostrail/
-
 # Playwright artifacts (emitted into work dirs; never the repo root)
 test-results/
 playwright-report/
