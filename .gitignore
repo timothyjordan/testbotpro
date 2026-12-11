@@ -27,8 +27,8 @@ benchmark/results/
 test-results/
 playwright-report/
 
-# Partytown lib copied in at deploy time by the analytics injector
-site/~partytown/
+# Generated at deploy time by scripts/site/inject-analytics.mjs
+site/analytics.js
 
 # Generated at build time by scripts/inject-telemetry-config.mjs; carries GA4 secrets
 # baked from the environment, so it must never be committed.

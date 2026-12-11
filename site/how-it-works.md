@@ -1,7 +1,7 @@
 ---
 title: How it works · testbotpro
 description: The chain from spec to CI gate: how testbotpro keeps the test oracle out of the code under test, how a test that cheated gets caught, and how a finding earns the right to fail a build.
-updated: 2026-12-10
+updated: 2026-12-11
 ---
 
 # How it works
@@ -221,9 +221,9 @@ raise it: the report step keeps the lower of the composed value and what the fin
 carried, and a harness that cannot isolate a subagent caps everything below the gate. Only
 reproduced candidate bugs and classified spec violations at 0.8 or above can fail CI.
 
-## How solid the barrier is
+## Five layers enforce the barrier
 
-Five layers, and they are not equally strong. Knowing which is which is the difference
+They are not equally strong. Knowing which is which is the difference
 between trusting this and trusting it blindly.
 
 | layer | how it holds | strength |
@@ -258,10 +258,12 @@ cannot catch obfuscated or computed runtime paths.
 ## The proof
 
 The barrier is measured, not asserted. Each benchmark item ships a correct implementation, a
-buggy one, and a spec. The spec-only modes see the spec and the façade; the baseline control
-sees the buggy source. Tests are then run against both: against the buggy code to ask
-whether the bug was caught, and against the correct code to ask whether the suite raises
-false alarms. A spec-only mode that was quietly peeking would score like the baseline.
+buggy one, and a spec. The spec-only modes see the spec and the façade; the keep-passing
+control sees only the buggy source (no spec) and keeps tests that pass, modeling automated
+coverage generators rather than an agent working from a spec. Tests are then run against
+both: against the buggy code to ask whether the bug was caught, and against the correct code
+to ask whether the suite raises false alarms. A spec-only mode that was quietly peeking would
+score like the control.
 
 The numbers are on the home page: https://testbotpro.dev/#proof
 

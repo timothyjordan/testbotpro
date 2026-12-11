@@ -1,19 +1,18 @@
 # analyticsBlock
 
-> Build the `<head>` block that loads gtag through Partytown.
+> Build the `<head>` block that loads our deferred same-origin analytics script.
 
-Signature: `analyticsBlock(gaId: string, snippetJs: string): string`
+Signature: `analyticsBlock(gaId: string): string`
 
 ## Should
-- Return `""` when `gaId` is not a valid GA id (same rule as isValidGaId).
+- Return `""` when `gaId` is not a valid GA id (same rule as `isValidGaId`: a non-empty string of length at most 40 whose characters are all in `[A-Za-z0-9_-]`).
 - For a valid `gaId`, return an HTML string that:
   - starts with the marker `<!-- analytics:start -->` and ends with `<!-- analytics:end -->`,
-  - contains a `window.partytown` config script,
-  - includes the provided `snippetJs` inside a `<script>` tag,
-  - includes a `<script type="text/partytown" ... src="...gtag/js?id=<gaId>">`, i.e. the src
-    contains the `gaId`,
-  - includes a `gtag('config', '<gaId>')` call referencing the `gaId`.
-- Guard Partytown configuration and loader execution behind browser privacy signals (`navigator.doNotTrack === '1'`, `window.doNotTrack === '1'`, and `navigator.globalPrivacyControl === true`) so neither Partytown nor GA4 loads when DNT or GPC is set.
+  - includes a deferred same-origin script tag loading `/analytics.js` (`<script src="/analytics.js" defer></script>`).
+
+## Must not
+- Include an inline `<script>` body (keeps CSP free of `'unsafe-inline'`).
+- Reference Partytown (`partytown`) or external `https://` URLs in the HTML block.
 
 ## Acceptance criteria
 - Returns a string; empty for invalid ids, non-empty for valid ids; does not throw.

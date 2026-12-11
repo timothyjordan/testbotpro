@@ -7,7 +7,7 @@
   <meta name="description" content="The chain from spec to CI gate: how testbotpro keeps the test oracle out of the code under test, how a test that cheated gets caught, and how a finding earns the right to fail a build.">
 
   <link rel="canonical" href="https://testbotpro.dev/how-it-works">
-  <meta name="last_updated" content="2026-12-10">
+  <meta name="last_updated" content="2026-12-11">
   <meta name="robots" content="index,follow">
   <link rel="alternate" type="text/markdown" href="/how-it-works.md" title="Markdown source of truth">
 
@@ -36,10 +36,8 @@
     <nav class="nav__links" aria-label="Primary">
       <a class="nav__hideable" href="/#why">The Problem</a>
       <a class="nav__hideable" href="/how-it-works">How it works</a>
-      <a class="nav__hideable" href="/#modes">Modes</a>
-      <a class="nav__hideable" href="/#proof">Proof</a>
-      <a class="nav__hideable" href="https://github.com/timothyjordan/testbotpro">GitHub</a>
       <a class="btn" href="/getting-started">Get started</a>
+      <a class="btn btn--github nav__hideable" href="https://github.com/timothyjordan/testbotpro"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>GitHub</a>
     </nav>
   </header>
 
@@ -58,7 +56,7 @@
           <a class="btn btn--muted" href="#why">Why this exists</a>
           <a class="btn btn--muted" href="#who">Who does what</a>
           <a class="btn btn--muted" href="#chain">The chain</a>
-          <a class="btn btn--muted" href="#barrier">How solid the barrier is</a>
+          <a class="btn btn--muted" href="#barrier">Five layers enforce the barrier</a>
           <a class="btn btn--muted" href="#glossary">Glossary</a>
         </div>
       </div>
@@ -357,8 +355,8 @@ export declare function clamp(value: number, min: number, max: number): number;<
       <div class="container">
         <div class="section__head" data-reveal>
           <span class="kicker">Trust</span>
-          <h2>How solid the barrier is</h2>
-          <p>Five layers, and they are not equally strong. Knowing which is which is the
+          <h2>Five layers enforce the barrier</h2>
+          <p>They are not equally strong. Knowing which is which is the
           difference between trusting this and trusting it blindly.</p>
         </div>
 
@@ -432,10 +430,12 @@ export declare function clamp(value: number, min: number, max: number): number;<
           <span class="kicker">The proof</span>
           <h2>The barrier is measured, not asserted.</h2>
           <p>Each benchmark item ships a correct implementation, a buggy one, and a spec. The
-          spec-only modes see the spec and the façade; the baseline control sees the buggy
-          source. Tests are then run against both: against the buggy code to ask whether the
-          bug was caught, and against the correct code to ask whether the suite raises false
-          alarms. A spec-only mode that was quietly peeking would score like the baseline.</p>
+          spec-only modes see the spec and the façade; the keep-passing control sees only the
+          buggy source (no spec) and keeps tests that pass, modeling automated coverage
+          generators rather than an agent working from a spec. Tests are then run against both:
+          against the buggy code to ask whether the bug was caught, and against the correct
+          code to ask whether the suite raises false alarms. A spec-only mode that was quietly
+          peeking would score like the control.</p>
         </div>
         <div class="page-header__links" data-reveal>
           <a class="btn btn--muted" href="/#proof">See the numbers</a>
@@ -484,25 +484,6 @@ export declare function clamp(value: number, min: number, max: number): number;<
         </div>
       </div>
     </section>
-
-    <!-- CTA -->
-    <section class="section section--tint" id="start">
-      <div class="container">
-        <div class="section__head" data-reveal>
-          <h2>Try it on something you already shipped.</h2>
-          <p>Point it at a function you believe is correct. The interesting result is the
-          test that fails.</p>
-        </div>
-        <div class="cli" data-copy style="max-width:44rem">
-          <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span></div>
-          <pre class="cli__body"><code><span class="cli__prompt">$</span> npx testbotpro install</code></pre>
-        </div>
-        <div class="page-header__links" style="margin-top:var(--space-md)" data-reveal>
-          <a class="btn" href="/getting-started">Get started</a>
-          <a class="btn btn--muted" href="https://github.com/timothyjordan/testbotpro">GitHub</a>
-        </div>
-      </div>
-    </section>
   </main>
 
   <footer class="footer">
@@ -511,14 +492,20 @@ export declare function clamp(value: number, min: number, max: number): number;<
         <span class="nav__wordmark" style="font-size:1rem">testbotpro</span>
         <span style="color:var(--ink-faint)"> · adversarial testing agent · alpha</span>
       </div>
-      <nav class="footer__links" aria-label="Footer">
-        <a href="/">Home</a>
-        <a href="/getting-started">Getting started</a>
-        <a href="https://www.npmjs.com/package/testbotpro">npm</a>
-        <a href="https://github.com/timothyjordan/testbotpro">GitHub</a>
-        <a href="https://github.com/timothyjordan/testbotpro/blob/main/LICENSE">Apache-2.0</a>
-        <a href="/llms.txt">llms.txt</a>
-      </nav>
+      <div class="footer__navs">
+        <nav class="footer__links" aria-label="Footer">
+          <a href="/">Home</a>
+          <a href="/getting-started">Getting started</a>
+          <a href="https://www.npmjs.com/package/testbotpro">npm</a>
+          <a href="https://github.com/timothyjordan/testbotpro">GitHub</a>
+          <a href="https://github.com/timothyjordan/testbotpro/blob/main/LICENSE">Apache-2.0</a>
+        </nav>
+        <nav class="footer__agents" aria-label="For Agents">
+          <span class="footer__label">For Agents</span>
+          <a href="/llms.txt">llms.txt</a>
+          <a href="/sitemap.md">sitemap.md</a>
+        </nav>
+      </div>
     </div>
   </footer>
 </body>

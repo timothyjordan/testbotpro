@@ -432,14 +432,18 @@ program.hook('preAction', (_thisCommand, actionCommand) => {
 loadDotenv(process.cwd(), ['TESTBOTPRO_NO_ANALYTICS', 'DO_NOT_TRACK']);
 maybeFirstRunNotice();
 
+const commandStartedAt = performance.now();
+
 program
   .parseAsync(process.argv)
   .then(async () => {
     const outcome = process.exitCode && process.exitCode !== 0 ? 'failure' : 'success';
-    await trackCommand(invokedCommand, { outcome });
+    const engagement_time_msec = Math.max(1, Math.round(performance.now() - commandStartedAt));
+    await trackCommand(invokedCommand, { outcome, engagement_time_msec });
   })
   .catch(async (err: unknown) => {
-    await trackCommand(invokedCommand, { outcome: 'error' });
+    const engagement_time_msec = Math.max(1, Math.round(performance.now() - commandStartedAt));
+    await trackCommand(invokedCommand, { outcome: 'error', engagement_time_msec });
     console.error(err instanceof Error ? err.message : err);
     process.exit(1);
   });
