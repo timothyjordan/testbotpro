@@ -176,7 +176,7 @@ the agent to run the pass before wrapping up.
 **Any agent or editor (Git hook, Husky, or lefthook):**
 
 ```bash
-# .git/hooks/pre-commit (or pre-push / Husky / lefthook)
+# .git/hooks/pre-commit (or Husky / lefthook; for pre-push, set TESTBOTPRO_BASE_REF=origin/main)
 node node_modules/testbotpro/harness/claude/hooks/stop-testbotpro.mjs --plain
 ```
 

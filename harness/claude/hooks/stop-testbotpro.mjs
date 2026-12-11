@@ -4,7 +4,7 @@
 // shell command and cannot spawn subagents, so it never generates tests itself.
 //
 // Output formats:
-//   --plain / --format plain   plain text (Git pre-commit/pre-push, Husky, lefthook)
+//   --plain / --format plain   plain text (Git pre-commit, Husky, lefthook; set TESTBOTPRO_BASE_REF=origin/main for pre-push)
 //   --format cursor            { "followup_message": "..." } (.cursor/hooks.json)
 //   --format json (default)    { "systemMessage": "..." } (Gemini CLI AfterAgent, Claude Code Stop)
 import { execFileSync } from 'node:child_process';
