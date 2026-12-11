@@ -1,13 +1,11 @@
 # Third-Party Skill Notices
 
-The `.agents/skills/` directory contains vendored AI agent skills used during development of `testbotpro` (not included in the published npm package). Each vendored pack is distributed under its upstream permissive open-source license, reproduced verbatim below.
+The `.agents/skills/` directory contains vendored AI agent skills used during development of `testbotpro` (not included in the published npm package). Pinned commit SHAs and installed directory lists are tracked in `.agents/reporig.json` (and `.agents/skills/reporig/.reporig-sha` for self-vendored `timothyjordan/reporig`). Each vendored pack is distributed under its upstream permissive open-source license, reproduced verbatim below.
 
 ## obra/superpowers
 
 - **Repository:** https://github.com/obra/superpowers
 - **License:** MIT (Upstream `LICENSE`)
-- **Commit:** `22f0b463e7a5e579904dd6211a520321035526f7`
-- **Vendored directories:** `brainstorming`, `diagnosing-superpowers`, `dispatching-parallel-agents`, `executing-plans`, `finishing-a-development-branch`, `receiving-code-review`, `requesting-code-review`, `subagent-driven-development`, `systematic-debugging`, `test-driven-development`, `using-git-worktrees`, `using-superpowers`, `verification-before-completion`, `writing-plans`, `writing-skills`
 
 ```text
 MIT License
@@ -37,8 +35,6 @@ SOFTWARE.
 
 - **Repository:** https://github.com/cloudflare/security-audit-skill
 - **License:** MIT (Upstream `LICENSE`)
-- **Commit:** `b76cf16b6b6b9d386f37ca15dbc8b4d292c9a7f6`
-- **Vendored directories:** `security-audit`
 
 ```text
 MIT License
@@ -68,8 +64,6 @@ SOFTWARE.
 
 - **Repository:** https://github.com/blader/humanizer
 - **License:** MIT (Upstream `LICENSE`)
-- **Commit:** `a32f24407364c74c812b43c15926d638bee1e072`
-- **Vendored directories:** `humanizer`
 
 ```text
 MIT License
@@ -99,8 +93,6 @@ SOFTWARE.
 
 - **Repository:** https://github.com/pbakaus/impeccable
 - **License:** Apache-2.0 (Upstream `LICENSE`)
-- **Commit:** `8693e5f8046858886ab24a99ab1051b2ef0797ae`
-- **Vendored directories:** `impeccable`
 
 ```text
 Apache License
@@ -300,8 +292,6 @@ Apache License
 
 - **Repository:** https://github.com/emilkowalski/skills
 - **License:** MIT (Upstream `LICENSE`)
-- **Commit:** `8191efe18fc813cc77854c0b7dc10960d18130fa`
-- **Vendored directories:** `animate`, `animate-expo`, `animation-performance`, `animation-vocabulary`, `apple-design`, `break-ui`, `choreograph`, `emil-design-eng`, `find-animation-opportunities`, `fix-layout-shift`, `gestures`, `improve-animations`, `interrupt-ui`, `learn-taste`, `mobile-native`, `pick-ui-library`, `prototype`, `remove-animations`, `review-animations`, `write-swift`
 
 ```text
 MIT License
@@ -331,8 +321,6 @@ SOFTWARE.
 
 - **Repository:** https://github.com/addyosmani/web-quality-skills
 - **License:** MIT (Upstream `LICENSE`)
-- **Commit:** `afa8da942115f2961fdbfa80807ea0b232ff6c00`
-- **Vendored directories:** `accessibility`, `best-practices`, `core-web-vitals`, `performance`, `seo`, `web-quality-audit`
 
 ```text
 MIT License
@@ -362,8 +350,6 @@ SOFTWARE.
 
 - **Repository:** https://github.com/timothyjordan/a14y
 - **License:** Apache-2.0 (Upstream `LICENSE`)
-- **Commit:** `77c683f93cea58f7a5c6fd8136c136b1c19886c1`
-- **Vendored directories:** `a14y`
 
 ```text
 Apache License
@@ -573,8 +559,6 @@ Apache License
 
 - **Repository:** https://github.com/currents-dev/playwright-best-practices-skill
 - **License:** MIT (Upstream `LICENSE.md`)
-- **Commit:** `0b75b5835a87de1fdd202ba965f3bc5a27738fdf`
-- **Vendored directories:** `playwright-best-practices`
 
 ```text
 Copyright © 2026 Currents Software Inc.
@@ -590,8 +574,6 @@ THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR I
 
 - **Repository:** https://github.com/vercel-labs/agent-skills
 - **License:** MIT (declared in upstream `README.md`; no standalone `LICENSE` file in upstream repository)
-- **Commit:** `18e8440f8e9eebe072fe1617bf19af957e942a97`
-- **Vendored directories:** `writing-guidelines`
 
 ```text
 ## License
@@ -603,8 +585,6 @@ MIT
 
 - **Repository:** https://github.com/timothyjordan/reporig
 - **License:** Apache-2.0 (Upstream `LICENSE`)
-- **Commit:** `3822bf6cb88266d93db790acfd7c2d005856b971`
-- **Vendored directories:** `reporig`, `reporig-audit`
 
 ```text
 Apache License

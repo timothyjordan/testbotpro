@@ -114,9 +114,31 @@ describe('skill packaging', () => {
       readFileSync(fileURLToPath(new URL('../.agents/reporig.json', import.meta.url)), 'utf8'),
     ) as {
       skills: {
-        packs: Array<{ source: string; installedDirs: string[]; commitSha: string | null }>;
+        packs: Array<{
+          source: string;
+          url?: string;
+          installedDirs: string[];
+          commitSha: string | null;
+        }>;
       };
     };
+
+    const disallowedCopyleftRepos = ['trailofbits/skills'];
+    for (const pack of reporig.skills.packs) {
+      const repoSlug = pack.source.split('#')[0]!.toLowerCase();
+      expect(
+        disallowedCopyleftRepos,
+        `${pack.source} is a disallowed copyleft/ShareAlike skill pack`,
+      ).not.toContain(repoSlug);
+      if (pack.url) {
+        for (const blocked of disallowedCopyleftRepos) {
+          expect(
+            pack.url.toLowerCase(),
+            `${pack.source} URL points to disallowed copyleft/ShareAlike repo ${blocked}`,
+          ).not.toContain(blocked);
+        }
+      }
+    }
 
     const vendoredDirs = readdirSync(fileURLToPath(new URL('../.agents/skills', import.meta.url)), {
       withFileTypes: true,
@@ -139,6 +161,16 @@ describe('skill packaging', () => {
       expect(pack.commitSha, `${pack.source} missing commitSha`).toMatch(/^[0-9a-f]{40}$/);
     }
 
+    const allowedPermissiveLicenses = new Set([
+      'MIT',
+      'Apache-2.0',
+      'BSD-2-Clause',
+      'BSD-3-Clause',
+      'ISC',
+      '0BSD',
+      'Unlicense',
+    ]);
+
     for (const dir of vendoredDirs) {
       const vendoredSkillMd = readFileSync(
         fileURLToPath(new URL(`../.agents/skills/${dir}/SKILL.md`, import.meta.url)),
@@ -148,17 +180,62 @@ describe('skill packaging', () => {
         hasMetadataInternalTrue(vendoredSkillMd),
         `.agents/skills/${dir}/SKILL.md must set metadata.internal: true`,
       ).toBe(true);
+
+      const fm = frontmatterBlock(vendoredSkillMd);
+      const licMatch = /^license:[ \t]*(.+)$/m.exec(fm);
+      if (licMatch) {
+        const declared = licMatch[1]!.trim().replace(/^["']|["']$/g, '');
+        expect(
+          allowedPermissiveLicenses.has(declared),
+          `.agents/skills/${dir}/SKILL.md declares non-permissive license "${declared}"`,
+        ).toBe(true);
+      }
     }
 
     const notices = readFileSync(
       fileURLToPath(new URL('../.agents/skills/THIRD_PARTY_NOTICES.md', import.meta.url)),
       'utf8',
     );
-    for (const source of [...reporig.skills.packs.map((p) => p.source), 'timothyjordan/reporig']) {
+    const noticeSections = new Map<string, string>();
+    // Split on top-level `## ` headers outside code fences so embedded `## License` inside ```text blocks stays intact.
+    const lines = notices.split(/\r?\n/);
+    let currentHeader: string | null = null;
+    let currentLines: string[] = [];
+    let inFence = false;
+    for (const line of lines) {
+      if (line.startsWith('```')) inFence = !inFence;
+      if (!inFence && line.startsWith('## ')) {
+        if (currentHeader) noticeSections.set(currentHeader, currentLines.join('\n'));
+        currentHeader = line.slice(3).trim();
+        currentLines = [];
+      } else if (currentHeader) {
+        currentLines.push(line);
+      }
+    }
+    if (currentHeader) noticeSections.set(currentHeader, currentLines.join('\n'));
+
+    const expectedSources = [...reporig.skills.packs.map((p) => p.source), 'timothyjordan/reporig'];
+    expect([...noticeSections.keys()].sort()).toEqual([...expectedSources].sort());
+
+    for (const source of expectedSources) {
+      const body = noticeSections.get(source);
       expect(
-        notices,
+        body,
         `.agents/skills/THIRD_PARTY_NOTICES.md must document license notice for ${source}`,
-      ).toContain(`## ${source}`);
+      ).toBeDefined();
+      const licLine = /^- \*\*License:\*\*[ \t]*([A-Za-z0-9.-]+)/m.exec(body!);
+      expect(
+        licLine,
+        `.agents/skills/THIRD_PARTY_NOTICES.md section "${source}" missing "- **License:** <SPDX>"`,
+      ).not.toBeNull();
+      expect(
+        allowedPermissiveLicenses.has(licLine![1]!),
+        `.agents/skills/THIRD_PARTY_NOTICES.md section "${source}" uses non-permissive license "${licLine![1]}"`,
+      ).toBe(true);
+      expect(
+        body,
+        `.agents/skills/THIRD_PARTY_NOTICES.md section "${source}" must include verbatim license text block`,
+      ).toContain('```text\n');
     }
   });
 });
