@@ -149,5 +149,16 @@ describe('skill packaging', () => {
         `.agents/skills/${dir}/SKILL.md must set metadata.internal: true`,
       ).toBe(true);
     }
+
+    const notices = readFileSync(
+      fileURLToPath(new URL('../.agents/skills/THIRD_PARTY_NOTICES.md', import.meta.url)),
+      'utf8',
+    );
+    for (const source of [...reporig.skills.packs.map((p) => p.source), 'timothyjordan/reporig']) {
+      expect(
+        notices,
+        `.agents/skills/THIRD_PARTY_NOTICES.md must document license notice for ${source}`,
+      ).toContain(`## ${source}`);
+    }
   });
 });
