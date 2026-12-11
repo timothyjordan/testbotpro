@@ -35,6 +35,30 @@ describe('version', () => {
   });
 });
 
+function hasMetadataInternalTrue(text: string): boolean {
+  const block = frontmatterBlock(text);
+  if (!block) return false;
+  const lines = block.split(/\r?\n/);
+  let inMetadata = false;
+  for (const line of lines) {
+    if (!inMetadata) {
+      if (/^metadata:[ \t]*$/.test(line)) {
+        inMetadata = true;
+      }
+      continue;
+    }
+    if (!line.trim() || /^[ \t]*#/.test(line)) continue;
+    if (!/^[ \t]+/.test(line)) {
+      inMetadata = false;
+      continue;
+    }
+    if (/^[ \t]+internal:[ \t]*true[ \t]*(?:#.*)?$/.test(line)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 describe('skill packaging', () => {
   it('does not keep a root SKILL.md (which causes npx skills clone fallbacks to copy the repo)', () => {
     expect(existsSync(fileURLToPath(new URL('../SKILL.md', import.meta.url)))).toBe(false);
@@ -83,19 +107,16 @@ describe('skill packaging', () => {
     expect(descriptionValue!.length).toBeLessThanOrEqual(1024);
   });
 
-  it('tracks every vendored .agents/skills directory in skills-lock.json', () => {
-    const lock = JSON.parse(
-      readFileSync(fileURLToPath(new URL('../skills-lock.json', import.meta.url)), 'utf8'),
-    ) as {
-      version: number;
-      skills: Record<
-        string,
-        { source?: string; sourceType?: string; commit?: string; computedHash?: string }
-      >;
-    };
+  it('marks every vendored .agents/skills directory as internal and tracks it in .agents/reporig.json', () => {
+    expect(hasMetadataInternalTrue(skillText)).toBe(false);
 
-    expect(lock.version).toBe(2);
-    expect(lock.skills['testbotpro']).toBeUndefined();
+    const reporig = JSON.parse(
+      readFileSync(fileURLToPath(new URL('../.agents/reporig.json', import.meta.url)), 'utf8'),
+    ) as {
+      skills: {
+        packs: Array<{ source: string; installedDirs: string[]; commitSha: string | null }>;
+      };
+    };
 
     const vendoredDirs = readdirSync(fileURLToPath(new URL('../.agents/skills', import.meta.url)), {
       withFileTypes: true,
@@ -104,13 +125,29 @@ describe('skill packaging', () => {
       .map((entry) => entry.name)
       .sort();
 
-    expect(Object.keys(lock.skills).sort()).toEqual(vendoredDirs);
+    const trackedDirs = [
+      ...new Set([
+        ...reporig.skills.packs.flatMap((pack) => pack.installedDirs),
+        'reporig',
+        'reporig-audit',
+      ]),
+    ].sort();
 
-    for (const [name, entry] of Object.entries(lock.skills)) {
-      expect(entry.source, `${name} missing source`).toBeTruthy();
-      expect(entry.sourceType, `${name} missing sourceType`).toBeTruthy();
-      expect(entry.commit, `${name} missing commit`).toMatch(/^[0-9a-f]{40}$/);
-      expect(entry.computedHash, `${name} missing computedHash`).toMatch(/^[0-9a-f]{64}$/);
+    expect(trackedDirs).toEqual(vendoredDirs);
+
+    for (const pack of reporig.skills.packs) {
+      expect(pack.commitSha, `${pack.source} missing commitSha`).toMatch(/^[0-9a-f]{40}$/);
+    }
+
+    for (const dir of vendoredDirs) {
+      const vendoredSkillMd = readFileSync(
+        fileURLToPath(new URL(`../.agents/skills/${dir}/SKILL.md`, import.meta.url)),
+        'utf8',
+      );
+      expect(
+        hasMetadataInternalTrue(vendoredSkillMd),
+        `.agents/skills/${dir}/SKILL.md must set metadata.internal: true`,
+      ).toBe(true);
     }
   });
 });
