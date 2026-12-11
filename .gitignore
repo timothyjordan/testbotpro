@@ -40,3 +40,5 @@ src/generated/
 ._*
 .env*
 !.env.example
+linear-key.txt
+.linear-key
