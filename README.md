@@ -155,18 +155,14 @@ instead of best-effort, layer on as much of the following as you want.
 ### 1. Recommended agent rules
 
 Drop these into your agent's rules file (`CLAUDE.md`, `AGENTS.md`, `.cursorrules`, or the equivalent) so
-the agent treats testbotpro as the default way to write tests:
+the agent invokes the `testbotpro` skill instead of hand-writing tests:
 
 ```markdown
-## Testing rules
-- Author and update tests with testbotpro, never by hand. Derive the oracle from the spec/intent
-  (task, plan, PR/issue, docstrings, types, README), never from the implementation body.
-- Per change: pick the changed units, write a spec.md per unit from intent (the plan you already
-  wrote is a valid source; the implementation body never is), then run
-  testbotpro plan -> requests -> judge -> classify -> report. Dispatch one clean subagent per request.
-- Treat a failing generated test as a candidate bug to triage (spec-violation, spec-ambiguity, or
-  test-wrong), not as noise to delete.
-- Run the generated Vitest/Playwright files with your normal test command before every commit.
+## Testing
+- Use the `testbotpro` skill to author and update unit, property, and E2E tests (never hand-write tests against the implementation).
+- Run it after implementing a plan or code change, deriving specs from the plan, task, PR, or docs rather than the code.
+- Treat failing generated tests as candidate bugs to triage; never weaken assertions to make a suite pass.
+- Commit generated tests (and remove obsolete ones) so they run in your normal test command.
 ```
 
 ### 2. Opt-in Stop hook
@@ -200,55 +196,61 @@ and judge in one shot. See [`harness/claude/README.md`](harness/claude/README.md
 
 ## Quickstart (no key, in-agent)
 
-Inside a coding agent (Claude Code and similar), the model that writes the tests is the agent you
-already pay for, so no key is needed. In this flow no model runs inside the CLI: it builds the
-requests, runs the tests, and does the arithmetic, while every step that needs judgment belongs to
-the agent. The tests themselves are written by a fresh subagent that has never seen your code. (In
-CI there is no agent to hand that work to, so `generate` and `run` call a provider instead. That is
-the one path that needs a key, and it sees the same request file a subagent would.)
+Inside a coding agent (Claude Code, Cursor, Codex, Antigravity, Copilot, and more), the model you
+already pay for writes the tests, so there is no API key and no account. The CLI builds the
+requests, runs the tests, and does the arithmetic, while a fresh clean subagent that has never seen
+your implementation writes the tests. (In CI there is no agent to hand that work to, so `generate`
+and `run` call a provider instead. That is the one path that needs a key.)
 
-**Start with the spec, because the spec is the oracle.** Write one `spec.md` per unit from intent:
-the task, the plan you already worked out with your agent, the PR or issue, docstrings, declared
-types, the README. Never from the implementation body. Your agent can do this for you and should
-show you the result before going further.
+1. **Install the skill once** (Node >= 22, pass `-g` to install globally):
+
+   ```bash
+   npx testbotpro install
+   ```
+
+2. **Wire it into `AGENTS.md` or `CLAUDE.md`** using the 4-line `## Testing` rule above so your
+   agent runs testbotpro automatically after implementing a plan or code change (or add the optional
+   Stop hook). You can also trigger it on demand in chat: ask your agent to *"use testbotpro to
+   adversarially test the functions I changed in this branch."*
+
+3. **Approve the spec, then let the clean subagent run.** Your agent drafts a `spec.md` from your
+   plan, task, PR or issue, declared types, and docstrings (never the implementation body) and shows
+   it to you first. Confirm that the rules you care about sit under `## Should` or
+   `## Acceptance criteria`. From there, the skill runs the CLI behind the scenes, spawns a clean
+   subagent to write black-box tests, and runs them against your real code.
+
+4. **Triage findings and commit the tests.** Findings land in
+   `.testbotpro/work/findings.{md,json,sarif}`, and every confirmed gate-worthy finding also appends
+   to `.testbotpro/work/catches.{json,md}` (`testbotpro catches`). The generated files are ordinary
+   Vitest and Playwright specs: commit them and they run in your normal test command, whether or not
+   testbotpro is installed.
+
+<details>
+<summary>Running the CLI steps manually</summary>
 
 ```bash
 # 0. Optional: scaffold a draft spec from the public signature (no key)
 testbotpro spec --impl src/clamp.ts --unit clamp --out specs/clamp.md
-```
 
-The draft proposes only what the signature and the docstring reveal, and it files everything under
-the weakest headings. Promote the claims that matter to `## Should` or `## Acceptance criteria`,
-since only those carry enough authority to fail a build, and add the acceptance criteria from your
-plan or issue. Then run the pipeline:
-
-```bash
 # 1. Plan: build spec + façade requests (no key)
 testbotpro plan --unit clamp --impl src/clamp.ts --spec specs/clamp.md --modes adversarial,property
 
-# 2. Generate: the agent dispatches one clean subagent per request
-testbotpro requests            # list the requests for the agent to fill
+# 2. Generate: dispatch one clean subagent per request
+testbotpro requests
 
 # 3. Judge: run the tests against the real code, triage, report (no key)
 testbotpro judge
 
-# 4. Classify + report: the agent fills verdicts, confidence composes (no key)
+# 4. Classify + report: fill verdicts, compose confidence (no key)
 testbotpro classify --list
 testbotpro report
 ```
 
-**What you end up with.** testbotpro replaces hand-writing tests rather than adding a second suite
-on top of them: your agent writes the spec, a clean subagent writes the tests. The files it produces
-are standard Vitest and Playwright specs, so once you commit them they run in your normal test
-command and in CI like anything else you wrote, whether or not testbotpro is installed. If you
-already have a suite, these join it.
+</details>
 
-Findings land in `.testbotpro/work/findings.{md,json,sarif}`. Every gate-worthy finding `report`
-confirms also lands in `.testbotpro/work/catches.{json,md}`, a persistent, append-only log across runs,
-so `testbotpro catches` always shows the running tally of bugs your regular test suite never ran. See
-[`skills/testbotpro/SKILL.md`](skills/testbotpro/SKILL.md) for the full agent flow, [`harness/claude/README.md`](harness/claude/README.md)
-for the exact subagent dispatch, and [`HOWITWORKS.md`](HOWITWORKS.md) for what each step is doing and
-why.
+See [`skills/testbotpro/SKILL.md`](skills/testbotpro/SKILL.md) for the full agent flow,
+[`harness/claude/README.md`](harness/claude/README.md) for the exact subagent dispatch, and
+[`HOWITWORKS.md`](HOWITWORKS.md) for what each step is doing and why.
 
 ## CLI reference
 
@@ -270,9 +272,10 @@ why.
 
 ## Leaderboard
 
-The benchmark measures every claim on known-buggy code; generation never sees the implementation.
+The benchmark measures every claim on known-buggy code; spec-only modes never see the implementation.
 `testbotpro benchmark` renders the two views below. Numbers are from a pinned run on the 13-unit
-`ts-mini` corpus, provider `anthropic`, model `claude-opus-4-8`, measured 2026-06-11.
+[`ts-mini`](benchmark/corpus/ts-mini) corpus, provider `anthropic`, model `claude-opus-4-8`, measured
+2026-06-11.
 
 **Bug-catch** (`testbotpro benchmark --corpus ts-mini`):
 
@@ -280,13 +283,15 @@ The benchmark measures every claim on known-buggy code; generation never sees th
 |------|-------|-------------|----------------|--------------------|
 | adversarial | 13 | 13 | **100%** | 99% |
 | property | 13 | 13 | **100%** | 99% |
-| baseline | 13 | 0 | **0%** | 62% |
+| keep-passing control (code only, no spec) | 13 | 0 | **0%** | 62% |
 
-The story: spec-only adversarial and property tests caught the injected bug in **every** unit while
-staying faithful to the correct code (99% of their tests pass on the *correct* implementation). The
-baseline (the conventional "write tests against the code, keep the ones that pass" approach) caught
-**none** of the bugs, and its 62% spec-fidelity shows why: more than a third of its tests fail on the
-correct code, because they baked the bug into the oracle.
+Without ever reading the implementation, spec-only adversarial and property tests caught the injected
+bug in **every** unit while staying faithful to the correct code (99% of their tests pass on the
+*correct* implementation). The `keep-passing control` (`baseline` mode in `prompts/baseline-impl-aware.md`)
+reads only `buggy.ts` without a spec and keeps tests that pass, modeling automated coverage
+generators from the 2024 filtered-generation study rather than a coding agent working from a spec. By
+construction it catches 0/13 bugs, and its 62% spec-fidelity shows the real cost: 38% of its passing
+assertions fail on the correct implementation because they baked the bugs in.
 
 **Mutation score** (`testbotpro benchmark --corpus ts-mini --mutation`):
 
@@ -294,15 +299,36 @@ correct code, because they baked the bug into the oracle.
 |------|-------|---------------------|--------------------|
 | adversarial | 13 | **95%** | 99% |
 | property | 13 | **88%** | 99% |
-| baseline | 13 | 96% | 100% |
+| control (from correct code) | 13 | 96% | 100% |
 
 Each correct source is mutated into many labeled variants (Stryker by default, a zero-dependency
 built-in engine as a fallback); a mutant is "killed" when a test that passes on the correct code fails
 on it. The spec-only adversarial suite kills **95%** of mutants while staying faithful to the correct
-code. Unlike the bug-catch view, the baseline scores well here: in mutation mode it is generated from
-the *correct* source, so there is no planted bug for it to encode. That is the point of having both
-views: mutation score measures absolute thoroughness, while the bug-catch table measures the thing
-that matters in practice, catching a real bug the author already shipped.
+code, nearly matching the 96% score of a suite written directly from the correct source.
+
+<details>
+<summary>Per-unit breakdown (13 units + Stryker mutation scores)</summary>
+
+Each cell shows **bug-catching tests / total tests · spec-fidelity** on the correct code.
+
+| unit | adversarial | property | keep-passing control | Stryker mutants (adversarial) |
+|------|-------------|----------|----------------------|-------------------------------|
+| [`capitalize`](benchmark/corpus/ts-mini/capitalize) | 4/22 caught · 96% | 4/9 caught · 100% | 0/9 · 67% | 7/7 (100%) |
+| [`chunk`](benchmark/corpus/ts-mini/chunk) | 9/19 caught · 100% | 6/10 caught · 100% | 0/9 · 78% | 13/14 (93%) |
+| [`clamp`](benchmark/corpus/ts-mini/clamp) | 7/20 caught · 100% | 4/11 caught · 100% | 0/7 · 86% | 7/9 (78%) |
+| [`gcd`](benchmark/corpus/ts-mini/gcd) | 14/16 caught · 100% | 10/16 caught · 100% | 0/7 · 14% | 5/5 (100%) |
+| [`isLeapYear`](benchmark/corpus/ts-mini/is-leap-year) | 6/21 caught · 100% | 2/7 caught · 100% | 0/5 · 80% | 15/15 (100%) |
+| [`isPowerOfTwo`](benchmark/corpus/ts-mini/is-power-of-two) | 2/33 caught · 97% | 2/11 caught · 82% | 0/5 · 80% | 13/13 (100%) |
+| [`median`](benchmark/corpus/ts-mini/median) | 4/18 caught · 100% | 2/11 caught · 100% | 0/7 · 71% | 16/17 (94%) |
+| [`mod`](benchmark/corpus/ts-mini/mod) | 26/75 caught · 100% | 5/11 caught · 100% | 0/6 · 67% | 4/4 (100%) |
+| [`range`](benchmark/corpus/ts-mini/range) | 9/13 caught · 100% | 5/10 caught · 100% | 0/5 · 20% | 6/6 (100%) |
+| [`slugify`](benchmark/corpus/ts-mini/slugify) | 6/16 caught · 100% | 3/11 caught · 100% | 0/9 · 67% | 8/11 (73%) |
+| [`truncate`](benchmark/corpus/ts-mini/truncate) | 7/14 caught · 100% | 3/7 caught · 100% | 0/7 · 43% | 8/8 (100%) |
+| [`uniq`](benchmark/corpus/ts-mini/uniq) | 5/18 caught · 100% | 4/10 caught · 100% | 0/8 · 63% | 7/7 (100%) |
+| [`wordCount`](benchmark/corpus/ts-mini/word-count) | 4/17 caught · 100% | 6/13 caught · 100% | 0/8 · 75% | 8/8 (100%) |
+| **Total / mean (13)** | **13/13 (100%) · 99%** | **13/13 (100%) · 99%** | **0/13 (0%) · 62%** | **117/124 (95% mean)** |
+
+</details>
 
 Reproduce with `testbotpro benchmark --corpus ts-mini` (add `--mutation` for the second table) and an
 `ANTHROPIC_API_KEY` (about $2 to $3 per view at the Opus tier). The run records the provider and model in
