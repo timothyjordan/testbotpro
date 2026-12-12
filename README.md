@@ -116,6 +116,8 @@ Install the [agent skill](https://github.com/timothyjordan/testbotpro/blob/main/
 npx testbotpro install
 ```
 
+After installing, run `/testbotpro init` in your coding agent (or ask `"run testbotpro init"` in agents without slash commands). Your agent inspects your existing `AGENTS.md` / `CLAUDE.md` (and global rules), recommends whether to place the rules in the repo or globally and where to merge them, and optionally sets up the post-change stop hook.
+
 Pass `-g` (`npx testbotpro -g install` or `npx testbotpro install -g`) to also install the `testbotpro` CLI globally via `npm install -g testbotpro` and install the skill globally across your coding agents:
 
 ```bash
@@ -158,8 +160,7 @@ instead of best-effort, layer on as much of the following as you want.
 
 ### 1. Recommended agent rules
 
-Drop these into your agent's rules file (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, or the equivalent) so
-the agent invokes the `testbotpro` skill instead of hand-writing tests:
+Run `/testbotpro init` in your coding agent to inspect your `AGENTS.md` / `CLAUDE.md`, recommend repo vs. global placement, and wire these rules automatically (plus optionally set up the post-change hook below). Or drop them into your agent's rules file (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, or the equivalent) manually so the agent invokes the `testbotpro` skill instead of hand-writing tests:
 
 ```markdown
 ## Testing
@@ -249,10 +250,12 @@ a provider to generate and classify tests instead.)
    npx testbotpro install
    ```
 
-2. **Wire it into `AGENTS.md` or `CLAUDE.md`** using the 4-line `## Testing` rule above so your
-   agent runs testbotpro automatically after implementing a plan or code change (or add the optional
-   post-change hook). You can also trigger it on demand in chat: ask your agent to *"use testbotpro to
-   adversarially test the functions I changed in this branch."*
+2. **Run `/testbotpro init` in your coding agent** (or ask `"run testbotpro init"` in agents
+   without slash commands). Your agent inspects your existing `AGENTS.md` / `CLAUDE.md`, recommends
+   whether to add the 4-line `## Testing` rule in the repo or globally, applies it after your
+   confirmation, and optionally sets up the post-change stop hook. You can also trigger testbotpro
+   on demand in chat: ask your agent to *"use testbotpro to adversarially test the functions I
+   changed in this branch."*
 
 3. **Approve the spec, then let the clean subagent run.** Your agent drafts a `spec.md` from your
    plan, task, PR or issue, declared types, and docstrings (never the implementation body) and shows

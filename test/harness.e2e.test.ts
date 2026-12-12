@@ -152,6 +152,7 @@ describe('CLI E2E: install and skill npx-skills shim (offline stubbed PATH)', ()
       env: { PATH: `${stub.binDir}:${process.env.PATH ?? ''}` },
     });
     expect(res.code, res.stderr).toBe(0);
+    expect(res.stdout).toContain('/testbotpro init');
     expect(stub.readCalls()).toEqual([
       {
         cmd: 'npx',
@@ -175,6 +176,7 @@ describe('CLI E2E: install and skill npx-skills shim (offline stubbed PATH)', ()
         env: { PATH: `${stub.binDir}:${process.env.PATH ?? ''}` },
       });
       expect(res.code, res.stderr).toBe(0);
+      expect(res.stdout).toContain('/testbotpro init');
       expect(stub.readCalls()).toEqual([
         { cmd: 'npm', args: ['install', '-g', 'testbotpro'] },
         {
@@ -197,6 +199,7 @@ describe('CLI E2E: install and skill npx-skills shim (offline stubbed PATH)', ()
         env: { PATH: `${stub.binDir}:${process.env.PATH ?? ''}` },
       });
       expect(res.code, res.stderr).toBe(0);
+      expect(res.stdout).toContain('/testbotpro init');
       expect(stub.readCalls()).toEqual([
         {
           cmd: 'npx',
@@ -224,12 +227,15 @@ describe('CLI E2E: install and skill npx-skills shim (offline stubbed PATH)', ()
 
     const rem = await runCli(['skill', 'remove', '-g', '-y'], { home: dir, cwd: dir, env });
     expect(rem.code, rem.stderr).toBe(0);
+    expect(rem.stdout).not.toContain('/testbotpro init');
 
     const chk = await runCli(['skill', 'check'], { home: dir, cwd: dir, env });
     expect(chk.code, chk.stderr).toBe(0);
+    expect(chk.stdout).not.toContain('/testbotpro init');
 
     const legacyChk = await runCli(['skill', '--check'], { home: dir, cwd: dir, env });
     expect(legacyChk.code, legacyChk.stderr).toBe(0);
+    expect(legacyChk.stdout).not.toContain('/testbotpro init');
 
     expect(stub.readCalls()).toEqual([
       { cmd: 'npx', args: ['-y', SKILLS_PKG, 'remove', 'testbotpro', '-g', '-y'] },
@@ -272,6 +278,24 @@ describe('CLI E2E: install and skill npx-skills shim (offline stubbed PATH)', ()
       {
         cmd: 'npx',
         args: ['-y', SKILLS_PKG, 'add', 'timothyjordan/testbotpro', '--skill', 'testbotpro', '--copy'],
+      },
+    ]);
+  }, 30_000);
+
+  it('suppresses the post-install prompt when --json is forwarded to testbotpro install', async () => {
+    const dir = join(tmpRoot, 'shim-install-json');
+    const stub = makeStubBin(dir);
+    const res = await runCli(['install', '--json'], {
+      home: dir,
+      cwd: dir,
+      env: { PATH: `${stub.binDir}:${process.env.PATH ?? ''}` },
+    });
+    expect(res.code, res.stderr).toBe(0);
+    expect(res.stdout).not.toContain('/testbotpro init');
+    expect(stub.readCalls()).toEqual([
+      {
+        cmd: 'npx',
+        args: ['-y', SKILLS_PKG, 'add', 'timothyjordan/testbotpro', '--skill', 'testbotpro', '--json'],
       },
     ]);
   }, 30_000);

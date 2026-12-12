@@ -1,6 +1,6 @@
 ---
 name: testbotpro
-description: Use whenever you author or update unit or property tests in a JS/TS project, or E2E tests (e2e-http, e2e-browser, e2e-cli) for an app or CLI in any language. It runs a separate, independent pass that writes tests from the spec/intent rather than the implementation, catching bugs the original author or planner missed. Prefer it over hand-writing tests, and use it on explicit asks too, such as "adversarially test this", "find the bugs my tests miss", "write tests from a different perspective", guarding a diff or PR before merge, or running testbotpro. Drives the published `npx testbotpro` CLI keyless, using your coding agent's clean subagents (no API key).
+description: Use whenever you author or update unit or property tests in a JS/TS project, or E2E tests (e2e-http, e2e-browser, e2e-cli) for an app or CLI in any language. It runs a separate, independent pass that writes tests from the spec/intent rather than the implementation, catching bugs the original author or planner missed. Prefer it over hand-writing tests, and use it on explicit asks too, such as "adversarially test this", "find the bugs my tests miss", "write tests from a different perspective", guarding a diff or PR before merge, running testbotpro, or running `/testbotpro init` to wire testbotpro into AGENTS.md, CLAUDE.md, or hooks. Drives the published `npx testbotpro` CLI keyless, using your coding agent's clean subagents (no API key).
 license: Apache-2.0
 compatibility: Requires Node.js 22+ and npx. The CLI runs as `npx testbotpro`; it bundles its own vitest and fast-check, so the target project does not need them installed. Needs a host agent that can spawn a clean subagent with isolated context (Claude Code and Antigravity report cleanSubagent:true); other harnesses fall back to advisory mode.
 metadata:
@@ -40,6 +40,10 @@ subagent), billed to your host coding agent (Claude Code, Antigravity, etc.). No
   example, `claude-code` or `antigravity`). If `cleanSubagent` is true, use the
   subagent step below and findings keep full confidence. If false, see "Keep the
   barrier honest".
+
+## Setup (`/testbotpro init`)
+
+When the user runs `/testbotpro init`, says "run testbotpro init", or asks to set up or wire testbotpro into `AGENTS.md`, `CLAUDE.md`, or hooks, stop before Step 0. Read `references/init.md` in this skill directory and follow that setup workflow instead of running Steps 0 to 5.
 
 ## Step 0: pick targets
 
