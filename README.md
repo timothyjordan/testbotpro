@@ -437,13 +437,19 @@ first use when analytics is active. On the website (`testbotpro.dev`), analytics
 browser's Do Not Track (`navigator.doNotTrack`) and Global Privacy Control
 (`navigator.globalPrivacyControl`) settings.
 
-## Contributing
+## Contributing & Community
 
-Want to contribute or add unit and property testing support for another language (Python, Go, Rust, Ruby, etc.)? See [**CONTRIBUTING.md**](https://github.com/timothyjordan/testbotpro/blob/main/CONTRIBUTING.md) for local setup, the `LanguageAdapter` interface (`src/languages/`), the shared conformance test suite, and the PR checklist.
+Want to contribute or add unit and property testing support for another language (Python, Go, Rust, Ruby, etc.)? See [**CONTRIBUTING.md**](https://github.com/timothyjordan/testbotpro/blob/main/CONTRIBUTING.md) for local setup, the `LanguageAdapter` interface (`src/languages/`), the shared conformance test suite, Conventional Commit expectations, and the PR checklist.
+
+- **Governance:** [GOVERNANCE.md](https://github.com/timothyjordan/testbotpro/blob/main/GOVERNANCE.md) (maintainer model, decision process, and path to area/adapter maintainership)
+- **Support & Q&A:** [SUPPORT.md](https://github.com/timothyjordan/testbotpro/blob/main/SUPPORT.md) and [GitHub Discussions](https://github.com/timothyjordan/testbotpro/discussions)
+- **Code of Conduct:** [CODE_OF_CONDUCT.md](https://github.com/timothyjordan/testbotpro/blob/main/CODE_OF_CONDUCT.md)
+- **Security Policy:** [SECURITY.md](https://github.com/timothyjordan/testbotpro/blob/main/SECURITY.md) (private vulnerability reporting)
+- **Changelog:** [CHANGELOG.md](https://github.com/timothyjordan/testbotpro/blob/main/CHANGELOG.md)
 
 ## License
 
-Apache-2.0, with an all-permissive dependency graph. Mutation testing uses **Stryker (Apache-2.0)**
+Apache-2.0 (see [LICENSE](https://github.com/timothyjordan/testbotpro/blob/main/LICENSE) and [NOTICE](https://github.com/timothyjordan/testbotpro/blob/main/NOTICE)), with an all-permissive dependency graph. Mutation testing uses **Stryker (Apache-2.0)**
 by default, with a zero-dependency built-in operator engine as a fallback so the default works with
 no extra install. Engines are pluggable through a generic interface, so you can point testbotpro at
 any engine you install yourself; testbotpro never bundles a copyleft-licensed tool.
