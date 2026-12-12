@@ -119,6 +119,16 @@ describe('skill packaging', () => {
     expect(skillText).toContain('references/init.md');
   });
 
+  it('documents expanded absolute paths and executable git hooks in references/init.md', () => {
+    const initDoc = readFileSync(
+      fileURLToPath(new URL('../skills/testbotpro/references/init.md', import.meta.url)),
+      'utf8',
+    );
+    expect(initDoc).toMatch(/absolute path/i);
+    expect(initDoc).toContain('#!/bin/sh');
+    expect(initDoc).toContain('chmod +x');
+  });
+
   it('keeps SKILL.md frontmatter YAML-valid for strict parsers like npx skills', () => {
     const block = frontmatterBlock(skillText);
     expect(block.length).toBeGreaterThan(0);
