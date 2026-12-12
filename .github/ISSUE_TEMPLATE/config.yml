@@ -3,6 +3,12 @@ contact_links:
   - name: Security vulnerability report
     url: https://github.com/timothyjordan/testbotpro/security/advisories/new
     about: Report a security vulnerability privately instead of opening a public issue.
+  - name: Questions and Discussions
+    url: https://github.com/timothyjordan/testbotpro/discussions
+    about: Ask usage questions, share ideas, or discuss new language adapters before opening an issue.
+  - name: Support guide
+    url: https://github.com/timothyjordan/testbotpro/blob/main/SUPPORT.md
+    about: Find the right channel for questions, bug reports, and security issues.
   - name: Documentation
     url: https://testbotpro.dev
     about: Read guides, CLI reference, and architecture docs for testbotpro.
