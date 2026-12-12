@@ -98,7 +98,15 @@
         </div>
 
         <h3 class="sub">2. Wire it into AGENTS.md or CLAUDE.md</h3>
-        <p class="muted-note">Add a short rule to your repo's agent instructions so your agent runs testbotpro automatically after implementing a plan or feature. (See <a href="#activate">How it activates</a> for an optional post-change hook.)</p>
+        <p class="muted-note">Right after install, run <code>/testbotpro init</code> in your coding agent (or ask <em>"run testbotpro init"</em> in agents without slash commands). Your agent inspects your existing <code>AGENTS.md</code> / <code>CLAUDE.md</code>, recommends repo vs. global placement and where to merge the rules, and optionally sets up the post-change stop hook.</p>
+        <div class="cli" data-copy>
+          <div class="cli__bar">
+            <span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span>
+            <span class="terminal__title">coding agent</span>
+          </div>
+          <pre class="cli__body"><code>/testbotpro init</code></pre>
+        </div>
+        <p class="muted-note">Prefer to add the rule manually? Copy these four lines into <code>AGENTS.md</code> or <code>CLAUDE.md</code> (see <a href="#activate">How it activates</a> for manual hook setup):</p>
         <div class="cli" data-copy>
           <div class="cli__bar">
             <span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span>
@@ -230,7 +238,7 @@
         </div>
 
         <h3 class="sub">1. Agent rules</h3>
-        <p class="muted-note">Drop these into <code>AGENTS.md</code>, <code>CLAUDE.md</code>, <code>.cursorrules</code>, or the equivalent.</p>
+        <p class="muted-note">Run <code>/testbotpro init</code> in your coding agent to inspect your rules files and add these automatically, or drop them into <code>AGENTS.md</code>, <code>CLAUDE.md</code>, <code>.cursorrules</code>, or the equivalent manually.</p>
         <div class="cli" data-copy>
           <div class="cli__bar"><span class="cli__dot cli__dot--m"></span><span class="cli__dot cli__dot--c"></span><span class="cli__dot"></span><span class="terminal__title">rules file</span></div>
           <pre class="cli__body"><code>## Testing

@@ -26,9 +26,17 @@ npx testbotpro install
 
 ### 2. Wire it into AGENTS.md or CLAUDE.md
 
-Add a short rule to your repo's agent instructions so your agent runs testbotpro
-automatically after implementing a plan or feature (or add the optional post-change hook under
-How it activates):
+Right after install, run `/testbotpro init` in your coding agent (or ask `"run testbotpro init"`
+in agents without slash commands). Your agent inspects your existing `AGENTS.md` / `CLAUDE.md`,
+recommends repo vs. global placement and where to merge the rules, and optionally sets up the
+post-change stop hook:
+
+```text
+/testbotpro init
+```
+
+Prefer to add the rule manually? Copy these four lines into `AGENTS.md` or `CLAUDE.md` (see
+How it activates below for manual hook setup):
 
 ```markdown
 ## Testing
@@ -103,7 +111,9 @@ To make the authoring pass reliable instead of best-effort, layer on as much as 
 
 ### 1. Agent rules
 
-Drop these into your agent's rules file (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, or the equivalent):
+Run `/testbotpro init` in your coding agent to inspect your rules files and add these
+automatically, or drop them into your agent's rules file (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`,
+or the equivalent) manually:
 
 ```markdown
 ## Testing
