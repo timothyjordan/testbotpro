@@ -85,8 +85,8 @@ jobs:
           DISPATCH_TAG: ${{ inputs.tag }}
         run: |
           PKG_VERSION=$(node -p "require('./package.json').version")
-          if [ "$DISPATCH_TAG" != "v$PKG_VERSION" ]; then
-            echo "Dispatched tag '$DISPATCH_TAG' does not match package.json version 'v$PKG_VERSION'" >&2
+          if [ "$DISPATCH_TAG" != "v$PKG_VERSION" ] && [ "$DISPATCH_TAG" != "testbotpro-v$PKG_VERSION" ]; then
+            echo "Dispatched tag '$DISPATCH_TAG' does not match package.json version (expected 'v$PKG_VERSION' or legacy 'testbotpro-v$PKG_VERSION')" >&2
             exit 1
           fi
 

@@ -3,12 +3,55 @@ import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const WORKFLOWS_DIR = resolve(import.meta.dirname, '..', '.github', 'workflows');
+const ACTION_YML_PATH = resolve(import.meta.dirname, '..', 'action.yml');
 
 function loadWorkflows(): Array<{ name: string; content: string }> {
   return readdirSync(WORKFLOWS_DIR)
     .filter((f) => f.endsWith('.yml') || f.endsWith('.yaml'))
     .sort()
     .map((name) => ({ name, content: readFileSync(join(WORKFLOWS_DIR, name), 'utf8') }));
+}
+
+function extractUsesRefs(content: string): string[] {
+  return content
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith('- uses:') || line.startsWith('uses:'))
+    .map((line) => (line.replace(/^-?\s*uses:\s*/, '').split('#')[0] ?? '').trim());
+}
+
+function assertNoInlineInputsInRunBlocks(name: string, content: string): void {
+  const lines = content.split('\n');
+  let inRunBlock = false;
+  let runIndent = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? '';
+    const runMatch = /^(\s*)(?:-\s+)?run:\s*(.*)$/.exec(line);
+    if (runMatch) {
+      const inlineBody = (runMatch[2] ?? '').trim();
+      if (/^[|>][+-]?$/.test(inlineBody)) {
+        inRunBlock = true;
+        runIndent = (runMatch[1] ?? '').length;
+      } else {
+        expect(inlineBody, `${name}:${i + 1} interpolates inputs in run`).not.toMatch(
+          /\$\{\{\s*(?:github\.event\.)?inputs\./,
+        );
+        inRunBlock = false;
+      }
+      continue;
+    }
+    if (inRunBlock) {
+      if (line.trim() === '') continue;
+      const indent = (/^(\s*)/.exec(line)?.[1] ?? '').length;
+      if (indent <= runIndent) {
+        inRunBlock = false;
+      } else {
+        expect(line, `${name}:${i + 1} interpolates inputs in run block`).not.toMatch(
+          /\$\{\{\s*(?:github\.event\.)?inputs\./,
+        );
+      }
+    }
+  }
 }
 
 function hasScopedPermissions(content: string): boolean {
@@ -54,24 +97,23 @@ function hasScopedPermissions(content: string): boolean {
 describe('GitHub Actions workflow hardening (TJ-2225)', () => {
   it('pins every external action to a 40-character commit SHA', () => {
     for (const { name, content } of loadWorkflows()) {
-      const usesLines = content
-        .split('\n')
-        .map((line) => line.trim())
-        .filter((line) => line.startsWith('- uses:') || line.startsWith('uses:'));
-      expect(usesLines.length, `${name} should declare at least one action`).toBeGreaterThan(0);
-      for (const line of usesLines) {
-        const ref = (line.replace(/^-?\s*uses:\s*/, '').split('#')[0] ?? '').trim();
+      const refs = extractUsesRefs(content);
+      expect(refs.length, `${name} should declare at least one action`).toBeGreaterThan(0);
+      for (const ref of refs) {
         if (ref.startsWith('./')) continue;
-        expect(ref, `${name}: ${ref} must be pinned to a 40-char commit SHA`).toMatch(/@[0-9a-f]{40}$/);
+        expect(ref, `${name}: ${ref} must be pinned to a 40-char commit SHA`).toMatch(
+          /@[0-9a-f]{40}$/,
+        );
       }
     }
   });
 
   it('declares top-level permissions or per-job permissions on every job', () => {
     for (const { name, content } of loadWorkflows()) {
-      expect(hasScopedPermissions(content), `${name} must declare top-level permissions or permissions on every job`).toBe(
-        true,
-      );
+      expect(
+        hasScopedPermissions(content),
+        `${name} must declare top-level permissions or permissions on every job`,
+      ).toBe(true);
     }
 
     const unguardedSecondJob = [
@@ -90,37 +132,7 @@ describe('GitHub Actions workflow hardening (TJ-2225)', () => {
 
   it('never interpolates workflow_dispatch inputs directly inside run blocks', () => {
     for (const { name, content } of loadWorkflows()) {
-      const lines = content.split('\n');
-      let inRunBlock = false;
-      let runIndent = 0;
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i] ?? '';
-        const runMatch = /^(\s*)(?:-\s+)?run:\s*(.*)$/.exec(line);
-        if (runMatch) {
-          const inlineBody = (runMatch[2] ?? '').trim();
-          if (inlineBody === '|' || inlineBody === '>' || inlineBody === '|-' || inlineBody === '>-') {
-            inRunBlock = true;
-            runIndent = (runMatch[1] ?? '').length;
-          } else {
-            expect(inlineBody, `${name}:${i + 1} interpolates inputs in run`).not.toMatch(
-              /\$\{\{\s*(?:github\.event\.)?inputs\./,
-            );
-            inRunBlock = false;
-          }
-          continue;
-        }
-        if (inRunBlock) {
-          if (line.trim() === '') continue;
-          const indent = (/^(\s*)/.exec(line)?.[1] ?? '').length;
-          if (indent <= runIndent) {
-            inRunBlock = false;
-          } else {
-            expect(line, `${name}:${i + 1} interpolates inputs in run block`).not.toMatch(
-              /\$\{\{\s*(?:github\.event\.)?inputs\./,
-            );
-          }
-        }
-      }
+      assertNoInlineInputsInRunBlocks(name, content);
     }
   });
 
@@ -128,5 +140,41 @@ describe('GitHub Actions workflow hardening (TJ-2225)', () => {
     const publish = loadWorkflows().find((w) => w.name === 'publish.yml');
     expect(publish).toBeDefined();
     expect(publish!.content).not.toMatch(/npm@latest/);
+  });
+});
+
+describe('Composite action hardening (TJ-2258)', () => {
+  it('never interpolates inputs directly inside run blocks in action.yml', () => {
+    const content = readFileSync(ACTION_YML_PATH, 'utf8');
+    assertNoInlineInputsInRunBlocks('action.yml', content);
+
+    for (const [envVar, inputKey] of [
+      ['INPUT_TARGETS', 'targets'],
+      ['INPUT_PROVIDER', 'provider'],
+      ['INPUT_WORK', 'work'],
+      ['INPUT_REPRODUCE', 'reproduce'],
+      ['INPUT_GATE_CONFIDENCE', 'gate-confidence'],
+    ] as const) {
+      expect(content).toContain(`${envVar}: \${{ inputs.${inputKey} }}`);
+      expect(content).toContain(`"$${envVar}"`);
+    }
+  });
+
+  it('pins github/codeql-action/upload-sarif and all external actions to a 40-char commit SHA in action.yml', () => {
+    const content = readFileSync(ACTION_YML_PATH, 'utf8');
+    const refs = extractUsesRefs(content);
+    const uploadSarifRefs = refs.filter((ref) =>
+      ref.startsWith('github/codeql-action/upload-sarif@'),
+    );
+    expect(
+      uploadSarifRefs.length,
+      'action.yml must use github/codeql-action/upload-sarif',
+    ).toBeGreaterThan(0);
+    for (const ref of refs) {
+      if (ref.startsWith('./')) continue;
+      expect(ref, `action.yml: ${ref} must be pinned to a 40-char commit SHA`).toMatch(
+        /@[0-9a-f]{40}$/,
+      );
+    }
   });
 });

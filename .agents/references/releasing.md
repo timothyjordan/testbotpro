@@ -15,7 +15,7 @@ Releases are automated by `release-please` and npm Trusted Publishing (OIDC) in 
 
 ## Escape hatch (republish after infra failure)
 
-If `release-please` tagged a release (for example `v0.8.0`) but the npm publish step failed due to a transient outage, trigger the `publish` workflow manually via `workflow_dispatch` in GitHub Actions and pass `tag: v0.8.0`. The workflow checks out `refs/tags/<tag>`, verifies `package.json` matches the tag, runs all checks, and publishes that exact tagged commit.
+If `release-please` tagged a release (standard `v<version>`, for example `v0.8.0`) but the npm publish step failed due to a transient outage, trigger the `publish` workflow manually via `workflow_dispatch` in GitHub Actions and pass `tag: v0.8.0` (legacy component-prefixed `testbotpro-v<version>` tags are also accepted on manual dispatch). The workflow checks out `refs/tags/<tag>`, verifies `package.json` matches the tag, runs all checks, and publishes that exact tagged commit.
 
 ## Runtime version source
 

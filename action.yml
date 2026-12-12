@@ -23,16 +23,22 @@ runs:
   steps:
     # Run testbotpro. Capture failure rather than aborting, so SARIF still uploads.
     - shell: bash
+      env:
+        INPUT_TARGETS: ${{ inputs.targets }}
+        INPUT_PROVIDER: ${{ inputs.provider }}
+        INPUT_WORK: ${{ inputs.work }}
+        INPUT_REPRODUCE: ${{ inputs.reproduce }}
+        INPUT_GATE_CONFIDENCE: ${{ inputs.gate-confidence }}
       run: |
         npx --yes testbotpro@latest run \
-          --targets "${{ inputs.targets }}" \
-          --provider "${{ inputs.provider }}" \
-          --work "${{ inputs.work }}" \
-          --reproduce "${{ inputs.reproduce }}" \
-          --gate-confidence "${{ inputs.gate-confidence }}" \
+          --targets "$INPUT_TARGETS" \
+          --provider "$INPUT_PROVIDER" \
+          --work "$INPUT_WORK" \
+          --reproduce "$INPUT_REPRODUCE" \
+          --gate-confidence "$INPUT_GATE_CONFIDENCE" \
           || echo "TESTBOTPRO_BLOCKED=1" >> "$GITHUB_ENV"
     # Surface every finding inline on the PR via code scanning (runs even on block).
-    - uses: github/codeql-action/upload-sarif@v3
+    - uses: github/codeql-action/upload-sarif@bd1677e6543e453c6fa94c1e3b3227af5a7d69d6 # v3
       if: always()
       with:
         sarif_file: ${{ inputs.work }}/findings.sarif

@@ -15,8 +15,8 @@ Cassette-futurism × outrun × synthwave. Committed dark, neon, precise. Full sy
 - `assets/emblem-2.svg`: active mark only (shield + sunset + grid + visor). Used for the
   site favicon and navbar emblem.
 - `assets/emblem.svg`: earlier mark-only variant.
-- `assets/banner.svg`: wide horizontal banner used in `README.md` and `og:image` social
-  previews.
+- `assets/banner.svg`: wide horizontal banner used in `README.md`.
+- `assets/og-banner.png`: `1200x630` PNG social card used for `og:image` and `twitter:image` previews.
 - `assets/logo-draft.png`: the original AI draft. Reference and hero art only, not the
   primary mark.
 - Clear space: keep at least the shield's half-width clear on all sides. Don't recolor the

@@ -1,14 +1,14 @@
 {
   "name": "testbotpro",
   "version": "0.8.0",
-  "description": "Adversarial testing suite: a separate pass that writes unit + E2E tests from an independent, spec-only perspective to catch bugs the author/planner missed.",
+  "description": "Adversarial testing agent: runs a keyless, spec-only clean-subagent pass that writes unit, property, and E2E tests to catch bugs your coding agent's tests miss.",
   "license": "Apache-2.0",
   "type": "module",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/timothyjordan/testbotpro.git"
   },
-  "homepage": "https://github.com/timothyjordan/testbotpro#readme",
+  "homepage": "https://testbotpro.dev",
   "bugs": {
     "url": "https://github.com/timothyjordan/testbotpro/issues"
   },
@@ -59,9 +59,19 @@
     "test-generation",
     "mutation-testing",
     "property-based-testing",
+    "vitest",
+    "playwright",
+    "e2e",
+    "black-box",
+    "spec",
     "llm",
     "agent",
-    "claude"
+    "ai-agents",
+    "claude",
+    "cursor",
+    "codex",
+    "antigravity",
+    "copilot"
   ],
   "packageManager": "pnpm@11.1.2",
   "dependencies": {
