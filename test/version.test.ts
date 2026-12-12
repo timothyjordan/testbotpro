@@ -119,11 +119,14 @@ describe('skill packaging', () => {
     expect(skillText).toContain('references/init.md');
   });
 
-  it('documents expanded absolute paths and executable git hooks in references/init.md', () => {
+  it('documents expanded absolute paths, scoped global hook paths, and executable git hooks in references/init.md', () => {
     const initDoc = readFileSync(
       fileURLToPath(new URL('../skills/testbotpro/references/init.md', import.meta.url)),
       'utf8',
     );
+    expect(initDoc).toMatch(/For a repo hook:/);
+    expect(initDoc).toMatch(/For a global hook:/);
+    expect(initDoc).toMatch(/never point at a repo-relative `node_modules\/` path/i);
     expect(initDoc).toMatch(/absolute path/i);
     expect(initDoc).toContain('#!/bin/sh');
     expect(initDoc).toContain('chmod +x');
