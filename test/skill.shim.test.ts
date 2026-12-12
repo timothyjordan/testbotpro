@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildSkillsArgs,
+  formatPostInstallPrompt,
   formatWindowsCommand,
   normalizeSkillAction,
   resolveSkillInvocation,
   runInstallShim,
   runSkillShim,
+  shouldPrintPostInstallPrompt,
   SKILLS_PKG,
   type CommandRunner,
 } from '../src/skill/shim.js';
@@ -226,11 +228,16 @@ describe('runInstallShim', () => {
 describe('runSkillShim', () => {
   it('delegates directly to npx skills without calling npm even when global is true', async () => {
     const calls: { cmd: string; args: string[] }[] = [];
+    const logs: string[] = [];
     const run: CommandRunner = async (cmd, args) => {
       calls.push({ cmd, args });
       return 0;
     };
-    const code = await runSkillShim('install', { global: true, agent: ['antigravity'] }, { run });
+    const code = await runSkillShim(
+      'install',
+      { global: true, agent: ['antigravity'] },
+      { run, log: (m) => logs.push(m) },
+    );
     expect(code).toBe(0);
     expect(calls).toEqual([
       {
@@ -248,5 +255,82 @@ describe('runSkillShim', () => {
         ],
       },
     ]);
+    expect(logs.join('\n')).toContain('/testbotpro init');
+  });
+
+  it('logs the post-install prompt for add on exit 0, and suppresses it for non-install actions, --json, and non-zero exits', async () => {
+    const runOk: CommandRunner = async () => 0;
+    const runFail: CommandRunner = async () => 1;
+
+    const addLogs: string[] = [];
+    expect(await runSkillShim('add', {}, { run: runOk, log: (m) => addLogs.push(m) })).toBe(0);
+    expect(addLogs.join('\n')).toContain('/testbotpro init');
+
+    const jsonLogs: string[] = [];
+    expect(
+      await runSkillShim('add', { extraArgs: ['--json'] }, { run: runOk, log: (m) => jsonLogs.push(m) }),
+    ).toBe(0);
+    expect(jsonLogs).toEqual([]);
+
+    const failLogs: string[] = [];
+    expect(await runSkillShim('install', {}, { run: runFail, log: (m) => failLogs.push(m) })).toBe(1);
+    expect(failLogs).toEqual([]);
+
+    for (const action of ['remove', 'uninstall', 'check', 'update', 'list'] as const) {
+      const actionLogs: string[] = [];
+      expect(await runSkillShim(action, {}, { run: runOk, log: (m) => actionLogs.push(m) })).toBe(0);
+      expect(actionLogs).toEqual([]);
+    }
+  });
+});
+
+describe('post-install prompt', () => {
+  it('prints only for install/add actions and suppresses when --json is passed', () => {
+    expect(shouldPrintPostInstallPrompt('install', {})).toBe(true);
+    expect(shouldPrintPostInstallPrompt('add', {})).toBe(true);
+    expect(shouldPrintPostInstallPrompt('install', { extraArgs: ['--json'] })).toBe(false);
+    expect(shouldPrintPostInstallPrompt('add', { extraArgs: ['--json=true'] })).toBe(false);
+    for (const action of ['remove', 'uninstall', 'check', 'update', 'list'] as const) {
+      expect(shouldPrintPostInstallPrompt(action, {})).toBe(false);
+    }
+  });
+
+  it('includes /testbotpro init, chat fallback, AGENTS.md/CLAUDE.md, and optional stop hook', () => {
+    const text = formatPostInstallPrompt();
+    expect(text).toContain('/testbotpro init');
+    expect(text).toContain('run testbotpro init');
+    expect(text).toContain('AGENTS.md');
+    expect(text).toContain('CLAUDE.md');
+    expect(text).toMatch(/stop hook/i);
+  });
+
+  it('logs the post-install prompt from runInstallShim only on exit 0 without --json', async () => {
+    const runOk: CommandRunner = async () => 0;
+    const runNpxFail: CommandRunner = async (cmd) => (cmd === 'npx' ? 2 : 0);
+    const runNpmFail: CommandRunner = async (cmd) => (cmd === 'npm' ? 1 : 0);
+
+    const localLogs: string[] = [];
+    expect(await runInstallShim({}, { run: runOk, log: (m) => localLogs.push(m) })).toBe(0);
+    expect(localLogs.join('\n')).toContain('/testbotpro init');
+
+    const globalLogs: string[] = [];
+    expect(await runInstallShim({ global: true }, { run: runOk, log: (m) => globalLogs.push(m) })).toBe(0);
+    expect(globalLogs.join('\n')).toContain('/testbotpro init');
+
+    const npxFailLogs: string[] = [];
+    expect(await runInstallShim({}, { run: runNpxFail, log: (m) => npxFailLogs.push(m) })).toBe(2);
+    expect(npxFailLogs.join('\n')).not.toContain('/testbotpro init');
+
+    const npmFailLogs: string[] = [];
+    expect(
+      await runInstallShim({ global: true }, { run: runNpmFail, log: (m) => npmFailLogs.push(m) }),
+    ).toBe(1);
+    expect(npmFailLogs.join('\n')).not.toContain('/testbotpro init');
+
+    const jsonLogs: string[] = [];
+    expect(
+      await runInstallShim({ extraArgs: ['--json'] }, { run: runOk, log: (m) => jsonLogs.push(m) }),
+    ).toBe(0);
+    expect(jsonLogs.join('\n')).not.toContain('/testbotpro init');
   });
 });

@@ -190,14 +190,44 @@ export function spawnCommand(cmd: string, args: string[]): Promise<number> {
   });
 }
 
+/** Return true when the post-install `/testbotpro init` next-step prompt should be printed. */
+export function shouldPrintPostInstallPrompt(
+  action: SkillShimAction,
+  opts: SkillShimOptions,
+): boolean {
+  if (action !== 'install' && action !== 'add') return false;
+  const extra = opts.extraArgs ?? [];
+  return !extra.some((arg) => arg === '--json' || arg.startsWith('--json='));
+}
+
+/** Format the post-install next-step guidance shown after installing the skill. */
+export function formatPostInstallPrompt(): string {
+  return [
+    '',
+    'Next step: wire testbotpro into your agent rules so it runs automatically.',
+    'In your coding agent, run:',
+    '',
+    '  /testbotpro init',
+    '',
+    '(Or ask: "run testbotpro init" in agents without slash commands.)',
+    'This inspects your AGENTS.md / CLAUDE.md, recommends repo vs. global placement,',
+    'and optionally sets up the post-change stop hook.',
+  ].join('\n');
+}
+
 /** Delegate `testbotpro skill [action]` directly to `npx -y skills ...`. */
 export async function runSkillShim(
   action: SkillShimAction,
   opts: SkillShimOptions,
-  deps: { run?: CommandRunner } = {},
+  deps: { run?: CommandRunner; log?: (msg: string) => void } = {},
 ): Promise<number> {
   const run = deps.run ?? spawnCommand;
-  return run('npx', buildSkillsArgs(action, opts));
+  const log = deps.log ?? ((m: string) => console.log(m));
+  const code = await run('npx', buildSkillsArgs(action, opts));
+  if (code === 0 && shouldPrintPostInstallPrompt(action, opts)) {
+    log(formatPostInstallPrompt());
+  }
+  return code;
 }
 
 /**
@@ -220,5 +250,9 @@ export async function runInstallShim(
     log(`Installed ${NAME} globally. Installing the agent skill...`);
   }
 
-  return run('npx', buildSkillsArgs('install', opts));
+  const code = await run('npx', buildSkillsArgs('install', opts));
+  if (code === 0 && shouldPrintPostInstallPrompt('install', opts)) {
+    log(formatPostInstallPrompt());
+  }
+  return code;
 }
