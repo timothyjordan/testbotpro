@@ -1,4 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { NAME, VERSION } from '../src/version.js';
@@ -17,6 +18,24 @@ const localSkillText = readFileSync(
   fileURLToPath(new URL('../.agents/skills/testbotpro/SKILL.md', import.meta.url)),
   'utf8',
 );
+
+const canonicalHookText = readFileSync(
+  fileURLToPath(new URL('../harness/claude/hooks/stop-testbotpro.mjs', import.meta.url)),
+  'utf8',
+);
+
+function listRelativeFiles(rootDir: string, prefix = ''): string[] {
+  const results: string[] = [];
+  for (const entry of readdirSync(rootDir, { withFileTypes: true })) {
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) {
+      results.push(...listRelativeFiles(join(rootDir, entry.name), rel));
+    } else if (entry.isFile()) {
+      results.push(rel);
+    }
+  }
+  return results.sort();
+}
 
 describe('version', () => {
   it('reads name and version from package.json (no drift)', () => {
@@ -64,8 +83,40 @@ describe('skill packaging', () => {
     expect(existsSync(fileURLToPath(new URL('../SKILL.md', import.meta.url)))).toBe(false);
   });
 
-  it('keeps skills/testbotpro/SKILL.md and .agents/skills/testbotpro/SKILL.md identical', () => {
+  it('keeps skills/testbotpro/ and .agents/skills/testbotpro/ byte-identical across all files', () => {
+    const publishedDir = fileURLToPath(new URL('../skills/testbotpro', import.meta.url));
+    const localDir = fileURLToPath(new URL('../.agents/skills/testbotpro', import.meta.url));
+    const publishedFiles = listRelativeFiles(publishedDir);
+    const localFiles = listRelativeFiles(localDir);
+
+    expect(publishedFiles).toEqual([
+      'SKILL.md',
+      'references/init.md',
+      'scripts/stop-testbotpro.mjs',
+    ]);
+    expect(localFiles).toEqual(publishedFiles);
     expect(localSkillText).toBe(skillText);
+
+    for (const rel of publishedFiles) {
+      const pubContent = readFileSync(join(publishedDir, rel), 'utf8');
+      const locContent = readFileSync(join(localDir, rel), 'utf8');
+      expect(locContent, `.agents/skills/testbotpro/${rel} drifted from skills/testbotpro/${rel}`).toBe(
+        pubContent,
+      );
+    }
+  });
+
+  it('keeps bundled skills/testbotpro/scripts/stop-testbotpro.mjs byte-identical to harness hook', () => {
+    const bundledHook = readFileSync(
+      fileURLToPath(new URL('../skills/testbotpro/scripts/stop-testbotpro.mjs', import.meta.url)),
+      'utf8',
+    );
+    expect(bundledHook).toBe(canonicalHookText);
+  });
+
+  it('routes /testbotpro init in SKILL.md to references/init.md', () => {
+    expect(skillText).toContain('/testbotpro init');
+    expect(skillText).toContain('references/init.md');
   });
 
   it('keeps SKILL.md frontmatter YAML-valid for strict parsers like npx skills', () => {
