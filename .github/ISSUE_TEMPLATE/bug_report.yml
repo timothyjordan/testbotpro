@@ -1,0 +1,66 @@
+name: Bug report
+description: Report a bug in testbotpro, its CLI, test modes, or documentation.
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. If this is a security vulnerability, please submit a [private security advisory](https://github.com/timothyjordan/testbotpro/security/advisories/new) instead of a public issue.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: A concise summary of what went wrong.
+      placeholder: Briefly describe the bug.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Surface / mode
+      description: Which testbotpro mode or surface does this affect?
+      options:
+        - adversarial
+        - property
+        - e2e-http
+        - e2e-browser
+        - e2e-cli
+        - cli / install / skill
+        - site / docs
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction steps
+      description: Exact commands, spec snippets, or minimal files needed to reproduce the issue.
+      placeholder: |
+        1. Run `npx testbotpro ...`
+        2. Observe ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: Expected vs actual behavior
+      description: Explain what you expected to happen and what actually happened (include error logs if relevant).
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Provide versions and platform details.
+      value: |
+        - testbotpro version:
+        - Node.js version:
+        - OS:
+        - Host coding agent (for example Claude Code, Cursor, Codex, Antigravity, or standalone CLI):
+    validations:
+      required: true

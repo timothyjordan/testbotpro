@@ -75,9 +75,7 @@ describe('release tag format alignment (TJ-2259)', () => {
     expect(releasePleaseConfig['include-v-in-tag']).toBe(true);
     expect(releasePleaseConfig['include-component-in-tag']).toBe(false);
     expect(releasePleaseConfig.packages?.['.']?.['include-component-in-tag']).not.toBe(true);
-    if (releasePleaseConfig['last-release-sha'] !== undefined) {
-      expect(releasePleaseConfig['last-release-sha']).toMatch(/^[0-9a-f]{40}$/);
-    }
+    expect(releasePleaseConfig['last-release-sha']).toBeUndefined();
   });
 
   it('accepts v$PKG_VERSION and legacy testbotpro-v$PKG_VERSION in publish.yml', () => {

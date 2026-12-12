@@ -1,0 +1,46 @@
+name: Feature or language adapter request
+description: Propose a new feature, CLI improvement, documentation update, or language adapter.
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If you are proposing or planning to implement a **new language adapter**, please review [`CONTRIBUTING.md`](https://github.com/timothyjordan/testbotpro/blob/main/CONTRIBUTING.md) first. All contributions and dependencies must follow the Apache-2.0 license and must not import, bundle, name, or recommend copyleft-licensed tools or dependencies.
+
+  - type: dropdown
+    id: request_type
+    attributes:
+      label: Request type
+      description: Choose the category that best fits this request.
+      options:
+        - Feature / CLI improvement
+        - New language adapter
+        - Documentation / site
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem statement
+      description: What problem are you trying to solve, or what gap does this fill?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the behavior, CLI flags, adapter design, or documentation changes you have in mind.
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Links, target language tooling (unit/property test libraries), or alternatives considered.
+    validations:
+      required: false
