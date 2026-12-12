@@ -5,6 +5,26 @@ All notable changes to testbotpro are documented here. The format is based on
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). New release entries are
 generated automatically from Conventional Commits by `release-please`.
 
+## [0.9.0](https://github.com/timothyjordan/testbotpro/compare/v0.8.0...v0.9.0) (2026-12-12)
+
+
+### Features
+
+* **languages:** add LanguageAdapter architecture, conformance suite, and CONTRIBUTING.md (TJ-2149) ([#76](https://github.com/timothyjordan/testbotpro/issues/76)) ([56851b9](https://github.com/timothyjordan/testbotpro/commit/56851b9f467c5ddfed6137c1aa1939055ab23d52))
+* **telemetry,site:** add CLI session/engagement params and site copy_command tracking (TJ-2229) ([#88](https://github.com/timothyjordan/testbotpro/issues/88)) ([8259dbe](https://github.com/timothyjordan/testbotpro/commit/8259dbe3985e0670cf339d4c29cb8d34bf42be22))
+
+
+### Bug Fixes
+
+* benchmark summaries, telemetry safety, config deduplication, and unit tests (TJ-2224) ([#82](https://github.com/timothyjordan/testbotpro/issues/82)) ([cd75665](https://github.com/timothyjordan/testbotpro/commit/cd75665df16b687c045d4e4aa44bd13127a0d078))
+* harden dotenv loading, vitest triage, run classify, and judge cap (TJ-2219) ([#79](https://github.com/timothyjordan/testbotpro/issues/79)) ([9c314fd](https://github.com/timothyjordan/testbotpro/commit/9c314fd389c1dd9ddd64f145c73eca0ebb3b07a5))
+* **pipeline,cli:** harden path containment, state integrity, and CLI validation (TJ-2222) ([#80](https://github.com/timothyjordan/testbotpro/issues/80)) ([0cb2d53](https://github.com/timothyjordan/testbotpro/commit/0cb2d5383292f8d45dab1957cd6598a3aeab5133))
+* preserve E2E import specifiers, Behavior heading authority, and DNT/GPC privacy (TJ-2220) ([#78](https://github.com/timothyjordan/testbotpro/issues/78)) ([2e33897](https://github.com/timothyjordan/testbotpro/commit/2e338977de227ba6010154f22a4bcaa5eda0d6ab))
+* **sandbox,report,hooks:** harden facade, Playwright fallback, SARIF notes, and stop hook (TJ-2223) ([#83](https://github.com/timothyjordan/testbotpro/issues/83)) ([4386be9](https://github.com/timothyjordan/testbotpro/commit/4386be99d57b7254cae844bbcbcf0b61132506f3))
+* **sandbox:** harden subprocess env, timeouts, signal exits, temp cleanup, and E2E URL hygiene (TJ-2221) ([#81](https://github.com/timothyjordan/testbotpro/issues/81)) ([596b782](https://github.com/timothyjordan/testbotpro/commit/596b782cb8cb3d22ce9cc8fca05a150efea89880))
+* **site:** replace Partytown with deferred same-origin GA4 loader ([#87](https://github.com/timothyjordan/testbotpro/issues/87)) ([e38a373](https://github.com/timothyjordan/testbotpro/commit/e38a373184d42d034f7714133fa29fae41823456))
+* **skill:** move SKILL.md to skills/testbotpro, fix YAML frontmatter, and add skills-lock.json (TJ-2226) ([#85](https://github.com/timothyjordan/testbotpro/issues/85)) ([879af9a](https://github.com/timothyjordan/testbotpro/commit/879af9a9bb6974f20a732bb23d1b43a8bc90a316))
+
 ## [0.8.0](https://github.com/timothyjordan/testbotpro/compare/testbotpro-v0.7.0...testbotpro-v0.8.0) (2026-12-07)
 
 
