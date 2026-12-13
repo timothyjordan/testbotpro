@@ -5,6 +5,19 @@ All notable changes to testbotpro are documented here. The format is based on
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). New release entries are
 generated automatically from Conventional Commits by `release-please`.
 
+## [0.10.0](https://github.com/timothyjordan/testbotpro/compare/v0.9.0...v0.10.0) (2026-12-13)
+
+
+### Features
+
+* prompt for /testbotpro init after install and add init setup flow (TJ-2278) ([#93](https://github.com/timothyjordan/testbotpro/issues/93)) ([25089ce](https://github.com/timothyjordan/testbotpro/commit/25089cebd6f12cdb115091a0e850300a4bb4d1e1))
+
+
+### Bug Fixes
+
+* **install:** hand off global self-upgrade and pin [@latest](https://github.com/latest) in install docs (TJ-2320) ([#110](https://github.com/timothyjordan/testbotpro/issues/110)) ([896a9f6](https://github.com/timothyjordan/testbotpro/commit/896a9f6530d68010010fdd77d76d354f37b951ac))
+* **site:** eliminate FOUC/FOUT and layout reflow on page switches (TJ-2316) ([#109](https://github.com/timothyjordan/testbotpro/issues/109)) ([d714fc7](https://github.com/timothyjordan/testbotpro/commit/d714fc772e9067a0d75636b0a8ae514f497e10b4))
+
 ## [0.9.0](https://github.com/timothyjordan/testbotpro/compare/v0.8.0...v0.9.0) (2026-12-12)
 
 
