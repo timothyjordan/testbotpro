@@ -52,7 +52,10 @@ function assertNoRemovedFlags(tokens: string[]): void {
 /** Reject removed legacy flags and `--check`/`--dry-run` on `testbotpro install`. */
 export function assertValidInstallArgs(extraArgs: string[]): void {
   assertNoRemovedFlags(extraArgs);
-  const checkFlag = extraArgs.find((t) => t === '--check' || t === '--dry-run');
+  const checkFlag = extraArgs.find((t) => {
+    const flag = t.split('=')[0];
+    return flag === '--check' || flag === '--dry-run';
+  });
   if (checkFlag) {
     throw new Error(
       `flag "${checkFlag}" is not supported on "testbotpro install" (use "testbotpro skill check" instead)`,
@@ -230,24 +233,47 @@ export async function runSkillShim(
   return code;
 }
 
+/** Build the argument list passed to the newly installed `testbotpro` binary after `npm install -g`. */
+export function buildGlobalHandoffArgs(opts: SkillShimOptions): string[] {
+  const agentFlags = (opts.agent ?? []).flatMap((a) => ['-a', a]);
+  const extra = opts.extraArgs ?? [];
+  return ['skill', 'install', '-g', ...agentFlags, ...(opts.yes ? ['-y'] : []), ...extra];
+}
+
+function isEnoentError(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && (err as { code?: unknown }).code === 'ENOENT';
+}
+
 /**
  * Delegate `testbotpro install` to `npx -y skills add timothyjordan/testbotpro --skill testbotpro`.
  * When `opts.global` is true (`testbotpro -g install` or `testbotpro install -g`), runs
- * `npm install -g testbotpro` first and aborts without installing the skill if that fails.
+ * `npm install -g testbotpro` first, aborts if that fails, and hands off skill installation to
+ * the newly installed `testbotpro skill install -g ...` binary (falling back to `npx` only if
+ * `testbotpro` is not on `PATH`).
  */
 export async function runInstallShim(
   opts: SkillShimOptions,
-  deps: { run?: CommandRunner; log?: (msg: string) => void } = {},
+  deps: { run?: CommandRunner; log?: (msg: string) => void; platform?: NodeJS.Platform } = {},
 ): Promise<number> {
   assertValidInstallArgs(opts.extraArgs ?? []);
   const run = deps.run ?? spawnCommand;
   const log = deps.log ?? ((m: string) => console.log(m));
+  const platform = deps.platform ?? process.platform;
 
   if (opts.global) {
     log(`Installing ${NAME} globally (npm install -g ${NAME})...`);
     const npmCode = await run('npm', ['install', '-g', NAME]);
     if (npmCode !== 0) return npmCode;
     log(`Installed ${NAME} globally. Installing the agent skill...`);
+
+    try {
+      const handoffCode = await run(NAME, buildGlobalHandoffArgs(opts));
+      if (!(handoffCode === 9009 && platform === 'win32')) {
+        return handoffCode;
+      }
+    } catch (err) {
+      if (!isEnoentError(err)) throw err;
+    }
   }
 
   const code = await run('npx', buildSkillsArgs('install', opts));

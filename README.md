@@ -113,15 +113,15 @@ for the in-agent flow below.
 Install the [agent skill](https://github.com/timothyjordan/testbotpro/blob/main/skills/testbotpro/SKILL.md) with one command (delegates to `npx skills add timothyjordan/testbotpro --skill testbotpro` across Claude Code, Antigravity, Cursor, Codex, GitHub Copilot, Gemini CLI, and more, and works in read-only VMs without touching global npm directories):
 
 ```bash
-npx testbotpro install
+npx testbotpro@latest install
 ```
 
 After installing, run `/testbotpro init` in your coding agent (or ask `"run testbotpro init"` in agents without slash commands). Your agent inspects your existing `AGENTS.md` / `CLAUDE.md` (and global rules), recommends whether to place the rules in the repo or globally and where to merge them, and optionally sets up the post-change stop hook.
 
-Pass `-g` (`npx testbotpro -g install` or `npx testbotpro install -g`) to also install the `testbotpro` CLI globally via `npm install -g testbotpro` and install the skill globally across your coding agents:
+Pass `-g` (`npx testbotpro@latest -g install` or `npx testbotpro@latest install -g`) to also install the `testbotpro` CLI globally via `npm install -g testbotpro` and install the skill globally across your coding agents:
 
 ```bash
-npx testbotpro -g install
+npx testbotpro@latest -g install
 ```
 
 You can also manage the skill directly with `testbotpro skill` (or `npx skills` directly), forwarding `-g`, `-a <agent>`, `-y`, and any extra `npx skills` flags:
@@ -247,7 +247,7 @@ a provider to generate and classify tests instead.)
 1. **Install the skill once** (Node >= 22, pass `-g` to install globally):
 
    ```bash
-   npx testbotpro install
+   npx testbotpro@latest install
    ```
 
 2. **Run `/testbotpro init` in your coding agent** (or ask `"run testbotpro init"` in agents

@@ -57,5 +57,5 @@ rewrite the findings.
 
 `testbotpro install` and `testbotpro skill` delegate to `npx -y skills add timothyjordan/testbotpro --skill testbotpro`:
 
-- **Project or read-only VM install:** Run `npx testbotpro install` (or `npx testbotpro skill -g -y` for a persistent user-level install without running `npm install -g`).
-- **Desktop global CLI + skill install:** Run `npx testbotpro -g install` to install the CLI globally (`npm install -g testbotpro`) and install the skill globally.
+- **Project or read-only VM install:** Run `npx testbotpro@latest install` (or `npx testbotpro skill -g -y` for a persistent user-level install without running `npm install -g`).
+- **Desktop global CLI + skill install:** Run `npx testbotpro@latest -g install` to install the CLI globally (`npm install -g testbotpro`) and install the skill globally.

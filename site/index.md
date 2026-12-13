@@ -100,8 +100,8 @@ calling a model provider directly (`run`, `generate`, `classify` without `--list
 `benchmark`), never for the in-agent flow.
 
 ```bash
-npx testbotpro install      # install the agent skill via npx skills
-npx testbotpro -g install   # global CLI (npm i -g) + global skill
+npx testbotpro@latest install      # install the agent skill via npx skills
+npx testbotpro@latest -g install   # global CLI (npm i -g) + global skill
 npx testbotpro --help
 ```
 

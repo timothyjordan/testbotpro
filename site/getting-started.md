@@ -21,7 +21,7 @@ One command adds the `testbotpro` skill via `npx skills` across Claude Code, Ant
 Cursor, Codex, GitHub Copilot, Gemini CLI, and more (pass `-g` to install globally):
 
 ```bash
-npx testbotpro install
+npx testbotpro@latest install
 ```
 
 ### 2. Wire it into AGENTS.md or CLAUDE.md
@@ -182,8 +182,8 @@ Powered by `npx skills` across Claude Code, Antigravity, Cursor, Codex, GitHub C
 Gemini CLI, Windsurf, and more:
 
 ```bash
-npx testbotpro install             # install the skill via npx skills
-npx testbotpro -g install          # global CLI (npm i -g) + global skill
+npx testbotpro@latest install      # install the skill via npx skills
+npx testbotpro@latest -g install   # global CLI (npm i -g) + global skill
 npx testbotpro skill check         # check for skill updates
 ```
 
