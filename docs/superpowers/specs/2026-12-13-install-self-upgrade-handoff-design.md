@@ -67,6 +67,7 @@ Update `runInstallShim(opts, deps)`:
 Update install snippets in:
 
 - `README.md` (`npx testbotpro install`, `npx testbotpro -g install`, `npx testbotpro install -g`)
+- `harness/antigravity/README.md` (`npx testbotpro install`, `npx testbotpro -g install`)
 - `site/index.html` (hero install box)
 - `site/getting-started.html` (header install box, Step 1 install box, Step 3 CLI reference)
 - `site/index.md` (`Install` section)
@@ -83,5 +84,5 @@ Re-run `pnpm site:agents` and verify `pnpm site:agents:check` and `pnpm check:ag
 5. When `testbotpro` is not found on `PATH` (`ENOENT` error on any platform, or exit code `9009` on `win32`), `runInstallShim` falls back to `npx` with `buildSkillsArgs('install', opts)` and prints the post-install prompt on exit `0` unless `--json` is set.
 6. Non-`ENOENT` errors from invoking `testbotpro` propagate without falling back to `npx`.
 7. Local installs (`global` false/omitted) remain unchanged: skip `npm` and `testbotpro`, invoke `npx` directly, and print the post-install prompt on exit `0` unless `--json` is set.
-8. All user-facing install snippets in `README.md`, `site/index.html`, `site/getting-started.html`, `site/index.md`, and `site/getting-started.md` use `npx testbotpro@latest`.
+8. All user-facing install snippets in `README.md`, `harness/antigravity/README.md`, `site/index.html`, `site/getting-started.html`, `site/index.md`, and `site/getting-started.md` use `npx testbotpro@latest`.
 9. `pnpm lint`, `pnpm typecheck`, `pnpm test:unit`, `pnpm site:agents:check`, and `pnpm check:agent-readability` all pass.
