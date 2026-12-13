@@ -3,6 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#120a26">
+  <style>html{background:#120a26;color:#eef0ff}</style>
   <title>How it works · testbotpro</title>
   <meta name="description" content="The chain from spec to CI gate: how testbotpro keeps the test oracle out of the code under test, how a test that cheated gets caught, and how a finding earns the right to fail a build.">
 
@@ -27,6 +30,10 @@
   <meta name="twitter:image:alt" content="Test Bot Pro: adversarial testing agent. Tests your agent can't fake. Separate, adversarial, spec-only tests written by a clean subagent. npx testbotpro install.">
 
   <link rel="icon" href="/assets/emblem-2.svg" type="image/svg+xml">
+  <link rel="preload" href="/assets/fonts/chakra-petch-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/chakra-petch-600.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/assets/fonts/fonts.css">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/site.css">
@@ -38,7 +45,7 @@
 
   <header class="nav">
     <a class="nav__brand" href="/">
-      <img src="/assets/emblem-2.svg" alt="" aria-hidden="true">
+      <img src="/assets/emblem-2.svg" width="28" height="32" alt="" aria-hidden="true">
       <span class="nav__wordmark">testbotpro</span>
       <span class="badge-alpha nav__alpha">Alpha</span>
     </a>
