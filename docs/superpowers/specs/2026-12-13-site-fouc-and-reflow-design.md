@@ -30,9 +30,9 @@ Measured on `https://testbotpro.dev` in headless Chromium:
 ### 1. Explicit `Cache-Control` headers (`site/_headers`)
 Add mutually exclusive `Cache-Control` rules while keeping HTML pages on default revalidation (`max-age=0, must-revalidate`) and keeping the strict CSP intact (`scripts/site/inject-analytics.mjs` continues to relax the single `Content-Security-Policy` header cleanly):
 
-- `/assets/fonts/*.woff2`: `Cache-Control: public, max-age=31536000, immutable`
-- `/assets/fonts/fonts.css`, `/styles.css`, `/site.css`, `/main.js`, `/scene.js`, `/analytics.js`: `Cache-Control: public, max-age=600, stale-while-revalidate=86400`
-- `/assets/*.svg`, `/assets/*.webp`, `/assets/*.png`: `Cache-Control: public, max-age=86400, stale-while-revalidate=604800`
+- `/assets/fonts/*.woff2`: `Cache-Control: public, max-age=31536000, immutable` (replacing a font file requires a new filename)
+- `/assets/fonts/fonts.css`, `/styles.css`, `/site.css`, `/main.js`, `/scene.js`, `/analytics.js`: `Cache-Control: public, max-age=300, stale-while-revalidate=600`
+- `/assets/*.svg`, `/assets/*.webp`, `/assets/*.png`: `Cache-Control: public, max-age=3600, stale-while-revalidate=86400`
 
 ### 2. Font preloading, `font-display: fallback`, and metric-matched fallbacks (`site/assets/fonts/fonts.css`, `site/styles.css`, `site/*.html`)
 - Preload the 4 self-hosted `.woff2` files in `<head>` of `index.html`, `getting-started.html`, and `how-it-works.html` with `rel="preload" as="font" type="font/woff2" crossorigin`.
@@ -52,9 +52,9 @@ Add mutually exclusive `Cache-Control` rules while keeping HTML pages on default
 - Give `.cli__bar` a consistent `min-height: 3.1rem` and `padding: 0.55em 0.9em` so injecting `<button class="copy">` or loading JetBrains Mono never changes its height.
 - Pin `.cli__bar .copy` with `line-height: 1.25`, `padding: 0.25em 0.6em`, `min-width: 5.5rem`, and `text-align: center` so toggling `"copy"` / `"copied"` never resizes or shifts the button.
 
-### 5. Pre-paint scripting styles and zero-flash scroll reveals (`site/site.css`, `site/main.js`)
-- Add `@media (scripting: enabled)` rules for `.tabs__list` (`display: flex`) and `html:not(.js) .tabs__panel[hidden]` (collapsed to zero height with a 2.5 s CSS `@keyframes` failsafe that expands all panels and collapses `.tabs__list` if `/main.js` fails to load or execute) alongside the `html.js` rules, so tabbed layout renders with zero reflow before first paint while staying readable both when JS is disabled and when `/main.js` is blocked.
-- Apply `@media (scripting: enabled)` to the `.hero` entrance animation selectors so hero elements never flash visible before animating.
+### 5. Pre-paint hero choreography, strict no-JS tab fallback, and zero-flash scroll reveals (`site/site.css`, `site/main.js`)
+- Keep `.tabs__list` and `.tabs__panel[hidden]` strictly gated on `html.js` (so if JS is disabled or `/main.js` is blocked, all four hook panels stay visible and readable with no inert tab buttons and no timeout race on slow networks).
+- Apply `@media (prefers-reduced-motion: no-preference) and (scripting: enabled)` to the `.hero` entrance animation selectors so hero elements start animating on frame 0 without flashing visible first (and always end at `opacity: 1`).
 - In `site/main.js`, before adding `html.js` to `document.documentElement`, synchronously add `.in` to any `[data-reveal]`, `.pipe`, or `.bars` element whose top is already within the current viewport (wrapped defensively so non-DOM test stubs or layout errors never block `html.js`, copy buttons, or tabs), so above-the-fold sections never flash hidden and back.
 
 ## Acceptance Criteria
@@ -63,4 +63,4 @@ Add mutually exclusive `Cache-Control` rules while keeping HTML pages on default
 - Cold-cache Slow 4G loads on desktop (1440x900) and mobile (390x844) across `/`, `/getting-started`, and `/how-it-works` reduce CLS to `< 0.01` (target `0.000`) with zero `.cli__bar` height jump and zero tab collapse reflow.
 - No-JS behavior stays intact: tabs expand all panels and `[data-reveal]` content renders visible without JS.
 - Existing site contracts stay green: `pnpm check:agent-readability`, `pnpm site:agents:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test:unit` (including `test/site-tabs.test.ts`, `test/site-social-meta.test.ts`, and `test/analytics/site-copy-tracking.test.ts`).
-- Automated regression test verifies the anti-FOUC/reflow invariants (headers, preloads, fallback `@font-face` metrics, color-scheme/background hints, `<img>` dimensions, `.cli__bar` min-height, and `@media (scripting: enabled)` tab rules).
+- Automated regression test verifies the anti-FOUC/reflow invariants (headers, preloads, fallback `@font-face` metrics, color-scheme/background hints, `<img>` dimensions, `.cli__bar` min-height, strict `html.js` tab gating, and hero `@media (scripting: enabled)` choreography).

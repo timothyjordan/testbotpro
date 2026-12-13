@@ -166,22 +166,15 @@ describe('site render stability and anti-FOUC/reflow invariants (TJ-2316)', () =
     }
   });
 
-  it('reserves .cli__bar height, pins .copy width, and gates tabs/hero on @media (scripting: enabled)', () => {
+  it('reserves .cli__bar height, pins .copy width, gates tabs strictly on html.js, and gates hero on scripting', () => {
     expect(STYLES_CSS).toMatch(/\.cli__bar\s*\{[^}]*min-height:\s*\d+(?:\.\d+)?rem;/);
     expect(SITE_CSS).toMatch(/\.cli__bar\s*\{[^}]*min-height:\s*\d+(?:\.\d+)?rem;/);
     expect(SITE_CSS).toMatch(/\.cli__bar\s+\.copy\s*\{[^}]*min-width:\s*\d+(?:\.\d+)?rem;/);
     expect(SITE_CSS).toMatch(/\.cli__bar\s+\.copy\s*\{[^}]*line-height:\s*\d+(?:\.\d+)?;/);
-    const scriptingBlock =
-      /@media\s*\(scripting:\s*enabled\)\s*\{([\s\S]*?)\n\}/.exec(SITE_CSS)?.[1] ?? '';
-    expect(scriptingBlock).toMatch(/\.tabs__list\s*\{\s*display:\s*flex;\s*\}/);
-    expect(scriptingBlock).toMatch(
-      /html:not\(\.js\)\s+\.tabs__panel\[hidden\]\s*\{[^}]*height:\s*0;/,
-    );
-    expect(scriptingBlock).toMatch(/animation:\s*tabs-panel-fallback\b/);
-    expect(scriptingBlock).toMatch(/animation:\s*tabs-list-fallback\b/);
-    expect(SITE_CSS).toMatch(/@keyframes\s+tabs-panel-fallback\s*\{[\s\S]*?height:\s*auto;/);
-    expect(SITE_CSS).toMatch(/@keyframes\s+tabs-list-fallback\s*\{[\s\S]*?height:\s*0;/);
+    expect(SITE_CSS).toMatch(/html\.js\s+\.tabs__list\s*\{\s*display:\s*flex;\s*\}/);
     expect(SITE_CSS).toMatch(/html:not\(\.js\)\s+\.tabs__panel\[hidden\]\s*\{\s*display:\s*block;/);
+    expect(SITE_CSS).toMatch(/html\.js\s+\.tabs__panel\[hidden\]\s*\{\s*display:\s*none;\s*\}/);
+    expect(SITE_CSS).not.toMatch(/@media\s*\(scripting:\s*enabled\)\s*\{[^}]*\.tabs__/);
     expect(SITE_CSS).toMatch(
       /@media\s*\(prefers-reduced-motion:\s*no-preference\)\s*and\s*\(scripting:\s*enabled\)/,
     );

@@ -349,35 +349,3 @@ html.js .tabs__list { display: flex; }
 }
 html:not(.js) .tabs__panel[hidden] { display: block; margin-top: var(--space-sm); }
 html.js .tabs__panel[hidden] { display: none; }
-@media (scripting: enabled) {
-  .tabs__list { display: flex; }
-  html:not(.js) .tabs__list {
-    animation: tabs-list-fallback 0.001s linear 2.5s forwards;
-  }
-  html:not(.js) .tabs__panel[hidden] {
-    display: block;
-    height: 0;
-    margin-top: 0;
-    overflow: hidden;
-    visibility: hidden;
-    animation: tabs-panel-fallback 0.001s linear 2.5s forwards;
-  }
-}
-@keyframes tabs-list-fallback {
-  to {
-    height: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    overflow: hidden;
-    visibility: hidden;
-  }
-}
-@keyframes tabs-panel-fallback {
-  to {
-    height: auto;
-    margin-top: var(--space-sm);
-    overflow: visible;
-    visibility: visible;
-  }
-}

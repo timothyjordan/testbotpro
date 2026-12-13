@@ -6,7 +6,7 @@
 ## Tasks
 
 ### Task 1: Add explicit static-asset `Cache-Control` rules in `site/_headers`
-- Add mutually exclusive `Cache-Control` rules for `/assets/fonts/*.woff2` (`immutable`, 1 year), CSS/JS files (`max-age=600, stale-while-revalidate=86400`), and static images (`/assets/*.svg`, `/assets/*.webp`, `/assets/*.png`, `max-age=86400, stale-while-revalidate=604800`).
+- Add mutually exclusive `Cache-Control` rules for `/assets/fonts/*.woff2` (`immutable`, 1 year, noting font updates require a new filename), CSS/JS files (`max-age=300, stale-while-revalidate=600`), and static images (`/assets/*.svg`, `/assets/*.webp`, `/assets/*.png`, `max-age=3600, stale-while-revalidate=86400`).
 - Keep `/*` security headers and CSP untouched so `scripts/site/inject-analytics.mjs` continues to relax the CSP cleanly.
 - Commit atomically.
 
@@ -27,7 +27,7 @@
 ### Task 4: Reserve `.cli__bar` height, stabilize `.copy` width, and eliminate deferred `html.js` flashes
 - Update `site/styles.css` and `site/site.css`:
   - Set `min-height: 3.1rem` and `padding: 0.55em 0.9em` on `.cli__bar`, and pin `.cli__bar .copy` (`line-height: 1.25; padding: 0.25em 0.6em; min-width: 5.5rem; text-align: center;`).
-  - Add `@media (scripting: enabled)` rules for `.tabs__list`, zero-height `html:not(.js) .tabs__panel[hidden]` with a 2.5 s CSS `@keyframes` failsafe (`tabs-panel-fallback` / `tabs-list-fallback`) if `/main.js` fails to run, and `.hero` entrance animations alongside existing `html.js` rules.
+  - Keep `.tabs__list` and `.tabs__panel[hidden]` strictly gated on `html.js` so all four panels stay visible if JS is disabled or `/main.js` is blocked, and gate `.hero` entrance animations on `@media (prefers-reduced-motion: no-preference) and (scripting: enabled)`.
 - Update `site/main.js`:
   - Before adding `html.js` to `document.documentElement`, synchronously add `.in` to any `[data-reveal], .pipe, .bars` elements already intersecting the initial viewport (wrapped defensively so non-DOM test stubs or errors never block tabs/copy setup).
 - Commit atomically.

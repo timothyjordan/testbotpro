@@ -20,33 +20,34 @@
 # Cache static assets so page-to-page switches hit the browser cache instead of
 # revalidating CSS, JS, and self-hosted fonts over the network. HTML pages keep
 # Cloudflare's default revalidation so content updates go live immediately.
+# Font binaries are immutable; replacing a font file requires a new filename.
 /assets/fonts/*.woff2
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/fonts/fonts.css
-  Cache-Control: public, max-age=600, stale-while-revalidate=86400
+  Cache-Control: public, max-age=300, stale-while-revalidate=600
 
 /styles.css
-  Cache-Control: public, max-age=600, stale-while-revalidate=86400
+  Cache-Control: public, max-age=300, stale-while-revalidate=600
 
 /site.css
-  Cache-Control: public, max-age=600, stale-while-revalidate=86400
+  Cache-Control: public, max-age=300, stale-while-revalidate=600
 
 /main.js
-  Cache-Control: public, max-age=600, stale-while-revalidate=86400
+  Cache-Control: public, max-age=300, stale-while-revalidate=600
 
 /scene.js
-  Cache-Control: public, max-age=600, stale-while-revalidate=86400
+  Cache-Control: public, max-age=300, stale-while-revalidate=600
 
 /analytics.js
-  Cache-Control: public, max-age=600, stale-while-revalidate=86400
+  Cache-Control: public, max-age=300, stale-while-revalidate=600
 
 /assets/*.svg
-  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
 
 /assets/*.webp
-  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
 
 /assets/*.png
-  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
 
