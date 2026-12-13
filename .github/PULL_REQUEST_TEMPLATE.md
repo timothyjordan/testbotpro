@@ -1,10 +1,14 @@
 ## Summary
 
-Describe what this PR changes and why.
+Describe what this PR changes and why. Use a [Conventional Commits](https://www.conventionalcommits.org/) PR title (for example `feat:`, `fix:`, `docs:`, `chore:`), since PRs are squash-merged into `main` and drive automated releases.
 
 ## Linked Issues
 
 Closes #
+
+## AI Assistance
+
+- [ ] No AI tools were used, OR AI assistance was used and I reviewed, tested, and understand every change in this diff (note tools used if applicable).
 
 ## Core Invariants
 

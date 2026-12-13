@@ -87,8 +87,30 @@ When a new language adapter is ready to ship:
 - Update the compatibility sections and tables in `README.md`, `site/index.html`, `site/index.md`, `site/getting-started.html`, `site/getting-started.md`, `site/how-it-works.html`, `site/how-it-works.md`, `skills/testbotpro/SKILL.md`, and `.agents/skills/testbotpro/SKILL.md`.
 - Run `pnpm site:agents` and confirm `pnpm site:agents:check` and `pnpm check:agent-readability` pass.
 
+## Issues and discussions
+
+- Use [GitHub Issues](https://github.com/timothyjordan/testbotpro/issues) for bug reports, feature proposals, and new language adapter plans.
+- Use [GitHub Discussions](https://github.com/timothyjordan/testbotpro/discussions) for usage questions, ideas, and early design feedback (see [`SUPPORT.md`](SUPPORT.md)).
+- References to Linear in [`AGENTS.md`](AGENTS.md) are for internal maintainer tracking only. External contributors do not need Linear access.
+- For governance, decision-making, and the path to area or language-adapter maintainership, see [`GOVERNANCE.md`](GOVERNANCE.md). All participation is covered by [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
+
+## Licensing
+
+By submitting a contribution, you agree that it is licensed under the Apache License, Version 2.0, as defined in Section 5 of [`LICENSE`](LICENSE) (inbound equals outbound; no CLA is required). All code and dependencies must remain Apache-2.0 compatible.
+
+## AI-assisted contributions
+
+Using AI coding agents to help draft code, tests, or documentation is welcome, provided you:
+
+- Disclose AI assistance in the PR description.
+- Review and understand every line in your diff before opening the PR.
+- Run the local checks (`pnpm lint`, `pnpm typecheck`, `pnpm test:unit`) yourself and confirm they pass.
+- Preserve the black-box oracle barrier (never generate tests from implementation bodies).
+
 ## Pull request checklist
 
 - Branch from `main` (never commit directly to `main`).
-- Keep commits atomic and descriptive.
-- Confirm `pnpm lint`, `pnpm typecheck`, and `pnpm test:unit` all pass before opening a PR.
+- Use [Conventional Commits](https://www.conventionalcommits.org/) for your PR title (for example `feat(languages): add python adapter`, `fix(triage): handle empty stderr`, `docs: clarify install steps`). PRs are squash-merged into `main`, and `release-please` computes version bumps and [`CHANGELOG.md`](CHANGELOG.md) entries from squash commit titles.
+- Keep commits atomic and descriptive while iterating.
+- Confirm `pnpm lint`, `pnpm typecheck`, and `pnpm test:unit` all pass before opening a PR (and `pnpm site:agents:check` plus `pnpm check:agent-readability` if you edited `site/`).
+

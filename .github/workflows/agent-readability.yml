@@ -19,6 +19,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # The static site must stay agent-readable: source-of-truth markdown, resolvable
-      # llms.txt / sitemaps, head signals, and no off-host resources.
+      # The static site must stay agent-readable: synced generated artifacts,
+      # source-of-truth markdown, resolvable llms.txt / sitemaps, head signals,
+      # and no off-host resources.
+      - run: pnpm run site:agents:check
       - run: pnpm run check:agent-readability

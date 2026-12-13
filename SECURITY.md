@@ -4,10 +4,10 @@
 
 Security fixes are released for the latest `0.x` minor line. Older versions are not actively maintained.
 
-| Version                | Supported |
-| ---------------------- | --------- |
-| `0.9.x` (latest `0.x`) | Yes       |
-| `< 0.9.0`              | No        |
+| Version | Supported |
+| ------- | --------- |
+| Latest `0.x` minor release (see [`CHANGELOG.md`](CHANGELOG.md) or [Releases](https://github.com/timothyjordan/testbotpro/releases)) | Yes |
+| Older `0.x` releases | No |
 
 ## Reporting a Vulnerability
 
