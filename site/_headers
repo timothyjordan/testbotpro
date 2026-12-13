@@ -16,3 +16,37 @@
 
 /robots.txt
   Content-Type: text/plain; charset=utf-8
+
+# Cache static assets so page-to-page switches hit the browser cache instead of
+# revalidating CSS, JS, and self-hosted fonts over the network. HTML pages keep
+# Cloudflare's default revalidation so content updates go live immediately.
+/assets/fonts/*.woff2
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/fonts/fonts.css
+  Cache-Control: public, max-age=600, stale-while-revalidate=86400
+
+/styles.css
+  Cache-Control: public, max-age=600, stale-while-revalidate=86400
+
+/site.css
+  Cache-Control: public, max-age=600, stale-while-revalidate=86400
+
+/main.js
+  Cache-Control: public, max-age=600, stale-while-revalidate=86400
+
+/scene.js
+  Cache-Control: public, max-age=600, stale-while-revalidate=86400
+
+/analytics.js
+  Cache-Control: public, max-age=600, stale-while-revalidate=86400
+
+/assets/*.svg
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/assets/*.webp
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/assets/*.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
