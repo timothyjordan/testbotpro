@@ -28,7 +28,7 @@ Evaluate a repository's existing agent instruction files, references, and instal
 
 ### Step 1: Run Deterministic Three-Tier Telemetry
 
-Run the `audit` subcommand against `<repo>` and parse its JSON output (`status`, `needsProgressiveDisclosureMigration`, `budgets`, `tier1`, `tier2`, `tier3`, and `findings`).
+Run the `audit` subcommand against `<repo>` and parse its JSON output (`status`, `needsProgressiveDisclosureMigration`, `budgets`, `tier1`, `tier2`, `tier3`, `licensing`, and `findings`).
 
 ### Step 2: Semantic Review of Flagged Files and Sections
 
@@ -39,15 +39,17 @@ Read root `AGENTS.md` (when present) plus any files listed in `tier1.otherAlways
 3. **Package-specific or service-specific conventions (targeting one workspace directory in `tier2.workspacePackages`):** Recommend moving to Tier 2 `<subdir>/AGENTS.md` and adding a 1-line pointer under `## Context map` in root `AGENTS.md`.
 4. **Deep architecture essays, API conventions, database/deployment runbooks, or directory trees (`monolithic-wiki-sections` / `tier1-over-ceiling`):** Recommend extracting to Tier 3 `.agents/references/<slug>.md` (or linking an existing `docs/*` guide in place so public documentation sites under `docs/` stay clean) and replacing with a 1-line `## Context map` pointer in root `AGENTS.md`.
 5. **High always-on skill metadata (`skill-metadata-bloat`):** Inspect `tier2.skills.unfilteredMultiSkillPacks` and recommend narrowing irrelevant framework or platform sub-skills using per-pack `selectedSkills` filtering in `.agents/reporig.json` via `/reporig`.
+6. **Open-source license compatibility and attribution notices (`licensing`):** Check `incompatible-pack-license` (copyleft, ShareAlike, or non-commercial packs vendored into permissive OSS repos where `reporig` modifies `SKILL.md` frontmatter with `metadata.internal: true`), `missing-pack-license` (truly unlicensed packs), `readme-only-pack-license` (README-only declarations without a root `LICENSE` file), and `missing-third-party-notices` (unconfigured, missing, or drifted `.agents/THIRD_PARTY_NOTICES.md` or per-skill notices).
 
 ### Step 3: Present the Three-Tier Context Scorecard
 
 Report results concisely in four parts:
 
 1. **Overall Status:** `healthy`, `needs-recommendations`, or `needs-migration`.
-2. **Tier Telemetry Summary:**
+2. **Tier Telemetry and License Summary:**
    1. **Tier 1 (Always-On):** `AGENTS.md` line/byte count vs `100` target / `130` ceiling, extra always-on root files (`CLAUDE.md`, `.cursorrules`, Copilot/Cursor global rules), broken pointers, and combined always-on token estimate (`tier1.combinedAlwaysOnTokens` = root instructions + skill frontmatter metadata).
    2. **Tier 2 (Scoped / Activated):** Nested `<subdir>/AGENTS.md` files, glob-scoped rule files, and installed skill count (`tier2.skills.installedCount`, `oversizedSkills`).
    3. **Tier 3 (Cold On-Demand):** Managed and custom `.agents/references/*` files and repository `docs/*` guides (calling out any `unindexedDocs` missing from `## Context map`).
-3. **Prioritized Findings and Concrete Migration Plan:** Group findings by severity (`high`, `medium`, `low`) and specify exact before/after actions per section and file (what stays in Tier 1 `AGENTS.md`, what gets deleted as duplicate/stale, what moves to `<subdir>/AGENTS.md`, and what moves to `.agents/references/<slug>.md`).
-4. **Handoff:** Offer to run `/reporig` to apply the recommended Three-Tier Progressive Disclosure updates deterministically with `--dry-run` preview.
+   4. **Licensing and Third-Party Notices:** Detected host license (`licensing.hostLicense.spdx`), notice mode (`licensing.thirdPartyNoticesMode`), notice presence/drift (`licensing.noticesPresent`, `licensing.noticesDrifted`), and any incompatible or missing-license packs (`licensing.packs`).
+3. **Prioritized Findings and Concrete Migration Plan:** Group findings by severity (`high`, `medium`, `low`) and specify exact before/after actions per section, file, and vendored skill pack (what stays in Tier 1 `AGENTS.md`, what gets deleted as duplicate/stale, what moves to `<subdir>/AGENTS.md` or `.agents/references/<slug>.md`, and which packs or third-party notices need updating).
+4. **Handoff:** Offer to run `/reporig` to apply the recommended Three-Tier Progressive Disclosure and third-party license notice updates deterministically with `--dry-run` preview.

@@ -6,6 +6,7 @@ import {
   PR_GATES,
   ISSUE_CADENCES,
   SKILL_PACK_KINDS,
+  THIRD_PARTY_NOTICE_MODES,
   KNOWN_HARNESSES,
   PROVIDER_SLOTS,
 } from './catalog.mjs';
@@ -230,6 +231,16 @@ export function buildConfigFromPreset(presetId, partialOverrides = {}) {
     skills: {
       packs,
       spinePrecedence,
+      thirdPartyNotices: Object.prototype.hasOwnProperty.call(
+        skillsOverrides,
+        'thirdPartyNotices',
+      )
+        ? skillsOverrides.thirdPartyNotices
+        : 'none',
+      ...(Object.prototype.hasOwnProperty.call(skillsOverrides, 'selfLicense') &&
+      skillsOverrides.selfLicense !== undefined
+        ? { selfLicense: structuredClone(skillsOverrides.selfLicense) }
+        : {}),
     },
   };
 }
@@ -625,6 +636,67 @@ export function validateConfig(raw) {
           }
         }
 
+        let normalizedPackLicense = undefined;
+        if (pack.license !== undefined && pack.license !== null) {
+          if (!isPlainObject(pack.license)) {
+            errors.push(`skills.packs[${index}].license must be an object or null.`);
+          } else {
+            if (!isNonEmptyString(pack.license.spdx)) {
+              errors.push(`skills.packs[${index}].license.spdx must be a non-empty string.`);
+            }
+            if (!isNullableString(pack.license.licenseFile)) {
+              errors.push(
+                `skills.packs[${index}].license.licenseFile must be a string or null.`,
+              );
+            }
+            if (!isNullableString(pack.license.noticeFile)) {
+              errors.push(
+                `skills.packs[${index}].license.noticeFile must be a string or null.`,
+              );
+            }
+            if (!isNullableString(pack.license.copyright)) {
+              errors.push(
+                `skills.packs[${index}].license.copyright must be a string or null.`,
+              );
+            }
+            let normalizedUncoveredSkills = undefined;
+            if (pack.license.uncoveredSkills !== undefined) {
+              if (
+                !Array.isArray(pack.license.uncoveredSkills) ||
+                !pack.license.uncoveredSkills.every((s) => isNonEmptyString(s))
+              ) {
+                errors.push(
+                  `skills.packs[${index}].license.uncoveredSkills must be an array of non-empty strings when provided.`,
+                );
+              } else {
+                const uniqueUncovered = [
+                  ...new Set(pack.license.uncoveredSkills.map((s) => s.trim())),
+                ].sort();
+                if (uniqueUncovered.length > 0) {
+                  normalizedUncoveredSkills = uniqueUncovered;
+                }
+              }
+            }
+            if (isNonEmptyString(pack.license.spdx)) {
+              normalizedPackLicense = {
+                spdx: pack.license.spdx.trim(),
+                licenseFile: isNonEmptyString(pack.license.licenseFile)
+                  ? pack.license.licenseFile.trim()
+                  : null,
+                noticeFile: isNonEmptyString(pack.license.noticeFile)
+                  ? pack.license.noticeFile.trim()
+                  : null,
+                copyright: isNonEmptyString(pack.license.copyright)
+                  ? pack.license.copyright.trim()
+                  : null,
+                ...(normalizedUncoveredSkills
+                  ? { uncoveredSkills: normalizedUncoveredSkills }
+                  : {}),
+              };
+            }
+          }
+        }
+
         normalizedPacks.push({
           source: isNonEmptyString(pack.source) ? pack.source.trim() : '',
           url: isNonEmptyString(pack.url) ? pack.url.trim() : '',
@@ -642,6 +714,9 @@ export function validateConfig(raw) {
             : {}),
           ...(normalizedSelectedSkills !== undefined
             ? { selectedSkills: normalizedSelectedSkills }
+            : {}),
+          ...(normalizedPackLicense !== undefined
+            ? { license: normalizedPackLicense }
             : {}),
         });
       });
@@ -702,9 +777,59 @@ export function validateConfig(raw) {
       }
     }
 
+    let normalizedThirdPartyNotices = 'none';
+    if (raw.skills.thirdPartyNotices !== undefined) {
+      if (!THIRD_PARTY_NOTICE_MODES.includes(raw.skills.thirdPartyNotices)) {
+        errors.push(
+          `skills.thirdPartyNotices must be one of: ${THIRD_PARTY_NOTICE_MODES.join(', ')}.`,
+        );
+      } else {
+        normalizedThirdPartyNotices = raw.skills.thirdPartyNotices;
+      }
+    }
+
+    let normalizedSelfLicense = undefined;
+    if (raw.skills.selfLicense !== undefined && raw.skills.selfLicense !== null) {
+      const selfLic = raw.skills.selfLicense;
+      if (!isPlainObject(selfLic)) {
+        errors.push('skills.selfLicense must be an object or null.');
+      } else {
+        if (!isNonEmptyString(selfLic.spdx)) {
+          errors.push('skills.selfLicense.spdx must be a non-empty string.');
+        }
+        if (!isNullableString(selfLic.licenseFile)) {
+          errors.push('skills.selfLicense.licenseFile must be a string or null.');
+        }
+        if (!isNullableString(selfLic.noticeFile)) {
+          errors.push('skills.selfLicense.noticeFile must be a string or null.');
+        }
+        if (!isNullableString(selfLic.copyright)) {
+          errors.push('skills.selfLicense.copyright must be a string or null.');
+        }
+        if (isNonEmptyString(selfLic.spdx)) {
+          normalizedSelfLicense = {
+            spdx: selfLic.spdx.trim(),
+            licenseFile: isNonEmptyString(selfLic.licenseFile)
+              ? selfLic.licenseFile.trim()
+              : null,
+            noticeFile: isNonEmptyString(selfLic.noticeFile)
+              ? selfLic.noticeFile.trim()
+              : null,
+            copyright: isNonEmptyString(selfLic.copyright)
+              ? selfLic.copyright.trim()
+              : null,
+          };
+        }
+      }
+    }
+
     normalizedSkills = {
       packs: normalizedPacks,
       spinePrecedence: normalizedPrecedence,
+      thirdPartyNotices: normalizedThirdPartyNotices,
+      ...(normalizedSelfLicense !== undefined
+        ? { selfLicense: normalizedSelfLicense }
+        : {}),
     };
   }
 

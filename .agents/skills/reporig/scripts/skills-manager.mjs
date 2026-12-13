@@ -6,10 +6,24 @@ import { promisify } from 'node:util';
 import {
   CURATED_SKILLS,
   CURATED_SPINES,
+  RETIRED_PACKS,
   SPINE_STAGES,
   REPORIG_REPO_URL,
+  REPORIG_SELF_LICENSE,
   SELF_SKILL_NAMES,
+  lookupKnownPackEntry,
+  lookupKnownPackLicense,
 } from './catalog.mjs';
+import {
+  THIRD_PARTY_NOTICES_MARKER,
+  THIRD_PARTY_NOTICES_REL_PATH,
+  extractCopyrightLines,
+  identifyLicenseFromText,
+  inspectUpstreamPackLicense,
+  parseThirdPartyNoticesFile,
+  renderThirdPartyNotices,
+  writePerSkillLicenseFiles,
+} from './licenses.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -1701,14 +1715,244 @@ async function resolveLocalGitHeadSha(dirPath) {
   }
 }
 
-async function vendorSelfSkillDirectory(selfSkillDir, skillsRootDir) {
+function readCachedSelfNotice(repoRoot) {
+  const noticesPath = path.join(repoRoot, THIRD_PARTY_NOTICES_REL_PATH);
+  if (!isFile(noticesPath)) {
+    return null;
+  }
+  const existingContent = fs.readFileSync(noticesPath, 'utf8');
+  return (
+    parseThirdPartyNoticesFile(existingContent)?.packSections?.get(
+      'timothyjordan/reporig',
+    ) ?? null
+  );
+}
+
+function inspectLocalSelfLicense(selfSkillDir, options = {}) {
+  const existingSelfLicense = options.existingSelfLicense ?? null;
+  const cachedSelfNotice = options.cachedSelfNotice ?? null;
+  const candidates = [];
+  if (typeof selfSkillDir === 'string' && selfSkillDir.trim().length > 0) {
+    const resolved = path.resolve(selfSkillDir);
+    const parentDir = path.dirname(resolved);
+    const grandParent = path.resolve(resolved, '..', '..');
+    if (
+      path.basename(parentDir) === 'skills' &&
+      path.basename(grandParent) !== '.agents' &&
+      isDirectory(grandParent)
+    ) {
+      candidates.push(grandParent);
+    }
+    if (isDirectory(resolved)) {
+      candidates.push(resolved);
+    }
+  }
+
+  for (const candidateDir of candidates) {
+    const inspected = inspectUpstreamPackLicense(candidateDir, {
+      skillSourceDirs: ['skills/reporig', 'skills/reporig-audit'],
+    });
+    if (inspected.metadata.licenseFile) {
+      return inspected;
+    }
+  }
+
+  if (
+    existingSelfLicense &&
+    typeof existingSelfLicense === 'object' &&
+    (existingSelfLicense.licenseFile || existingSelfLicense.copyright)
+  ) {
+    return {
+      metadata: {
+        spdx: existingSelfLicense.spdx ?? REPORIG_SELF_LICENSE.spdx,
+        licenseFile: existingSelfLicense.licenseFile ?? null,
+        noticeFile: existingSelfLicense.noticeFile ?? null,
+        copyright: existingSelfLicense.copyright ?? null,
+      },
+      licenseText: cachedSelfNotice?.licenseText ?? null,
+      noticeText: cachedSelfNotice?.noticeText ?? null,
+    };
+  }
+
+  if (cachedSelfNotice?.licenseText) {
+    const detectedSpdx = identifyLicenseFromText(cachedSelfNotice.licenseText);
+    return {
+      metadata: {
+        spdx:
+          detectedSpdx !== 'unknown' ? detectedSpdx : REPORIG_SELF_LICENSE.spdx,
+        licenseFile: 'LICENSE',
+        noticeFile: cachedSelfNotice.noticeText ? 'NOTICE' : null,
+        copyright: extractCopyrightLines(cachedSelfNotice.licenseText),
+      },
+      licenseText: cachedSelfNotice.licenseText,
+      noticeText: cachedSelfNotice.noticeText ?? null,
+    };
+  }
+
+  return {
+    metadata: {
+      spdx: existingSelfLicense?.spdx ?? REPORIG_SELF_LICENSE.spdx,
+      licenseFile: null,
+      noticeFile: null,
+      copyright: null,
+    },
+    licenseText: null,
+    noticeText: null,
+  };
+}
+
+export function syncThirdPartyNotices({
+  cwd,
+  config,
+  packs = null,
+  selfLicenseInfo = null,
+  licenseArtifacts = new Map(),
+  selfSkillDir = null,
+} = {}) {
+  const repoRoot = path.resolve(cwd);
+  const mode = config?.skills?.thirdPartyNotices ?? 'none';
+  const noticesPath = path.join(repoRoot, THIRD_PARTY_NOTICES_REL_PATH);
+  const existingContent = isFile(noticesPath)
+    ? fs.readFileSync(noticesPath, 'utf8')
+    : null;
+  const parsedExisting = existingContent
+    ? parseThirdPartyNoticesFile(existingContent)
+    : null;
+
+  if (mode !== 'file') {
+    if (
+      existingContent !== null &&
+      existingContent.includes(THIRD_PARTY_NOTICES_MARKER)
+    ) {
+      fs.rmSync(noticesPath, { force: true });
+      return { mode, path: THIRD_PARTY_NOTICES_REL_PATH, written: false, removed: true };
+    }
+    return { mode, path: THIRD_PARTY_NOTICES_REL_PATH, written: false, removed: false };
+  }
+
+  if (
+    existingContent !== null &&
+    !existingContent.includes(THIRD_PARTY_NOTICES_MARKER)
+  ) {
+    return {
+      mode,
+      path: THIRD_PARTY_NOTICES_REL_PATH,
+      written: false,
+      changed: false,
+      removed: false,
+      skippedUnmanaged: true,
+      warning: `${THIRD_PARTY_NOTICES_REL_PATH} already exists without the reporig managed marker; skipping overwrite to preserve user-owned notices.`,
+    };
+  }
+
+  const effectivePacks = Array.isArray(packs)
+    ? packs
+    : Array.isArray(config?.skills?.packs)
+      ? config.skills.packs
+      : [];
+
+  const entries = [];
+  for (const pack of effectivePacks) {
+    const hasFresh =
+      licenseArtifacts instanceof Map && licenseArtifacts.has(pack.source);
+    const fresh = hasFresh ? licenseArtifacts.get(pack.source) : null;
+    const cached = parsedExisting?.packSections?.get(pack.source) ?? null;
+    const knownLicense = lookupKnownPackLicense(pack.source);
+    const fallbackLicense = knownLicense
+      ? {
+          spdx: knownLicense.spdx,
+          licenseFile: knownLicense.hasLicenseFile ? 'LICENSE' : null,
+          noticeFile: knownLicense.hasNoticeFile ? 'NOTICE' : null,
+          copyright: null,
+        }
+      : { spdx: 'unknown', licenseFile: null, noticeFile: null, copyright: null };
+
+    entries.push({
+      source: pack.source,
+      url: pack.url,
+      commitSha: pack.commitSha ?? null,
+      installedDirs: Array.isArray(pack.installedDirs) ? [...pack.installedDirs] : [],
+      license: fresh?.metadata ?? pack.license ?? fallbackLicense,
+      licenseText: hasFresh
+        ? (fresh?.licenseText ?? null)
+        : (cached?.licenseText ?? null),
+      noticeText: hasFresh
+        ? (fresh?.noticeText ?? null)
+        : (cached?.noticeText ?? null),
+    });
+  }
+
+  const selfDirs = SELF_SKILL_NAMES.filter((name) =>
+    isFile(path.join(repoRoot, '.agents', 'skills', name, 'SKILL.md')),
+  ).sort(lexCompare);
+
+  if (selfDirs.length > 0) {
+    const cachedSelf = parsedExisting?.packSections?.get('timothyjordan/reporig') ?? null;
+    const resolvedSelfInfo =
+      selfLicenseInfo ??
+      (selfSkillDir
+        ? inspectLocalSelfLicense(selfSkillDir, {
+            existingSelfLicense: config?.skills?.selfLicense ?? null,
+            cachedSelfNotice: cachedSelf,
+          })
+        : null);
+    const selfSha = readVendoredReporigSha(repoRoot);
+    const selfMeta =
+      resolvedSelfInfo?.metadata ??
+      config?.skills?.selfLicense ?? {
+        spdx: REPORIG_SELF_LICENSE.spdx,
+        licenseFile: null,
+        noticeFile: null,
+        copyright: null,
+      };
+    entries.push({
+      source: 'timothyjordan/reporig',
+      url: REPORIG_REPO_URL,
+      commitSha: selfSha,
+      installedDirs: selfDirs,
+      license: selfMeta,
+      licenseText: resolvedSelfInfo?.licenseText ?? cachedSelf?.licenseText ?? null,
+      noticeText: resolvedSelfInfo?.noticeText ?? cachedSelf?.noticeText ?? null,
+    });
+  }
+
+  if (entries.length === 0) {
+    if (
+      existingContent !== null &&
+      existingContent.includes(THIRD_PARTY_NOTICES_MARKER)
+    ) {
+      fs.rmSync(noticesPath, { force: true });
+      return { mode, path: THIRD_PARTY_NOTICES_REL_PATH, written: false, removed: true };
+    }
+    return { mode, path: THIRD_PARTY_NOTICES_REL_PATH, written: false, removed: false };
+  }
+
+  const rendered = renderThirdPartyNotices({ entries });
+  fs.mkdirSync(path.dirname(noticesPath), { recursive: true });
+  fs.writeFileSync(noticesPath, rendered, 'utf8');
+  return {
+    mode,
+    path: THIRD_PARTY_NOTICES_REL_PATH,
+    written: true,
+    changed: existingContent !== rendered,
+    removed: false,
+  };
+}
+
+async function vendorSelfSkillDirectory(selfSkillDir, skillsRootDir, options = {}) {
   if (typeof selfSkillDir !== 'string' || selfSkillDir.trim().length === 0) {
-    return false;
+    return { vendored: false, selfLicenseInfo: null };
   }
   const resolvedSource = path.resolve(selfSkillDir);
   if (!isDirectory(resolvedSource)) {
-    return false;
+    return { vendored: false, selfLicenseInfo: null };
   }
+
+  const thirdPartyNotices = options.thirdPartyNotices ?? 'none';
+  const selfLicenseInfo = inspectLocalSelfLicense(resolvedSource, {
+    existingSelfLicense: options.existingSelfLicense ?? null,
+    cachedSelfNotice: options.cachedSelfNotice ?? null,
+  });
 
   const targetReporigDir = resolveContainedSkillDir(skillsRootDir, 'reporig');
   const alreadyInPlace = isSameDirectory(resolvedSource, targetReporigDir);
@@ -1735,6 +1979,13 @@ async function vendorSelfSkillDirectory(selfSkillDir, skillsRootDir) {
     }
   }
   stampSkillMdInternal(targetReporigDir, skillsRootDir);
+  if (thirdPartyNotices === 'per-skill') {
+    writePerSkillLicenseFiles(targetReporigDir, {
+      license: selfLicenseInfo.metadata,
+      licenseText: selfLicenseInfo.licenseText,
+      noticeText: selfLicenseInfo.noticeText,
+    });
+  }
 
   for (const siblingName of SELF_SKILL_NAMES) {
     if (siblingName === 'reporig') {
@@ -1760,13 +2011,20 @@ async function vendorSelfSkillDirectory(selfSkillDir, skillsRootDir) {
       fs.writeFileSync(siblingShaPath, `${detectedSha}\n`, 'utf8');
     }
     stampSkillMdInternal(targetSiblingDir, skillsRootDir);
+    if (thirdPartyNotices === 'per-skill') {
+      writePerSkillLicenseFiles(targetSiblingDir, {
+        license: selfLicenseInfo.metadata,
+        licenseText: selfLicenseInfo.licenseText,
+        noticeText: selfLicenseInfo.noticeText,
+      });
+    }
   }
 
-  return true;
+  return { vendored: true, selfLicenseInfo };
 }
 
 function discoverAndFilterPackSkills(cloneDir, pack, allPacks, spinePrecedence) {
-  const curatedEntry = CURATED_SPINES[pack.source] ?? CURATED_SKILLS[pack.source];
+  const curatedEntry = lookupKnownPackEntry(pack.source);
   const includePaths = pack.includePaths ?? curatedEntry?.includePaths ?? [];
   const excludePaths = pack.excludePaths ?? curatedEntry?.excludePaths ?? [];
   const fallbackName = extractFallbackNameFromPack(pack);
@@ -1867,8 +2125,8 @@ function collectKnownCatalogSkillsForPacks(configuredPacks, spinePrecedence) {
           known.add(item.name);
         }
       }
-    } else if (CURATED_SKILLS[source]) {
-      const curatedSkill = CURATED_SKILLS[source];
+    } else if (CURATED_SKILLS[source] || RETIRED_PACKS[source]) {
+      const curatedSkill = CURATED_SKILLS[source] ?? RETIRED_PACKS[source];
       const baseNames =
         Array.isArray(curatedSkill.skillNames) && curatedSkill.skillNames.length > 0
           ? curatedSkill.skillNames
@@ -2030,6 +2288,7 @@ export async function syncSkillPacks({
     ? config.skills.packs
     : [];
   const spinePrecedence = config?.skills?.spinePrecedence ?? null;
+  const thirdPartyNoticesMode = config?.skills?.thirdPartyNotices ?? 'none';
 
   const tempRoot =
     !shouldSkipPackClone && configuredPacks.length > 0
@@ -2061,11 +2320,18 @@ export async function syncSkillPacks({
           configuredPacks,
           spinePrecedence,
         );
+        const skillSourceDirs = keptSkills.map((skill) =>
+          toPosixPath(path.relative(cached.cloneDir, skill.sourceDir)),
+        );
+        const licenseInfo = inspectUpstreamPackLicense(cached.cloneDir, {
+          skillSourceDirs,
+        });
         stagedClones.push({
           pack,
           cloneDir: cached.cloneDir,
           commitSha: cached.commitSha,
           keptSkills,
+          licenseInfo,
         });
       }
     }
@@ -2146,9 +2412,18 @@ export async function syncSkillPacks({
     }
 
     // Stage 3: Self-vendor reporig skill when !skipPackClone and selfSkillDir is provided
-    const vendoredSelf = shouldSkipPackClone
-      ? false
-      : await vendorSelfSkillDirectory(selfSkillDir, skillsRootDir);
+    const cachedSelfNotice = shouldSkipPackClone
+      ? null
+      : readCachedSelfNotice(repoRoot);
+    const selfVendorResult = shouldSkipPackClone
+      ? { vendored: false, selfLicenseInfo: null }
+      : await vendorSelfSkillDirectory(selfSkillDir, skillsRootDir, {
+          thirdPartyNotices: thirdPartyNoticesMode,
+          existingSelfLicense: config?.skills?.selfLicense ?? null,
+          cachedSelfNotice,
+        });
+    const vendoredSelf = selfVendorResult.vendored;
+    const selfLicenseInfo = selfVendorResult.selfLicenseInfo;
 
     // Stage 4: Pre-claim unmanaged user directories (and reporig) unless adopted in place
     const existingFolders = listExistingSkillFolders(skillsRootDir);
@@ -2188,6 +2463,7 @@ export async function syncSkillPacks({
     const updatedPacks = [];
     const newlyInstalledAll = new Set();
     const adoptedSet = new Set();
+    const licenseArtifacts = new Map();
 
     if (shouldSkipPackClone) {
       for (const pack of configuredPacks) {
@@ -2215,6 +2491,26 @@ export async function syncSkillPacks({
             targetDirName: dirName,
             forceFrontmatterRewrite: prefixed,
           });
+          if (thirdPartyNoticesMode === 'per-skill' && staged.licenseInfo) {
+            const skillRelDir = toPosixPath(
+              path.relative(staged.cloneDir, skill.sourceDir),
+            );
+            const hasPerSkillMap =
+              staged.licenseInfo.perSkillLicenses instanceof Map;
+            const perSkillEntry = hasPerSkillMap
+              ? staged.licenseInfo.perSkillLicenses.get(skillRelDir) ?? null
+              : {
+                  license: staged.licenseInfo.metadata,
+                  licenseText: staged.licenseInfo.licenseText,
+                  noticeText: staged.licenseInfo.noticeText,
+                };
+            if (perSkillEntry) {
+              writePerSkillLicenseFiles(
+                resolveContainedSkillDir(skillsRootDir, dirName),
+                perSkillEntry,
+              );
+            }
+          }
           if (!prefixed && adoptableSet.has(dirName)) {
             adoptedSet.add(dirName);
           }
@@ -2223,6 +2519,9 @@ export async function syncSkillPacks({
         }
 
         installedDirs.sort(lexCompare);
+        if (staged.licenseInfo) {
+          licenseArtifacts.set(staged.pack.source, staged.licenseInfo);
+        }
 
         updatedPacks.push({
           source: staged.pack.source,
@@ -2239,6 +2538,9 @@ export async function syncSkillPacks({
             : {}),
           ...(Array.isArray(staged.pack.selectedSkills)
             ? { selectedSkills: [...staged.pack.selectedSkills] }
+            : {}),
+          ...(staged.licenseInfo?.metadata
+            ? { license: staged.licenseInfo.metadata }
             : {}),
         });
       }
@@ -2293,12 +2595,23 @@ export async function syncSkillPacks({
       removedDirs,
     });
 
+    const thirdPartyNotices = syncThirdPartyNotices({
+      cwd: repoRoot,
+      config,
+      packs: updatedPacks,
+      selfLicenseInfo,
+      licenseArtifacts,
+      selfSkillDir,
+    });
+
     return {
       packs: updatedPacks,
       vendoredSelf,
+      selfLicense: selfLicenseInfo?.metadata ?? config?.skills?.selfLicense ?? null,
       removedDirs,
       adoptedDirs,
       migratedClaudeDirs,
+      thirdPartyNotices,
     };
   } finally {
     if (tempRoot) {
@@ -2687,13 +3000,22 @@ function arraysEqual(arrA, arrB) {
   return true;
 }
 
-async function cloneAndVendorSelfFromRemote(remoteUrl, tempRoot, skillsRootDir) {
+async function cloneAndVendorSelfFromRemote(
+  remoteUrl,
+  tempRoot,
+  skillsRootDir,
+  options = {},
+) {
+  const thirdPartyNotices = options.thirdPartyNotices ?? 'none';
   const selfCloneDir = path.join(tempRoot, 'reporig-self');
   const selfCommitSha = await cloneRepoShallow(
     remoteUrl.trim(),
     selfCloneDir,
     'timothyjordan/reporig',
   );
+  const selfLicenseInfo = inspectUpstreamPackLicense(selfCloneDir, {
+    skillSourceDirs: ['skills/reporig', 'skills/reporig-audit'],
+  });
   const candidateSkillsParent = path.join(selfCloneDir, 'skills');
   const hasSkillsSubdirLayout = isDirectory(
     path.join(candidateSkillsParent, 'reporig'),
@@ -2720,6 +3042,13 @@ async function cloneAndVendorSelfFromRemote(remoteUrl, tempRoot, skillsRootDir) 
         'utf8',
       );
       stampSkillMdInternal(targetSelfDir, skillsRootDir);
+      if (thirdPartyNotices === 'per-skill') {
+        writePerSkillLicenseFiles(targetSelfDir, {
+          license: selfLicenseInfo.metadata,
+          licenseText: selfLicenseInfo.licenseText,
+          noticeText: selfLicenseInfo.noticeText,
+        });
+      }
     }
   } else {
     const targetReporigDir = resolveContainedSkillDir(skillsRootDir, 'reporig');
@@ -2736,21 +3065,27 @@ async function cloneAndVendorSelfFromRemote(remoteUrl, tempRoot, skillsRootDir) 
       'utf8',
     );
     stampSkillMdInternal(targetReporigDir, skillsRootDir);
+    if (thirdPartyNotices === 'per-skill') {
+      writePerSkillLicenseFiles(targetReporigDir, {
+        license: selfLicenseInfo.metadata,
+        licenseText: selfLicenseInfo.licenseText,
+        noticeText: selfLicenseInfo.noticeText,
+      });
+    }
   }
-  return selfCommitSha;
+  return { commitSha: selfCommitSha, selfLicenseInfo };
 }
 
-async function vendorSelfFromLocalFallback(selfSkillDir, skillsRootDir) {
+async function vendorSelfFromLocalFallback(selfSkillDir, skillsRootDir, options = {}) {
   if (typeof selfSkillDir !== 'string' || selfSkillDir.trim().length === 0) {
-    return false;
+    return { vendored: false, selfLicenseInfo: null };
   }
   const resolvedSelf = path.resolve(selfSkillDir);
   const targetReporigDir = resolveContainedSkillDir(skillsRootDir, 'reporig');
   if (isDirectory(resolvedSelf) && !isSameDirectory(resolvedSelf, targetReporigDir)) {
-    await vendorSelfSkillDirectory(resolvedSelf, skillsRootDir);
-    return true;
+    return vendorSelfSkillDirectory(resolvedSelf, skillsRootDir, options);
   }
-  return false;
+  return { vendored: false, selfLicenseInfo: null };
 }
 
 export async function updateInstalledPacks(options = {}) {
@@ -2771,6 +3106,7 @@ export async function updateInstalledPacks(options = {}) {
     ? config.skills.packs
     : [];
   const spinePrecedence = config?.skills?.spinePrecedence ?? null;
+  const thirdPartyNoticesMode = config?.skills?.thirdPartyNotices ?? 'none';
 
   const hasExplicitFilter = Array.isArray(packSourcesToUpdate);
   const targetSourceSet = hasExplicitFilter
@@ -2830,30 +3166,62 @@ export async function updateInstalledPacks(options = {}) {
         configuredPacks,
         spinePrecedence,
       );
+      const skillSourceDirs = keptSkills.map((skill) =>
+        toPosixPath(path.relative(cached.cloneDir, skill.sourceDir)),
+      );
+      const licenseInfo = inspectUpstreamPackLicense(cached.cloneDir, {
+        skillSourceDirs,
+      });
       stagedByIndex.set(i, {
         cloneDir: cached.cloneDir,
         commitSha: cached.commitSha,
         keptSkills,
+        licenseInfo,
       });
     }
 
     // Optional self-update via effectiveSelfRepoUrl (with local selfSkillDir fallback when offline)
     let selfUpdated = false;
+    let selfLicenseInfo = null;
     const vendoredReporigDir = resolveContainedSkillDir(skillsRootDir, 'reporig');
     const hasVendoredReporig = isDirectory(vendoredReporigDir);
+
+    const localSelfFallbackOpts = {
+      thirdPartyNotices: thirdPartyNoticesMode,
+      existingSelfLicense: config?.skills?.selfLicense ?? null,
+      cachedSelfNotice: readCachedSelfNotice(repoRoot),
+    };
 
     if (hasExplicitFilter) {
       if (targetSourceSet.has('timothyjordan/reporig')) {
         if (trimmedSelfUrl.length > 0) {
-          await cloneAndVendorSelfFromRemote(trimmedSelfUrl, tempRoot, skillsRootDir);
+          const res = await cloneAndVendorSelfFromRemote(
+            trimmedSelfUrl,
+            tempRoot,
+            skillsRootDir,
+            { thirdPartyNotices: thirdPartyNoticesMode },
+          );
+          selfLicenseInfo = res.selfLicenseInfo;
           selfUpdated = true;
         } else {
-          selfUpdated = await vendorSelfFromLocalFallback(selfSkillDir, skillsRootDir);
+          const res = await vendorSelfFromLocalFallback(
+            selfSkillDir,
+            skillsRootDir,
+            localSelfFallbackOpts,
+          );
+          selfLicenseInfo = res.selfLicenseInfo;
+          selfUpdated = res.vendored;
         }
       }
     } else if (trimmedSelfUrl.length === 0) {
       // Explicit selfRepoUrl: null or --self-url none skips remote self-checks
-      selfUpdated = await vendorSelfFromLocalFallback(selfSkillDir, skillsRootDir);
+      const res = await vendorSelfFromLocalFallback(
+        selfSkillDir,
+        skillsRootDir,
+        localSelfFallbackOpts,
+      );
+      selfLicenseInfo = res.selfLicenseInfo;
+      selfUpdated = res.vendored;
     } else if (hasVendoredReporig || isCustomSelfUrl) {
       const currentSelfSha = readVendoredReporigSha(repoRoot);
       try {
@@ -2862,7 +3230,13 @@ export async function updateInstalledPacks(options = {}) {
           !hasVendoredReporig ||
           (remoteSelfSha && remoteSelfSha !== currentSelfSha)
         ) {
-          await cloneAndVendorSelfFromRemote(trimmedSelfUrl, tempRoot, skillsRootDir);
+          const res = await cloneAndVendorSelfFromRemote(
+            trimmedSelfUrl,
+            tempRoot,
+            skillsRootDir,
+            { thirdPartyNotices: thirdPartyNoticesMode },
+          );
+          selfLicenseInfo = res.selfLicenseInfo;
           selfUpdated = true;
         }
       } catch (err) {
@@ -2874,10 +3248,22 @@ export async function updateInstalledPacks(options = {}) {
             formatGitError(err, 'Unable to update timothyjordan/reporig'),
           );
         }
-        selfUpdated = await vendorSelfFromLocalFallback(selfSkillDir, skillsRootDir);
+        const res = await vendorSelfFromLocalFallback(
+          selfSkillDir,
+          skillsRootDir,
+          localSelfFallbackOpts,
+        );
+        selfLicenseInfo = res.selfLicenseInfo;
+        selfUpdated = res.vendored;
       }
     } else {
-      selfUpdated = await vendorSelfFromLocalFallback(selfSkillDir, skillsRootDir);
+      const res = await vendorSelfFromLocalFallback(
+        selfSkillDir,
+        skillsRootDir,
+        localSelfFallbackOpts,
+      );
+      selfLicenseInfo = res.selfLicenseInfo;
+      selfUpdated = res.vendored;
     }
 
     // Stage 2: Remove old installedDirs ONLY for packs being refreshed, while preserving untouched packs and unmanaged user folders
@@ -2933,6 +3319,7 @@ export async function updateInstalledPacks(options = {}) {
     const nowIso = new Date().toISOString();
     const resultPacks = [];
     const updatedSources = [];
+    const licenseArtifacts = new Map();
 
     for (let i = 0; i < configuredPacks.length; i += 1) {
       const pack = configuredPacks[i];
@@ -2956,10 +3343,33 @@ export async function updateInstalledPacks(options = {}) {
           targetDirName: dirName,
           forceFrontmatterRewrite: prefixed,
         });
+        if (thirdPartyNoticesMode === 'per-skill' && staged.licenseInfo) {
+          const skillRelDir = toPosixPath(
+            path.relative(staged.cloneDir, skill.sourceDir),
+          );
+          const hasPerSkillMap =
+            staged.licenseInfo.perSkillLicenses instanceof Map;
+          const perSkillEntry = hasPerSkillMap
+            ? staged.licenseInfo.perSkillLicenses.get(skillRelDir) ?? null
+            : {
+                license: staged.licenseInfo.metadata,
+                licenseText: staged.licenseInfo.licenseText,
+                noticeText: staged.licenseInfo.noticeText,
+              };
+          if (perSkillEntry) {
+            writePerSkillLicenseFiles(
+              resolveContainedSkillDir(skillsRootDir, dirName),
+              perSkillEntry,
+            );
+          }
+        }
         newInstalledDirs.push(dirName);
       }
 
       newInstalledDirs.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+      if (staged.licenseInfo) {
+        licenseArtifacts.set(pack.source, staged.licenseInfo);
+      }
 
       const prevDirs = [...(pack.installedDirs ?? [])].sort((a, b) =>
         a < b ? -1 : a > b ? 1 : 0,
@@ -2994,6 +3404,9 @@ export async function updateInstalledPacks(options = {}) {
         ...(Array.isArray(pack.selectedSkills)
           ? { selectedSkills: [...pack.selectedSkills] }
           : {}),
+        ...(staged.licenseInfo?.metadata
+          ? { license: staged.licenseInfo.metadata }
+          : {}),
       });
     }
 
@@ -3012,10 +3425,21 @@ export async function updateInstalledPacks(options = {}) {
       removedDirs: removedDuringUpdate,
     });
 
+    const thirdPartyNotices = syncThirdPartyNotices({
+      cwd: repoRoot,
+      config,
+      packs: resultPacks,
+      selfLicenseInfo,
+      licenseArtifacts,
+      selfSkillDir,
+    });
+
     return {
       packs: resultPacks,
       updatedSources,
       selfUpdated,
+      selfLicense: selfLicenseInfo?.metadata ?? config?.skills?.selfLicense ?? null,
+      thirdPartyNotices,
     };
   } finally {
     fs.rmSync(tempRoot, { recursive: true, force: true });

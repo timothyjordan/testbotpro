@@ -204,6 +204,9 @@ function buildWorkflowRulesSection(cfg, flags) {
   }
 
   // 4. Verification & oracle rule
+  const testbotproClause = flags.hasTestbotpro
+    ? ' Use the vendored `testbotpro` skill to author and update unit, property, and E2E tests from specs (rather than hand-writing against the implementation), triage failures as candidate bugs, and commit generated tests.'
+    : '';
   let e2eClause = '';
   if (flags.hasPlaywright) {
     e2eClause =
@@ -214,23 +217,23 @@ function buildWorkflowRulesSection(cfg, flags) {
 
   if (sdlc.verificationOracle === 'adversarial-spec-oracle') {
     numberedRules.push(
-      `4. **Verification oracle:** Verify against written specs as a black-box oracle rather than mirroring implementation details.${e2eClause}`,
+      `4. **Verification oracle:** Verify against written specs as a black-box oracle rather than mirroring implementation details.${testbotproClause}${e2eClause}`,
     );
   } else if (sdlc.verificationOracle === 'spec-acceptance-tests') {
     numberedRules.push(
-      `4. **Verification oracle:** Write unit and integration tests covering every spec acceptance criterion before completion.${e2eClause}`,
+      `4. **Verification oracle:** Write unit and integration tests covering every spec acceptance criterion before completion.${testbotproClause}${e2eClause}`,
     );
   } else if (sdlc.verificationOracle === 'strict-tdd') {
     numberedRules.push(
-      `4. **Verification oracle:** Follow a strict Red-Green-Refactor loop: watch the new test fail first, write minimal code to pass, then refactor.${e2eClause}`,
+      `4. **Verification oracle:** Follow a strict Red-Green-Refactor loop: watch the new test fail first, write minimal code to pass, then refactor.${testbotproClause}${e2eClause}`,
     );
   } else if (sdlc.verificationOracle === 'project-checks-and-core-tests') {
     numberedRules.push(
-      `4. **Verification oracle:** Add or update tests for core logic and bug fixes so regressions are caught automatically.${e2eClause}`,
+      `4. **Verification oracle:** Add or update tests for core logic and bug fixes so regressions are caught automatically.${testbotproClause}${e2eClause}`,
     );
   } else {
     numberedRules.push(
-      `4. **Verification oracle:** ${ensureSentencePeriod(sdlc.verificationOracle)}${e2eClause}`,
+      `4. **Verification oracle:** ${ensureSentencePeriod(sdlc.verificationOracle)}${testbotproClause}${e2eClause}`,
     );
   }
 
@@ -493,6 +496,7 @@ function computeReferenceFlagsFromNormalized(cfg) {
     hasMultipleSpines: spineCount >= 2 && cfg.skills.spinePrecedence !== null,
     hasImpeccable: packSources.has('pbakaus/impeccable'),
     hasA14y: packSources.has('timothyjordan/a14y'),
+    hasTestbotpro: packSources.has('timothyjordan/testbotpro'),
     hasPlaywright:
       cfg.sdlc.e2eTool === 'playwright' ||
       /playwright/i.test(cfg.project.commands.testE2e ?? ''),

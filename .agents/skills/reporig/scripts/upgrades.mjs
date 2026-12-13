@@ -3,10 +3,19 @@ import path from 'node:path';
 import {
   REPORIG_VERSION,
   CURATED_SKILLS,
+  CURATED_SPINES,
+  SPINE_STAGES,
+  lookupKnownPackLicense,
   matchesCatalogCondition,
 } from './catalog.mjs';
 import { auditRepo } from './audit.mjs';
 import { findCaseInsensitiveRootFile } from './inspect.mjs';
+import {
+  checkThirdPartyNoticesDrift,
+  detectRepoLicense,
+  evaluateLicenseCompatibility,
+  isPackCompatibleForDefault,
+} from './licenses.mjs';
 import { validateConfig } from './schema.mjs';
 import {
   applyAgentsMd,
@@ -227,29 +236,6 @@ export function compareSemver(versionA, versionB) {
 
 export const UPGRADE_ADVISORIES = [
   {
-    id: '2026-11-13-decouple-testbotpro',
-    kind: 'veto',
-    category: 'deprecation',
-    introducedIn: '0.1.1',
-    title: 'Remove legacy default timothyjordan/testbotpro pack',
-    rationale:
-      'timothyjordan/testbotpro was decoupled from curated defaults in v0.1.1; keep it (veto this item) only if you intentionally want it as a custom write-in pack.',
-    recommendedAction: 'Remove timothyjordan/testbotpro from skills.packs',
-    changesConfig: true,
-    requiresApply: true,
-    requiresSkillSync: true,
-    trackInEvaluated: true,
-    externalAction: null,
-    appliesWhen: (config) =>
-      Array.isArray(config?.skills?.packs) &&
-      config.skills.packs.some((p) => p.source === 'timothyjordan/testbotpro'),
-    transform: (draft) => {
-      draft.skills.packs = draft.skills.packs.filter(
-        (p) => p.source !== 'timothyjordan/testbotpro',
-      );
-    },
-  },
-  {
     id: '2026-11-13-neutral-no-em-dashes',
     kind: 'veto',
     category: 'recommendation-change',
@@ -347,6 +333,54 @@ export const UPGRADE_ADVISORIES = [
         draft.harnesses = [];
       } else if (answerId === 'keep-current') {
         // Leave harnesses and includeCliFallback unchanged
+      }
+    },
+  },
+  {
+    id: '2026-12-11-third-party-notices',
+    kind: 'questionnaire',
+    category: 'license',
+    introducedIn: 'unreleased',
+    title: 'Generate third-party license notices for vendored skills',
+    question:
+      'This repository uses an open-source license and vendors third-party skills. How should reporig maintain third-party license notices?',
+    rationale:
+      'Permissive open-source licenses such as MIT and Apache-2.0 require preserving upstream copyright notices, relevant NOTICE attributions, and modification disclosures (metadata.internal: true).',
+    trackInEvaluated: true,
+    trackOnlyWhenApplicable: true,
+    appliesWhen: (config, inspection, cwd) => {
+      const hostLicense =
+        inspection?.license ?? (cwd ? detectRepoLicense(cwd) : null);
+      return Boolean(
+        hostLicense?.isOpenSource &&
+          (config?.skills?.thirdPartyNotices ?? 'none') === 'none' &&
+          Array.isArray(config?.skills?.packs) &&
+          config.skills.packs.length > 0,
+      );
+    },
+    options: [
+      {
+        id: 'file',
+        label: 'Generate and maintain .agents/THIRD_PARTY_NOTICES.md (Recommended)',
+        recommended: true,
+      },
+      {
+        id: 'per-skill',
+        label: 'Copy upstream LICENSE and NOTICE files into each vendored skill directory',
+        recommended: false,
+      },
+      {
+        id: 'none',
+        label: 'Do not generate third-party license notices',
+        recommended: false,
+      },
+    ],
+    applyAnswer: (draft, answerId) => {
+      if (['file', 'per-skill', 'none'].includes(answerId)) {
+        if (!draft.skills) {
+          draft.skills = { packs: [], spinePrecedence: null };
+        }
+        draft.skills.thirdPartyNotices = answerId;
       }
     },
   },
@@ -502,12 +536,194 @@ function detectUnmarkedVendoredSkills(cwd, config) {
   };
 }
 
+function detectThirdPartyNoticesDrift(cwd, config) {
+  if (!cwd) {
+    return null;
+  }
+  const drift = checkThirdPartyNoticesDrift(cwd, config);
+  if (!drift.drifted) {
+    return null;
+  }
+  const mode = config?.skills?.thirdPartyNotices ?? 'none';
+  const recommendedAction =
+    mode === 'file'
+      ? 'Regenerate .agents/THIRD_PARTY_NOTICES.md via apply'
+      : mode === 'per-skill'
+        ? 'Refresh per-skill LICENSE and NOTICE files via apply'
+        : 'Remove stale reporig-managed .agents/THIRD_PARTY_NOTICES.md via apply';
+  return {
+    id: 'drift:third-party-notices',
+    kind: 'veto',
+    category: 'drift',
+    introducedIn: 'unreleased',
+    title: 'Refresh third-party license notices',
+    rationale: drift.reasons.join(' '),
+    recommendedAction,
+    changesConfig: false,
+    requiresApply: true,
+    requiresSkillSync: drift.requiresSkillSync,
+    trackInEvaluated: false,
+    externalAction: null,
+    reasons: drift.reasons,
+  };
+}
+
+function removePackFromDraft(draft, sourceToRemove) {
+  if (!Array.isArray(draft?.skills?.packs)) {
+    return;
+  }
+  draft.skills.packs = draft.skills.packs.filter(
+    (p) => p.source !== sourceToRemove,
+  );
+  const remainingSpines = draft.skills.packs
+    .filter((p) => p.kind === 'spine')
+    .map((p) => p.source);
+  if (remainingSpines.length < 2) {
+    draft.skills.spinePrecedence = null;
+  } else if (draft.skills.spinePrecedence) {
+    const fallbackOwner = remainingSpines.includes('obra/superpowers')
+      ? 'obra/superpowers'
+      : remainingSpines[0];
+    for (const stage of SPINE_STAGES) {
+      if (draft.skills.spinePrecedence[stage] === sourceToRemove) {
+        draft.skills.spinePrecedence[stage] = fallbackOwner;
+      }
+    }
+  }
+}
+
 function detectLiveSignals({ cwd, config, inspection }) {
   const items = [];
   const safeInspection = inspection ?? {};
   const commands = safeInspection.commands ?? {};
+  const hostLicense =
+    safeInspection.license ??
+    (cwd
+      ? detectRepoLicense(cwd)
+      : { spdx: 'unlicensed', source: 'none', isOpenSource: false });
   const packs = Array.isArray(config?.skills?.packs) ? config.skills.packs : [];
   const existingPackSources = new Set(packs.map((p) => p.source));
+
+  // 0. Live installed pack license compatibility advisories
+  for (const pack of packs) {
+    const effectivePackLicense =
+      pack.license ?? lookupKnownPackLicense(pack.source);
+    if (!effectivePackLicense) {
+      continue;
+    }
+    const compat = evaluateLicenseCompatibility(
+      hostLicense,
+      effectivePackLicense,
+      pack.source,
+    );
+    if (compat.status === 'incompatible') {
+      items.push({
+        id: `license:incompatible:${pack.source}`,
+        kind: 'veto',
+        category: 'license',
+        introducedIn: 'unreleased',
+        title: `Remove license-incompatible pack ${pack.source}`,
+        rationale: compat.message,
+        recommendedAction: `Remove ${pack.source} from skills.packs`,
+        changesConfig: true,
+        requiresApply: true,
+        requiresSkillSync: true,
+        trackInEvaluated: true,
+        externalAction: null,
+        transform: (draft) => {
+          removePackFromDraft(draft, pack.source);
+        },
+      });
+    } else if (
+      compat.code === 'partial-license-coverage' &&
+      hostLicense.isOpenSource
+    ) {
+      const uncoveredList = Array.isArray(effectivePackLicense.uncoveredSkills)
+        ? effectivePackLicense.uncoveredSkills
+        : [];
+      items.push({
+        id: `license:partial:${pack.source}`,
+        kind: 'questionnaire',
+        category: 'license',
+        introducedIn: 'unreleased',
+        title: `Partially licensed skill pack ${pack.source}`,
+        question: `${pack.source} includes vendored skills without a covering upstream LICENSE (${uncoveredList.join(', ')}). How should this repository handle it?`,
+        rationale: compat.message,
+        trackInEvaluated: true,
+        options: [
+          {
+            id: 'remove-pack',
+            label: `Remove ${pack.source} from skills.packs`,
+            recommended: true,
+          },
+          {
+            id: 'keep-acknowledged',
+            label: `Keep ${pack.source} and acknowledge the partial license coverage warning`,
+            recommended: false,
+          },
+        ],
+        applyAnswer: (draft, answerId) => {
+          if (answerId === 'remove-pack') {
+            removePackFromDraft(draft, pack.source);
+          }
+        },
+      });
+    } else if (compat.code === 'missing-license' && hostLicense.isOpenSource) {
+      const licenseFileName =
+        typeof effectivePackLicense.licenseFile === 'string' &&
+        effectivePackLicense.licenseFile.trim().length > 0
+          ? effectivePackLicense.licenseFile.trim()
+          : null;
+      const hasUpstreamLicenseFile =
+        licenseFileName !== null || effectivePackLicense.hasLicenseFile === true;
+      items.push({
+        id: hasUpstreamLicenseFile
+          ? `license:unidentified:${pack.source}`
+          : `license:missing:${pack.source}`,
+        kind: 'questionnaire',
+        category: 'license',
+        introducedIn: 'unreleased',
+        title: hasUpstreamLicenseFile
+          ? `Review unidentified license file in ${pack.source}`
+          : `Unlicensed skill pack ${pack.source}`,
+        question: hasUpstreamLicenseFile
+          ? `${pack.source} includes ${licenseFileName ?? 'an upstream LICENSE file'} whose license could not be identified automatically. How should this repository handle it?`
+          : `${pack.source} has no detectable upstream license. How should this repository handle it?`,
+        rationale: compat.message,
+        trackInEvaluated: true,
+        options: hasUpstreamLicenseFile
+          ? [
+              {
+                id: 'keep-acknowledged',
+                label: `Keep ${pack.source} after verifying ${licenseFileName ?? 'its LICENSE file'} manually`,
+                recommended: true,
+              },
+              {
+                id: 'remove-pack',
+                label: `Remove ${pack.source} from skills.packs`,
+                recommended: false,
+              },
+            ]
+          : [
+              {
+                id: 'remove-pack',
+                label: `Remove ${pack.source} from skills.packs`,
+                recommended: true,
+              },
+              {
+                id: 'keep-acknowledged',
+                label: `Keep ${pack.source} and acknowledge the missing license warning`,
+                recommended: false,
+              },
+            ],
+        applyAnswer: (draft, answerId) => {
+          if (answerId === 'remove-pack') {
+            removePackFromDraft(draft, pack.source);
+          }
+        },
+      });
+    }
+  }
 
   // 1. signal:curated-skill:<source> and signal:postgres-craft
   for (const [source, skill] of Object.entries(CURATED_SKILLS)) {
@@ -516,6 +732,7 @@ function detectLiveSignals({ cwd, config, inspection }) {
     }
     if (
       matchesCatalogCondition(skill.defaultWhen, safeInspection) &&
+      isPackCompatibleForDefault(hostLicense, skill) &&
       !existingPackSources.has(source)
     ) {
       items.push({
@@ -763,15 +980,25 @@ export function collectBaselineEvaluatedIds(
   inspection,
   advisories = UPGRADE_ADVISORIES,
 ) {
-  const ids = advisories.map((a) => a.id);
   const safeInspection = inspection ?? {};
   const commands = safeInspection.commands ?? {};
+  const hostLicense =
+    safeInspection.license ??
+    (cwd
+      ? detectRepoLicense(cwd)
+      : { spdx: 'unlicensed', source: 'none', isOpenSource: false });
+  const ids = advisories
+    .filter((a) => !a.trackOnlyWhenApplicable || hostLicense.isOpenSource)
+    .map((a) => a.id);
 
   for (const [source, skill] of Object.entries(CURATED_SKILLS)) {
     if (skill.choiceGroup !== null || !skill.defaultWhen) {
       continue;
     }
-    if (matchesCatalogCondition(skill.defaultWhen, safeInspection)) {
+    if (
+      matchesCatalogCondition(skill.defaultWhen, safeInspection) &&
+      isPackCompatibleForDefault(hostLicense, skill)
+    ) {
       ids.push(`signal:curated-skill:${source}`);
     }
   }
@@ -826,6 +1053,70 @@ export function collectBaselineEvaluatedIds(
   return [...new Set(ids)].sort();
 }
 
+function collectAvailableOptionalPacks({
+  config,
+  inspection,
+  hostLicense,
+  activeVetoIds,
+  activeQuestionnaireIds,
+  alreadyEvaluated,
+}) {
+  const safeInspection = inspection ?? {};
+  const packs = Array.isArray(config?.skills?.packs) ? config.skills.packs : [];
+  const existingPackSources = new Set(packs.map((p) => p.source));
+  const hasAnyPostgresPack =
+    existingPackSources.has('supabase/agent-skills#postgres-best-practices') ||
+    existingPackSources.has('microsoft/postgres-skills#postgresql-best-practices');
+
+  const available = [];
+  for (const [source, skill] of Object.entries(CURATED_SKILLS)) {
+    if (!matchesCatalogCondition(skill.suggestWhen, safeInspection)) {
+      continue;
+    }
+    if (existingPackSources.has(source)) {
+      continue;
+    }
+    if (activeVetoIds.has(`signal:curated-skill:${source}`)) {
+      continue;
+    }
+    if (skill.choiceGroup === 'postgres') {
+      if (hasAnyPostgresPack || activeQuestionnaireIds.has('signal:postgres-craft')) {
+        continue;
+      }
+    }
+    const compat = evaluateLicenseCompatibility(hostLicense, skill.license, source);
+    const previouslyDeclined =
+      skill.choiceGroup === 'postgres'
+        ? alreadyEvaluated.has('signal:postgres-craft')
+        : alreadyEvaluated.has(`signal:curated-skill:${source}`);
+
+    available.push({
+      source: skill.source,
+      url: skill.url,
+      label: skill.label,
+      kind: skill.kind,
+      tier: skill.tier,
+      description: skill.description,
+      suggestWhen: skill.suggestWhen,
+      defaultWhen: skill.defaultWhen,
+      previouslyDeclined,
+      license: skill.license
+        ? {
+            spdx: skill.license.spdx,
+            hasLicenseFile: Boolean(skill.license.hasLicenseFile),
+            hasNoticeFile: Boolean(skill.license.hasNoticeFile),
+          }
+        : null,
+      licenseCompatibility: {
+        status: compat.status,
+        code: compat.code,
+        message: compat.message ?? null,
+      },
+    });
+  }
+  return available;
+}
+
 export function evaluateRepoUpgrades({
   cwd,
   rawConfigObject = null,
@@ -863,11 +1154,13 @@ export function evaluateRepoUpgrades({
     }
 
     if (!isEvaluated) {
-      pendingEvaluatedIds.push(advisory.id);
-      if (
+      const applies =
         typeof advisory.appliesWhen === 'function' &&
-        advisory.appliesWhen(config, inspection, cwd)
-      ) {
+        advisory.appliesWhen(config, inspection, cwd);
+      if (!advisory.trackOnlyWhenApplicable || applies) {
+        pendingEvaluatedIds.push(advisory.id);
+      }
+      if (applies) {
         if (advisory.kind === 'veto') {
           vetoItems.push({
             id: advisory.id,
@@ -962,6 +1255,26 @@ export function evaluateRepoUpgrades({
     vetoItems.push(unmarkedVendoredItem);
   }
 
+  // Live third-party notices drift detector
+  const noticesDriftItem = detectThirdPartyNoticesDrift(cwd, config);
+  if (noticesDriftItem) {
+    vetoItems.push(noticesDriftItem);
+  }
+
+  const hostLicense =
+    inspection?.license ??
+    (cwd
+      ? detectRepoLicense(cwd)
+      : { spdx: 'unlicensed', source: 'none', isOpenSource: false });
+  const availableOptionalPacks = collectAvailableOptionalPacks({
+    config,
+    inspection,
+    hostLicense,
+    activeVetoIds: new Set(vetoItems.map((i) => i.id)),
+    activeQuestionnaireIds: new Set(questionnaireItems.map((i) => i.id)),
+    alreadyEvaluated,
+  });
+
   const uniquePendingIds = [...new Set(pendingEvaluatedIds)].sort();
   const hasRecommendations =
     vetoItems.length > 0 || questionnaireItems.length > 0;
@@ -974,6 +1287,7 @@ export function evaluateRepoUpgrades({
     vetoItems,
     questionnaireItems,
     pendingEvaluatedIds: uniquePendingIds,
+    availableOptionalPacks,
   };
 }
 
@@ -1143,9 +1457,13 @@ export function draftUpgradedConfig({
 
     if (
       item.id === 'drift:managed-files' ||
-      item.id === 'drift:internal-vendored-skills'
+      item.id === 'drift:internal-vendored-skills' ||
+      item.id === 'drift:third-party-notices'
     ) {
       requiresApply = true;
+      if (item.requiresSkillSync) {
+        requiresSkillSync = true;
+      }
       continue;
     }
 
@@ -1201,6 +1519,15 @@ export function draftUpgradedConfig({
   ) {
     requiresApply = true;
     requiresSkillSync = true;
+  }
+  if (draft.skills?.thirdPartyNotices !== config.skills?.thirdPartyNotices) {
+    requiresApply = true;
+    if (
+      draft.skills?.thirdPartyNotices === 'file' ||
+      draft.skills?.thirdPartyNotices === 'per-skill'
+    ) {
+      requiresSkillSync = true;
+    }
   }
 
   if (normalizedAcceptMode === 'none' && Object.keys(answeredQuestions).length === 0) {
