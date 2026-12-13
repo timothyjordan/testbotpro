@@ -9,14 +9,18 @@
 
   // Mark elements already in or above the viewport before adding `html.js` so deferred
   // script execution never flashes above-the-fold sections invisible and back.
-  if (reduceMotion || !("IntersectionObserver" in window)) {
-    revealables.forEach((el) => el.classList.add("in"));
-  } else if (viewportH > 0) {
-    revealables.forEach((el) => {
-      if (typeof el.getBoundingClientRect === "function" && el.getBoundingClientRect().top < viewportH * 0.95) {
-        el.classList.add("in");
-      }
-    });
+  try {
+    if (reduceMotion || !("IntersectionObserver" in window)) {
+      revealables.forEach((el) => el.classList.add("in"));
+    } else if (viewportH > 0) {
+      revealables.forEach((el) => {
+        if (typeof el.getBoundingClientRect === "function" && el.getBoundingClientRect().top < viewportH * 0.95) {
+          el.classList.add("in");
+        }
+      });
+    }
+  } catch {
+    /* never block html.js, copy buttons, or tabs initialization */
   }
 
   // Signal that JS is on, so the reveal styles (which start hidden) can apply. Without

@@ -49,13 +49,13 @@ Add mutually exclusive `Cache-Control` rules while keeping HTML pages on default
 - Add `scrollbar-gutter: stable;` to `html` in `site/styles.css`.
 
 ### 4. Reserved `.cli__bar` geometry and copy-button stability (`site/styles.css`, `site/site.css`)
-- Give `.cli__bar` a consistent `min-height: 2.85rem` so injecting `<button class="copy">` or loading JetBrains Mono never changes its height.
-- Pin `.cli__bar .copy` with `line-height: 1.25`, `min-width: 5.5rem`, and `text-align: center` so toggling `"copy"` / `"copied"` never resizes or shifts the button.
+- Give `.cli__bar` a consistent `min-height: 3.1rem` and `padding: 0.55em 0.9em` so injecting `<button class="copy">` or loading JetBrains Mono never changes its height.
+- Pin `.cli__bar .copy` with `line-height: 1.25`, `padding: 0.25em 0.6em`, `min-width: 5.5rem`, and `text-align: center` so toggling `"copy"` / `"copied"` never resizes or shifts the button.
 
 ### 5. Pre-paint scripting styles and zero-flash scroll reveals (`site/site.css`, `site/main.js`)
-- Add `@media (scripting: enabled)` rules for `.tabs__list` (`display: flex`) and `.tabs__panel[hidden]` (`display: none`) alongside the `html.js` rules so tabbed layout renders cleanly before first paint when JS is enabled, while preserving the full expanded fallback when JS is disabled.
+- Add `@media (scripting: enabled)` rules for `.tabs__list` (`display: flex`) and `html:not(.js) .tabs__panel[hidden]` (collapsed to zero height with a 2.5 s CSS `@keyframes` failsafe that expands all panels and collapses `.tabs__list` if `/main.js` fails to load or execute) alongside the `html.js` rules, so tabbed layout renders with zero reflow before first paint while staying readable both when JS is disabled and when `/main.js` is blocked.
 - Apply `@media (scripting: enabled)` to the `.hero` entrance animation selectors so hero elements never flash visible before animating.
-- In `site/main.js`, before adding `html.js` to `document.documentElement`, synchronously add `.in` to any `[data-reveal]`, `.pipe`, or `.bars` element whose top is already within the current viewport (guarded safely for non-DOM test stubs that lack `getBoundingClientRect` or `innerHeight`), so above-the-fold sections never flash hidden and back.
+- In `site/main.js`, before adding `html.js` to `document.documentElement`, synchronously add `.in` to any `[data-reveal]`, `.pipe`, or `.bars` element whose top is already within the current viewport (wrapped defensively so non-DOM test stubs or layout errors never block `html.js`, copy buttons, or tabs), so above-the-fold sections never flash hidden and back.
 
 ## Acceptance Criteria
 

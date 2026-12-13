@@ -174,7 +174,13 @@ describe('site render stability and anti-FOUC/reflow invariants (TJ-2316)', () =
     const scriptingBlock =
       /@media\s*\(scripting:\s*enabled\)\s*\{([\s\S]*?)\n\}/.exec(SITE_CSS)?.[1] ?? '';
     expect(scriptingBlock).toMatch(/\.tabs__list\s*\{\s*display:\s*flex;\s*\}/);
-    expect(scriptingBlock).toMatch(/\.tabs__panel\[hidden\]\s*\{\s*display:\s*none;\s*\}/);
+    expect(scriptingBlock).toMatch(
+      /html:not\(\.js\)\s+\.tabs__panel\[hidden\]\s*\{[^}]*height:\s*0;/,
+    );
+    expect(scriptingBlock).toMatch(/animation:\s*tabs-panel-fallback\b/);
+    expect(scriptingBlock).toMatch(/animation:\s*tabs-list-fallback\b/);
+    expect(SITE_CSS).toMatch(/@keyframes\s+tabs-panel-fallback\s*\{[\s\S]*?height:\s*auto;/);
+    expect(SITE_CSS).toMatch(/@keyframes\s+tabs-list-fallback\s*\{[\s\S]*?height:\s*0;/);
     expect(SITE_CSS).toMatch(/html:not\(\.js\)\s+\.tabs__panel\[hidden\]\s*\{\s*display:\s*block;/);
     expect(SITE_CSS).toMatch(
       /@media\s*\(prefers-reduced-motion:\s*no-preference\)\s*and\s*\(scripting:\s*enabled\)/,
