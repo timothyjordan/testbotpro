@@ -66,16 +66,20 @@ async function runCli(
   }
 }
 
-/** Create stubbed `npm` and `npx` executables in a temp bin dir that log calls offline. */
-function makeStubBin(baseDir: string): { binDir: string; logFile: string; readCalls: () => RecordedCall[] } {
+/** Create stubbed `npm`, `npx`, and optional `testbotpro` executables in a temp bin dir that log calls offline. */
+function makeStubBin(
+  baseDir: string,
+  opts: { includeTestbotpro?: boolean } = {},
+): { binDir: string; logFile: string; readCalls: () => RecordedCall[] } {
   const binDir = join(baseDir, 'bin');
   const logFile = join(baseDir, 'calls.jsonl');
   mkdirSync(binDir, { recursive: true });
   writeFileSync(logFile, '');
 
-  for (const name of ['npm', 'npx']) {
+  const bins = opts.includeTestbotpro ? ['npm', 'npx', 'testbotpro'] : ['npm', 'npx'];
+  for (const name of bins) {
     const stubPath = join(binDir, name);
-    const script = `#!/usr/bin/env node
+    const script = `#!${process.execPath}
 const fs = require('node:fs');
 fs.appendFileSync(${JSON.stringify(logFile)}, JSON.stringify({ cmd: ${JSON.stringify(name)}, args: process.argv.slice(2) }) + '\\n');
 `;
@@ -165,15 +169,35 @@ describe('CLI E2E: install and skill npx-skills shim (offline stubbed PATH)', ()
     { label: 'testbotpro -g install', cliArgs: ['-g', 'install'] },
     { label: 'testbotpro install -g', cliArgs: ['install', '-g'] },
   ])(
-    '$label runs npm install -g testbotpro then npx -y skills add -g',
+    '$label runs npm install -g testbotpro then hands off to testbotpro skill install -g when on PATH',
     async ({ label, cliArgs }) => {
       const slug = label.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
       const dir = join(tmpRoot, `shim-${slug}`);
-      const stub = makeStubBin(dir);
+      const stub = makeStubBin(dir, { includeTestbotpro: true });
       const res = await runCli(cliArgs, {
         home: dir,
         cwd: dir,
-        env: { PATH: `${stub.binDir}:${process.env.PATH ?? ''}` },
+        env: { PATH: stub.binDir },
+      });
+      expect(res.code, res.stderr).toBe(0);
+      expect(res.stdout).not.toContain('/testbotpro init');
+      expect(stub.readCalls()).toEqual([
+        { cmd: 'npm', args: ['install', '-g', 'testbotpro'] },
+        { cmd: 'testbotpro', args: ['skill', 'install', '-g'] },
+      ]);
+    },
+    30_000,
+  );
+
+  it(
+    'testbotpro install -g falls back to npx -y skills add -g when testbotpro is not on PATH',
+    async () => {
+      const dir = join(tmpRoot, 'shim-install-g-fallback');
+      const stub = makeStubBin(dir, { includeTestbotpro: false });
+      const res = await runCli(['install', '-g'], {
+        home: dir,
+        cwd: dir,
+        env: { PATH: stub.binDir },
       });
       expect(res.code, res.stderr).toBe(0);
       expect(res.stdout).toContain('/testbotpro init');

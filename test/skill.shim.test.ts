@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildGlobalHandoffArgs,
   buildSkillsArgs,
   formatPostInstallPrompt,
   formatWindowsCommand,
@@ -161,6 +162,29 @@ describe('buildSkillsArgs', () => {
   });
 });
 
+describe('buildGlobalHandoffArgs', () => {
+  it('always starts with skill install -g and forwards agent, yes, and extraArgs without mutating inputs', () => {
+    const agent = ['claude-code', 'antigravity'];
+    const extraArgs = ['--copy', '--all'];
+    const opts = { global: true, agent, yes: true, extraArgs };
+    expect(buildGlobalHandoffArgs(opts)).toEqual([
+      'skill',
+      'install',
+      '-g',
+      '-a',
+      'claude-code',
+      '-a',
+      'antigravity',
+      '-y',
+      '--copy',
+      '--all',
+    ]);
+    expect(agent).toEqual(['claude-code', 'antigravity']);
+    expect(extraArgs).toEqual(['--copy', '--all']);
+    expect(buildGlobalHandoffArgs({})).toEqual(['skill', 'install', '-g']);
+  });
+});
+
 describe('runInstallShim', () => {
   it('runs only npx skills add when global is false (skips npm install -g)', async () => {
     const calls: { cmd: string; args: string[] }[] = [];
@@ -178,24 +202,29 @@ describe('runInstallShim', () => {
     ]);
   });
 
-  it('runs npm install -g testbotpro then npx skills add -g when global is true', async () => {
+  it('runs npm install -g testbotpro then hands off to testbotpro skill install -g when global is true', async () => {
     const calls: { cmd: string; args: string[] }[] = [];
+    const logs: string[] = [];
     const run: CommandRunner = async (cmd, args) => {
       calls.push({ cmd, args });
       return 0;
     };
-    const code = await runInstallShim({ global: true }, { run, log: () => {} });
+    const code = await runInstallShim(
+      { global: true, agent: ['claude-code'], yes: true, extraArgs: ['--copy'] },
+      { run, log: (m) => logs.push(m) },
+    );
     expect(code).toBe(0);
     expect(calls).toEqual([
       { cmd: 'npm', args: ['install', '-g', 'testbotpro'] },
       {
-        cmd: 'npx',
-        args: ['-y', SKILLS_PKG, 'add', 'timothyjordan/testbotpro', '--skill', 'testbotpro', '-g'],
+        cmd: 'testbotpro',
+        args: ['skill', 'install', '-g', '-a', 'claude-code', '-y', '--copy'],
       },
     ]);
+    expect(logs.join('\n')).not.toContain('/testbotpro init');
   });
 
-  it('aborts and does not call npx skills when npm install -g fails', async () => {
+  it('aborts and does not call testbotpro or npx when npm install -g fails', async () => {
     const calls: { cmd: string; args: string[] }[] = [];
     const run: CommandRunner = async (cmd, args) => {
       calls.push({ cmd, args });
@@ -206,7 +235,110 @@ describe('runInstallShim', () => {
     expect(calls).toEqual([{ cmd: 'npm', args: ['install', '-g', 'testbotpro'] }]);
   });
 
-  it('rejects --dry-run, --check, and removed legacy flags without calling npm or npx', async () => {
+  it('returns non-zero exit code from testbotpro handoff without falling back to npx', async () => {
+    const calls: { cmd: string; args: string[] }[] = [];
+    const logs: string[] = [];
+    const run: CommandRunner = async (cmd, args) => {
+      calls.push({ cmd, args });
+      return cmd === 'testbotpro' ? 2 : 0;
+    };
+    const code = await runInstallShim(
+      { global: true },
+      { run, log: (m) => logs.push(m), platform: 'linux' },
+    );
+    expect(code).toBe(2);
+    expect(calls).toEqual([
+      { cmd: 'npm', args: ['install', '-g', 'testbotpro'] },
+      { cmd: 'testbotpro', args: ['skill', 'install', '-g'] },
+    ]);
+    expect(logs.join('\n')).not.toContain('/testbotpro init');
+  });
+
+  it('falls back to npx skills add -g when testbotpro is missing on PATH (ENOENT)', async () => {
+    const calls: { cmd: string; args: string[] }[] = [];
+    const logs: string[] = [];
+    const run: CommandRunner = async (cmd, args) => {
+      calls.push({ cmd, args });
+      if (cmd === 'testbotpro') {
+        const err = new Error('spawn testbotpro ENOENT') as NodeJS.ErrnoException;
+        err.code = 'ENOENT';
+        throw err;
+      }
+      return 0;
+    };
+    const code = await runInstallShim(
+      { global: true, yes: true },
+      { run, log: (m) => logs.push(m), platform: 'linux' },
+    );
+    expect(code).toBe(0);
+    expect(calls).toEqual([
+      { cmd: 'npm', args: ['install', '-g', 'testbotpro'] },
+      { cmd: 'testbotpro', args: ['skill', 'install', '-g', '-y'] },
+      {
+        cmd: 'npx',
+        args: ['-y', SKILLS_PKG, 'add', 'timothyjordan/testbotpro', '--skill', 'testbotpro', '-g', '-y'],
+      },
+    ]);
+    expect(logs.join('\n')).toContain('/testbotpro init');
+  });
+
+  it('falls back to npx on exit code 9009 on win32, but propagates 9009 on non-win32', async () => {
+    const winCalls: { cmd: string; args: string[] }[] = [];
+    const winLogs: string[] = [];
+    const run9009: (target: { cmd: string; args: string[] }[]) => CommandRunner =
+      (target) => async (cmd, args) => {
+        target.push({ cmd, args });
+        return cmd === 'testbotpro' ? 9009 : 0;
+      };
+
+    expect(
+      await runInstallShim(
+        { global: true },
+        { run: run9009(winCalls), log: (m) => winLogs.push(m), platform: 'win32' },
+      ),
+    ).toBe(0);
+    expect(winCalls).toEqual([
+      { cmd: 'npm', args: ['install', '-g', 'testbotpro'] },
+      { cmd: 'testbotpro', args: ['skill', 'install', '-g'] },
+      {
+        cmd: 'npx',
+        args: ['-y', SKILLS_PKG, 'add', 'timothyjordan/testbotpro', '--skill', 'testbotpro', '-g'],
+      },
+    ]);
+    expect(winLogs.join('\n')).toContain('/testbotpro init');
+
+    const linuxCalls: { cmd: string; args: string[] }[] = [];
+    expect(
+      await runInstallShim(
+        { global: true },
+        { run: run9009(linuxCalls), log: () => {}, platform: 'linux' },
+      ),
+    ).toBe(9009);
+    expect(linuxCalls).toEqual([
+      { cmd: 'npm', args: ['install', '-g', 'testbotpro'] },
+      { cmd: 'testbotpro', args: ['skill', 'install', '-g'] },
+    ]);
+  });
+
+  it('rethrows non-ENOENT errors from testbotpro without falling back to npx', async () => {
+    const calls: { cmd: string; args: string[] }[] = [];
+    const run: CommandRunner = async (cmd, args) => {
+      calls.push({ cmd, args });
+      if (cmd === 'testbotpro') {
+        const err = new Error('spawn testbotpro EACCES') as NodeJS.ErrnoException;
+        err.code = 'EACCES';
+        throw err;
+      }
+      return 0;
+    };
+    await expect(runInstallShim({ global: true }, { run, log: () => {} })).rejects.toThrow(/EACCES/);
+    expect(calls).toEqual([
+      { cmd: 'npm', args: ['install', '-g', 'testbotpro'] },
+      { cmd: 'testbotpro', args: ['skill', 'install', '-g'] },
+    ]);
+  });
+
+  it('rejects --dry-run, --check (including =value forms), and removed legacy flags without calling npm or npx', async () => {
     const calls: { cmd: string; args: string[] }[] = [];
     const run: CommandRunner = async (cmd, args) => {
       calls.push({ cmd, args });
@@ -217,6 +349,12 @@ describe('runInstallShim', () => {
     ).rejects.toThrow(/testbotpro skill check/i);
     await expect(
       runInstallShim({ extraArgs: ['--check'] }, { run, log: () => {} }),
+    ).rejects.toThrow(/testbotpro skill check/i);
+    await expect(
+      runInstallShim({ global: true, extraArgs: ['--check=true'] }, { run, log: () => {} }),
+    ).rejects.toThrow(/testbotpro skill check/i);
+    await expect(
+      runInstallShim({ extraArgs: ['--dry-run=false'] }, { run, log: () => {} }),
     ).rejects.toThrow(/testbotpro skill check/i);
     await expect(
       runInstallShim({ extraArgs: ['--target', '/tmp/x'] }, { run, log: () => {} }),
@@ -304,8 +442,16 @@ describe('post-install prompt', () => {
     expect(text).toMatch(/stop hook/i);
   });
 
-  it('logs the post-install prompt from runInstallShim only on exit 0 without --json', async () => {
+  it('logs the post-install prompt from runInstallShim only when parent runs npx on exit 0 without --json', async () => {
     const runOk: CommandRunner = async () => 0;
+    const runEnoentFallback: CommandRunner = async (cmd) => {
+      if (cmd === 'testbotpro') {
+        const err = new Error('spawn testbotpro ENOENT') as NodeJS.ErrnoException;
+        err.code = 'ENOENT';
+        throw err;
+      }
+      return 0;
+    };
     const runNpxFail: CommandRunner = async (cmd) => (cmd === 'npx' ? 2 : 0);
     const runNpmFail: CommandRunner = async (cmd) => (cmd === 'npm' ? 1 : 0);
 
@@ -313,9 +459,29 @@ describe('post-install prompt', () => {
     expect(await runInstallShim({}, { run: runOk, log: (m) => localLogs.push(m) })).toBe(0);
     expect(localLogs.join('\n')).toContain('/testbotpro init');
 
-    const globalLogs: string[] = [];
-    expect(await runInstallShim({ global: true }, { run: runOk, log: (m) => globalLogs.push(m) })).toBe(0);
-    expect(globalLogs.join('\n')).toContain('/testbotpro init');
+    const globalHandoffLogs: string[] = [];
+    expect(
+      await runInstallShim({ global: true }, { run: runOk, log: (m) => globalHandoffLogs.push(m) }),
+    ).toBe(0);
+    expect(globalHandoffLogs.join('\n')).not.toContain('/testbotpro init');
+
+    const globalFallbackLogs: string[] = [];
+    expect(
+      await runInstallShim(
+        { global: true },
+        { run: runEnoentFallback, log: (m) => globalFallbackLogs.push(m) },
+      ),
+    ).toBe(0);
+    expect(globalFallbackLogs.join('\n')).toContain('/testbotpro init');
+
+    const globalFallbackJsonLogs: string[] = [];
+    expect(
+      await runInstallShim(
+        { global: true, extraArgs: ['--json'] },
+        { run: runEnoentFallback, log: (m) => globalFallbackJsonLogs.push(m) },
+      ),
+    ).toBe(0);
+    expect(globalFallbackJsonLogs.join('\n')).not.toContain('/testbotpro init');
 
     const npxFailLogs: string[] = [];
     expect(await runInstallShim({}, { run: runNpxFail, log: (m) => npxFailLogs.push(m) })).toBe(2);
