@@ -1,6 +1,6 @@
 {
   "name": "testbotpro",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Adversarial testing agent: runs a keyless, spec-only clean-subagent pass that writes unit, property, and E2E tests to catch bugs your coding agent's tests miss.",
   "license": "Apache-2.0",
   "type": "module",
