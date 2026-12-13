@@ -8,8 +8,10 @@ import {
   CURATED_SKILLS,
   CURATED_SPINES,
   REPORIG_REPO_URL,
+  REPORIG_SELF_LICENSE,
   REPORIG_VERSION,
   SELF_SKILL_NAMES,
+  lookupKnownPackLicense,
   matchesCatalogCondition,
 } from './catalog.mjs';
 import {
@@ -18,6 +20,13 @@ import {
   validateAgentsMdPointers,
 } from './audit.mjs';
 import { findCaseInsensitiveRootFile, inspectRepo } from './inspect.mjs';
+import {
+  THIRD_PARTY_NOTICES_MARKER,
+  THIRD_PARTY_NOTICES_REL_PATH,
+  detectRepoLicense,
+  evaluateLicenseCompatibility,
+  isPackCompatibleForDefault,
+} from './licenses.mjs';
 import {
   applyAgentsMd,
   applyClaudeMd,
@@ -51,6 +60,7 @@ import {
   restoreStampedSkillSnapshots,
   syncClaudeSkillsBridge,
   syncSkillPacks,
+  syncThirdPartyNotices,
   updateInstalledPacks,
 } from './skills-manager.mjs';
 import {
@@ -260,7 +270,10 @@ async function handlePreset(restArgs) {
   ];
 
   for (const skill of Object.values(CURATED_SKILLS)) {
-    if (matchesCatalogCondition(skill.defaultWhen, inspection)) {
+    if (
+      matchesCatalogCondition(skill.defaultWhen, inspection) &&
+      isPackCompatibleForDefault(inspection.license, skill)
+    ) {
       packs.push({
         source: skill.source,
         url: skill.url,
@@ -320,6 +333,7 @@ async function handlePreset(restArgs) {
     skills: {
       packs,
       spinePrecedence: null,
+      thirdPartyNotices: inspection.license?.isOpenSource ? 'file' : 'none',
     },
     evaluatedUpgrades: collectBaselineEvaluatedIds(cwd, inspection),
   });
@@ -957,6 +971,9 @@ function capturePreApplySnapshot(
   const existingReporigJson = readTextIfExists(
     path.join(agentsDir, 'reporig.json'),
   );
+  const existingThirdPartyNotices = readTextIfExists(
+    path.join(cwd, THIRD_PARTY_NOTICES_REL_PATH),
+  );
   const managedReferences = new Map();
   const customReferences = new Map();
 
@@ -1024,6 +1041,7 @@ function capturePreApplySnapshot(
     existingClaudeMd,
     existingGitignore,
     existingReporigJson,
+    existingThirdPartyNotices,
     hadAgentsDir,
     hadReferencesDir,
     hadClaudeDir,
@@ -1077,6 +1095,12 @@ function restorePreApplySnapshot(cwd, snapshot, mutationFlags) {
     restoreOptionalTextFile(
       path.join(cwd, '.agents', 'reporig.json'),
       snapshot.existingReporigJson,
+    );
+  }
+  if (mutationFlags.thirdPartyNoticesSynced) {
+    restoreOptionalTextFile(
+      path.join(cwd, THIRD_PARTY_NOTICES_REL_PATH),
+      snapshot.existingThirdPartyNotices,
     );
   }
   if (mutationFlags.scopedAgentsWritten) {
@@ -1213,6 +1237,46 @@ function removeLegacyFilesOnDisk(cwd, legacyFilesToRemove, mutationFlags) {
   }
 
   return removed.sort(lexCompare);
+}
+
+function collectConfiguredLicenseWarnings(hostLicense, config, includeSelf = false) {
+  const warnings = [];
+  const packs = Array.isArray(config?.skills?.packs) ? config.skills.packs : [];
+  for (const pack of packs) {
+    const effectivePackLicense =
+      pack.license ?? lookupKnownPackLicense(pack.source);
+    if (effectivePackLicense) {
+      const compat = evaluateLicenseCompatibility(
+        hostLicense,
+        effectivePackLicense,
+        pack.source,
+      );
+      if (
+        (compat.status === 'incompatible' || compat.status === 'warning') &&
+        compat.severity !== 'info'
+      ) {
+        warnings.push(compat.message);
+      }
+    }
+  }
+  if (
+    includeSelf &&
+    !packs.some((pack) => pack.source === 'timothyjordan/reporig')
+  ) {
+    const selfLicense = config?.skills?.selfLicense ?? REPORIG_SELF_LICENSE;
+    const selfCompat = evaluateLicenseCompatibility(
+      hostLicense,
+      selfLicense,
+      'timothyjordan/reporig',
+    );
+    if (
+      (selfCompat.status === 'incompatible' || selfCompat.status === 'warning') &&
+      selfCompat.severity !== 'info'
+    ) {
+      warnings.push(selfCompat.message);
+    }
+  }
+  return warnings;
 }
 
 async function handleApply(restArgs) {
@@ -1416,6 +1480,42 @@ async function handleApply(restArgs) {
   const gitignoreCheck = computeGitignoreUpdate(existingGitignore, config);
   const eslintWarning = checkEslintIgnoreHygiene(cwd);
   const wouldMarkInternalDirs = listUnmarkedManagedSkills(cwd, config);
+  const hostLicense = detectRepoLicense(cwd);
+  const hasSelfSkillsOnDisk = SELF_SKILL_NAMES.some((name) =>
+    isFile(path.join(cwd, '.agents', 'skills', name, 'SKILL.md')),
+  );
+  const licenseWarnings = collectConfiguredLicenseWarnings(
+    hostLicense,
+    config,
+    !skipSkills || hasSelfSkillsOnDisk || Boolean(config.skills.selfLicense),
+  );
+  const noticesMode = config.skills.thirdPartyNotices ?? 'none';
+  const existingNoticesText = readTextIfExists(
+    path.join(cwd, THIRD_PARTY_NOTICES_REL_PATH),
+  );
+  const hasManagedExistingNotices = Boolean(
+    existingNoticesText && existingNoticesText.includes(THIRD_PARTY_NOTICES_MARKER),
+  );
+  const hasUnmanagedExistingNotices =
+    existingNoticesText !== null && !hasManagedExistingNotices;
+  const unmanagedNoticesWarning =
+    noticesMode === 'file' && hasUnmanagedExistingNotices
+      ? `${THIRD_PARTY_NOTICES_REL_PATH} already exists without the reporig managed marker; skipping overwrite to preserve user-owned notices.`
+      : null;
+  const thirdPartyNoticesPreview = {
+    mode: noticesMode,
+    path: THIRD_PARTY_NOTICES_REL_PATH,
+    wouldWrite:
+      noticesMode === 'file' &&
+      !hasUnmanagedExistingNotices &&
+      (config.skills.packs.length > 0 ||
+        !skipSkills ||
+        isDirectory(path.join(cwd, '.agents', 'skills', 'reporig'))),
+    wouldRemove: noticesMode !== 'file' && hasManagedExistingNotices,
+    ...(noticesMode === 'file' && hasUnmanagedExistingNotices
+      ? { skippedUnmanaged: true }
+      : {}),
+  };
   const agentsMdWarnings = [
     ...agentsMdResult.warnings,
     ...(brokenPointerWarning ? [brokenPointerWarning] : []),
@@ -1424,6 +1524,8 @@ async function handleApply(restArgs) {
     ...agentsMdWarnings,
     ...(claudeBridgeDisabledWarning ? [claudeBridgeDisabledWarning] : []),
     ...(eslintWarning ? [eslintWarning] : []),
+    ...(unmanagedNoticesWarning ? [unmanagedNoticesWarning] : []),
+    ...licenseWarnings,
   ];
 
   if (dryRun) {
@@ -1475,6 +1577,8 @@ async function handleApply(restArgs) {
           wouldPruneDirs: skillPreview.wouldPruneDirs,
           wouldMarkInternalDirs,
         },
+        thirdPartyNotices: thirdPartyNoticesPreview,
+        licenseWarnings,
         legacyFilesWouldRemove,
         gitignoreUpdated: false,
         gitignoreWouldUpdate: gitignoreCheck.shouldUpdate,
@@ -1506,12 +1610,20 @@ async function handleApply(restArgs) {
     gitignoreWritten: false,
     vendoredSkillsStamped: false,
     claudeBridgeSynced: false,
+    thirdPartyNoticesSynced: false,
     legacyFilesRemoved: false,
     reporigJsonWritten: false,
   };
 
   let referencesResult;
   let nextPacks = config.skills.packs;
+  let nextSelfLicense = config.skills.selfLicense ?? null;
+  let thirdPartyNoticesResult = {
+    mode: noticesMode,
+    path: THIRD_PARTY_NOTICES_REL_PATH,
+    written: false,
+    removed: false,
+  };
   let skillsSummary;
   let legacyFilesRemoved = [];
   let persistedConfig;
@@ -1570,18 +1682,24 @@ async function handleApply(restArgs) {
     }
 
     mutationFlags.claudeBridgeSynced = true;
+    mutationFlags.thirdPartyNoticesSynced = true;
     if (skipSkills) {
       if (migrateClaudeSkills !== null || pruneSkills.length > 0) {
         const syncResult = await syncSkillPacks({
           cwd,
           config,
           previousPacks,
+          selfSkillDir: SELF_SKILL_DIR,
           adoptExistingSkills: adoptSkills,
           migrateClaudeSkills,
           pruneSkills,
           skipPackClone: true,
         });
         nextPacks = syncResult.packs;
+        if (syncResult.selfLicense) {
+          nextSelfLicense = syncResult.selfLicense;
+        }
+        thirdPartyNoticesResult = syncResult.thirdPartyNotices;
         const stampResult = markManagedSkillsInternal({
           cwd,
           config: {
@@ -1642,6 +1760,12 @@ async function handleApply(restArgs) {
           cwd,
           managedDirs: existingManaged,
         });
+        thirdPartyNoticesResult = syncThirdPartyNotices({
+          cwd,
+          config,
+          packs: config.skills.packs,
+          selfSkillDir: SELF_SKILL_DIR,
+        });
         skillsSummary = {
           skipped: true,
           packs: config.skills.packs,
@@ -1663,6 +1787,10 @@ async function handleApply(restArgs) {
         pruneSkills,
       });
       nextPacks = syncResult.packs;
+      if (syncResult.selfLicense) {
+        nextSelfLicense = syncResult.selfLicense;
+      }
+      thirdPartyNoticesResult = syncResult.thirdPartyNotices;
       const stampResult = markManagedSkillsInternal({
         cwd,
         config: {
@@ -1709,6 +1837,7 @@ async function handleApply(restArgs) {
       skills: {
         ...config.skills,
         packs: nextPacks,
+        ...(nextSelfLicense ? { selfLicense: nextSelfLicense } : {}),
       },
     });
     if (!finalValidation.valid) {
@@ -1738,6 +1867,21 @@ async function handleApply(restArgs) {
     restorePreApplySnapshot(cwd, preApplySnapshot, mutationFlags);
     throw err;
   }
+  const hasFinalSelfSkills = SELF_SKILL_NAMES.some((name) =>
+    isFile(path.join(cwd, '.agents', 'skills', name, 'SKILL.md')),
+  );
+  const finalLicenseWarnings = collectConfiguredLicenseWarnings(
+    hostLicense,
+    persistedConfig,
+    !skipSkills || hasFinalSelfSkills || Boolean(persistedConfig.skills.selfLicense),
+  );
+  const finalWarnings = [
+    ...agentsMdWarnings,
+    ...(claudeBridgeDisabledWarning ? [claudeBridgeDisabledWarning] : []),
+    ...(eslintWarning ? [eslintWarning] : []),
+    ...(thirdPartyNoticesResult?.warning ? [thirdPartyNoticesResult.warning] : []),
+    ...finalLicenseWarnings,
+  ];
   writeJson(
     {
       ok: true,
@@ -1766,10 +1910,12 @@ async function handleApply(restArgs) {
       referencesWrittenCustom: referencesWouldWriteCustom,
       scopedAgentsWritten: scopedAgentsWouldWrite,
       skills: skillsSummary,
+      thirdPartyNotices: thirdPartyNoticesResult,
+      licenseWarnings: finalLicenseWarnings,
       legacyFilesRemoved,
       gitignoreUpdated: gitignoreCheck.shouldUpdate,
       eslintWarning,
-      warnings,
+      warnings: finalWarnings,
     },
     0,
   );
@@ -1802,6 +1948,7 @@ async function handleCheckUpgrades(restArgs) {
       vetoItems: report.vetoItems,
       questionnaireItems: report.questionnaireItems,
       pendingEvaluatedIds: report.pendingEvaluatedIds,
+      availableOptionalPacks: report.availableOptionalPacks,
     },
     0,
   );
@@ -2057,12 +2204,14 @@ async function handleUpdateSkills(restArgs) {
   });
 
   const updatedAt = new Date().toISOString();
+  const nextSelfLicense = updateResult.selfLicense ?? config.skills.selfLicense ?? null;
   const nextValidation = validateConfig({
     ...config,
     updatedAt,
     skills: {
       ...config.skills,
       packs: updateResult.packs,
+      ...(nextSelfLicense ? { selfLicense: nextSelfLicense } : {}),
     },
   });
   if (!nextValidation.valid) {
@@ -2078,6 +2227,17 @@ async function handleUpdateSkills(restArgs) {
     'utf8',
   );
 
+  const hostLicense = detectRepoLicense(cwd);
+  const hasSelfSkillsAfterUpdate =
+    SELF_SKILL_NAMES.some((name) =>
+      isFile(path.join(cwd, '.agents', 'skills', name, 'SKILL.md')),
+    ) || Boolean(nextValidation.value.skills.selfLicense);
+  const licenseWarnings = collectConfiguredLicenseWarnings(
+    hostLicense,
+    nextValidation.value,
+    hasSelfSkillsAfterUpdate,
+  );
+
   writeJson(
     {
       ok: true,
@@ -2085,6 +2245,8 @@ async function handleUpdateSkills(restArgs) {
       packs: nextValidation.value.skills.packs,
       updatedSources: updateResult.updatedSources,
       selfUpdated: updateResult.selfUpdated,
+      thirdPartyNotices: updateResult.thirdPartyNotices,
+      licenseWarnings,
     },
     0,
   );

@@ -1,11 +1,12 @@
 {
   "schemaVersion": 1,
-  "reporigVersion": "0.1.3",
-  "updatedAt": "2026-12-11T23:26:42.543Z",
+  "reporigVersion": "0.1.4",
+  "updatedAt": "2026-12-13T22:12:47.150Z",
   "evaluatedUpgrades": [
     "2026-11-13-decouple-testbotpro",
     "2026-11-13-neutral-no-em-dashes",
     "2026-11-13-universal-harnesses",
+    "2026-12-11-third-party-notices",
     "hygiene:progressive-disclosure",
     "signal:ci-provider:github-actions",
     "signal:command:build:pnpm build",
@@ -21,6 +22,7 @@
     "signal:curated-skill:emilkowalski/skills",
     "signal:curated-skill:pbakaus/impeccable",
     "signal:curated-skill:timothyjordan/a14y",
+    "signal:curated-skill:timothyjordan/testbotpro",
     "signal:curated-skill:trailofbits/skills#appsec",
     "signal:curated-skill:vercel-labs/agent-skills#writing-guidelines",
     "signal:playwright-e2e"
@@ -122,8 +124,14 @@
           "writing-plans",
           "writing-skills"
         ],
-        "commitSha": "22f0b463e7a5e579904dd6211a520321035526f7",
-        "installedAt": "2026-12-11T23:26:41.227Z"
+        "commitSha": "522986dabe61efd8bee711a6ffe30df679cf6195",
+        "installedAt": "2026-12-13T22:12:46.879Z",
+        "license": {
+          "spdx": "MIT",
+          "licenseFile": "LICENSE",
+          "noticeFile": null,
+          "copyright": "Copyright (c) 2025 Jesse Vincent"
+        }
       },
       {
         "source": "cloudflare/security-audit-skill",
@@ -133,7 +141,13 @@
           "security-audit"
         ],
         "commitSha": "b76cf16b6b6b9d386f37ca15dbc8b4d292c9a7f6",
-        "installedAt": "2026-12-11T23:26:41.227Z"
+        "installedAt": "2026-12-13T22:12:46.879Z",
+        "license": {
+          "spdx": "MIT",
+          "licenseFile": "LICENSE",
+          "noticeFile": null,
+          "copyright": "Copyright (c) 2025-2026 Cloudflare, Inc."
+        }
       },
       {
         "source": "blader/humanizer",
@@ -142,8 +156,14 @@
         "installedDirs": [
           "humanizer"
         ],
-        "commitSha": "a32f24407364c74c812b43c15926d638bee1e072",
-        "installedAt": "2026-12-11T23:26:41.227Z"
+        "commitSha": "a7d8ee075f06e624024beac0d4485b179a5e16ab",
+        "installedAt": "2026-12-13T22:12:46.879Z",
+        "license": {
+          "spdx": "MIT",
+          "licenseFile": "LICENSE",
+          "noticeFile": null,
+          "copyright": "Copyright (c) 2025 Siqi Chen"
+        }
       },
       {
         "source": "pbakaus/impeccable",
@@ -152,8 +172,14 @@
         "installedDirs": [
           "impeccable"
         ],
-        "commitSha": "8693e5f8046858886ab24a99ab1051b2ef0797ae",
-        "installedAt": "2026-12-11T23:26:41.227Z"
+        "commitSha": "57946452b554c706c170542591fb959182e3a0d4",
+        "installedAt": "2026-12-13T22:12:46.879Z",
+        "license": {
+          "spdx": "Apache-2.0",
+          "licenseFile": "LICENSE",
+          "noticeFile": "NOTICE.md",
+          "copyright": "Copyright 2025 Paul Bakaus"
+        }
       },
       {
         "source": "emilkowalski/skills",
@@ -181,8 +207,14 @@
           "review-animations",
           "write-swift"
         ],
-        "commitSha": "8191efe18fc813cc77854c0b7dc10960d18130fa",
-        "installedAt": "2026-12-11T23:26:41.227Z"
+        "commitSha": "8660acef2380863cd8a6f40febd208e4f396d0d2",
+        "installedAt": "2026-12-13T22:12:46.879Z",
+        "license": {
+          "spdx": "MIT",
+          "licenseFile": "LICENSE",
+          "noticeFile": null,
+          "copyright": "Copyright (c) 2026 Emil Kowalski"
+        }
       },
       {
         "source": "addyosmani/web-quality-skills",
@@ -197,7 +229,13 @@
           "web-quality-audit"
         ],
         "commitSha": "afa8da942115f2961fdbfa80807ea0b232ff6c00",
-        "installedAt": "2026-12-11T23:26:41.227Z"
+        "installedAt": "2026-12-13T22:12:46.879Z",
+        "license": {
+          "spdx": "MIT",
+          "licenseFile": "LICENSE",
+          "noticeFile": null,
+          "copyright": "Copyright (c) 2026 Addy Osmani"
+        }
       },
       {
         "source": "timothyjordan/a14y",
@@ -206,8 +244,14 @@
         "installedDirs": [
           "a14y"
         ],
-        "commitSha": "77c683f93cea58f7a5c6fd8136c136b1c19886c1",
-        "installedAt": "2026-12-11T23:26:41.227Z"
+        "commitSha": "8613a5dce9503f013f2d560d72eecd83ee5183cf",
+        "installedAt": "2026-12-13T22:12:46.879Z",
+        "license": {
+          "spdx": "Apache-2.0",
+          "licenseFile": "LICENSE",
+          "noticeFile": null,
+          "copyright": null
+        }
       },
       {
         "source": "currents-dev/playwright-best-practices-skill",
@@ -217,7 +261,13 @@
           "playwright-best-practices"
         ],
         "commitSha": "0b75b5835a87de1fdd202ba965f3bc5a27738fdf",
-        "installedAt": "2026-12-11T23:26:41.227Z"
+        "installedAt": "2026-12-13T22:12:46.879Z",
+        "license": {
+          "spdx": "MIT",
+          "licenseFile": "LICENSE.md",
+          "noticeFile": null,
+          "copyright": "Copyright © 2026 Currents Software Inc."
+        }
       },
       {
         "source": "vercel-labs/agent-skills#writing-guidelines",
@@ -227,9 +277,22 @@
           "writing-guidelines"
         ],
         "commitSha": "18e8440f8e9eebe072fe1617bf19af957e942a97",
-        "installedAt": "2026-12-11T23:26:41.227Z"
+        "installedAt": "2026-12-13T22:12:46.879Z",
+        "license": {
+          "spdx": "MIT",
+          "licenseFile": null,
+          "noticeFile": null,
+          "copyright": null
+        }
       }
     ],
-    "spinePrecedence": null
+    "spinePrecedence": null,
+    "thirdPartyNotices": "file",
+    "selfLicense": {
+      "spdx": "Apache-2.0",
+      "licenseFile": "LICENSE",
+      "noticeFile": null,
+      "copyright": "Copyright 2026 Timothy Jordan"
+    }
   }
 }

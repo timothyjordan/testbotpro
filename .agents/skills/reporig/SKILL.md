@@ -46,7 +46,7 @@ If `cli.mjs apply` fails solely because `github.com` is unreachable in an offlin
 
 ## Setup Mode (`mode === "setup"`)
 
-Share a concise summary of detected signals from `inspect` (`projectName`, `languages`, `packageManager`, `commands`, `gitRemoteHost`, `ciProvider`, and `brownfield.hasFootprint`).
+Share a concise summary of detected signals from `inspect` (`projectName`, `languages`, `packageManager`, `commands`, `gitRemoteHost`, `ciProvider`, `license`, and `brownfield.hasFootprint`).
 
 ### Brownfield Inventory (when `brownfield.hasFootprint` is `true`, or during `/reporig reset` when existing instruction files or skills are present)
 
@@ -72,8 +72,9 @@ node <skill-dir>/scripts/cli.mjs profiles list
 
 ### Stage 1: Curated Skill Packs, Line-Item Filtering, and Multi-Spine Precedence
 
-Present the curated spine and craft/verification catalog using smart defaults from `inspect` (`hasFrontendUi`, `hasWebSurface`, `hasPlaywright`, `languages`, and `stackSignals`):
+Present the curated spine and craft/verification catalog using smart defaults from `inspect` (`hasFrontendUi`, `hasWebSurface`, `hasPlaywright`, `languages`, `stackSignals`, and `license`):
 
+- **License compatibility warnings and third-party notices:** All curated spines and skills in the built-in catalog use permissive open-source licenses (`MIT` or `Apache-2.0`). Show any `inspect.catalogLicenseAdvisories` warnings right next to affected packs before selection so the user can skip them (including `GPL-2.0-only` conflicts with `Apache-2.0` packs, or README-only declarations such as `vercel-labs/agent-skills`, which declares MIT in `README.md` without a root `LICENSE` file). For custom write-ins or pre-existing packs, incompatible copyleft, ShareAlike, or non-commercial licenses (`CC-BY-SA-*`, `GPL-*`, `AGPL-*`, `CC-BY-NC-*`) are flagged because `reporig` modifies vendored `SKILL.md` frontmatter (`metadata.internal: true`), creating an adaptation under ShareAlike/copyleft terms. Confirm `skills.thirdPartyNotices` (`"file"` recommended default on open-source repositories to maintain `.agents/THIRD_PARTY_NOTICES.md`, `"per-skill"` to copy upstream `LICENSE*`/`NOTICE*` files into each vendored skill directory, or `"none"`).
 - **Brownfield skill guidance (when `brownfield.hasFootprint` is `true`):** Highlight any packs in `brownfield.skills.recognizedPacks` already installed in the repo (recommending keeping them in `skills.packs` for SHA-tracked updates if still wanted) and confirm that repo-specific `brownfield.skills.customSkills` will be preserved (and consolidated from `.claude/skills/` if desired).
 - **Per-pack line-item selection (`selectedSkills`):** Every spine and multi-skill craft/verification pack supports optional `selectedSkills: ["<skill-slug>", ...]` on its `skills.packs[]` entry. By default (when `selectedSkills` is omitted), all published skills passing the pack's `includePaths` and `excludePaths` install. Let the user uncheck individual skills inside any selected multi-skill pack (for example selecting `mattpocock/skills` with `selectedSkills: ["grill-me"]` alone) and record the checked subset in `selectedSkills`.
 - **Bucket A: Lifecycle Spines (`kind: "spine"`, pick 0, 1, or multiple, with optional per-spine `selectedSkills`, plus custom `<owner>/<repo>` write-ins):**
@@ -91,26 +92,25 @@ Present the curated spine and craft/verification catalog using smart defaults fr
   When 0 or 1 spine is selected, set `skills.spinePrecedence` to `null`.
 - **Bucket B: Tier 1 Core Craft and Verification Skills (vendor-neutral, multi-select with smart defaults):**
   1. `cloudflare/security-audit-skill` (`kind: "verification"`, default ON): OWASP Top 10, auth, injection, secrets, and dependency security audits.
-  2. `trailofbits/skills#appsec` (`kind: "verification"`, default ON): Differential security review, API sharp-edge checks, property-based testing, spec compliance, and static analysis.
-  3. `blader/humanizer` (`kind: "craft"`, default ON): Strips formulaic AI phrasing and filler from documentation, comments, and copy.
-  4. `pbakaus/impeccable` (`kind: "craft"`, default ON when `hasFrontendUi` is `true`): UI/UX layout, typography, accessibility, and design polish.
-  5. `emilkowalski/skills` (`kind: "craft"`, default ON when `hasFrontendUi` is `true`): Interaction feel, spring physics, gesture responsiveness, and 60fps UI motion craft.
-  6. `anthropics/skills#frontend-design` (`kind: "craft"`, opt-in alternative when `hasFrontendUi` is `true`): Aesthetic direction and anti-boilerplate visual hierarchy for web UIs.
-  7. `addyosmani/web-quality-skills` (`kind: "verification"`, default ON when `hasWebSurface` is `true`): Core Web Vitals, WCAG accessibility, browser best practices, and SEO audits.
-  8. `timothyjordan/a14y` (`kind: "craft"`, default ON when `hasWebSurface` is `true`): Web agent-readability (`llms.txt`, semantic HTML, markdown mirrors).
+  2. `blader/humanizer` (`kind: "craft"`, default ON): Strips formulaic AI phrasing and filler from documentation, comments, and copy.
+  3. `pbakaus/impeccable` (`kind: "craft"`, default ON when `hasFrontendUi` is `true`, `Apache-2.0` with `NOTICE.md`): UI/UX layout, typography, accessibility, and design polish.
+  4. `emilkowalski/skills` (`kind: "craft"`, default ON when `hasFrontendUi` is `true`): Interaction feel, spring physics, gesture responsiveness, and 60fps UI motion craft.
+  5. `anthropics/skills#frontend-design` (`kind: "craft"`, opt-in alternative when `hasFrontendUi` is `true`, per-skill `Apache-2.0`): Aesthetic direction and anti-boilerplate visual hierarchy for web interfaces.
+  6. `addyosmani/web-quality-skills` (`kind: "verification"`, default ON when `hasWebSurface` is `true`): Core Web Vitals, WCAG accessibility, browser best practices, and SEO audits.
+  7. `timothyjordan/a14y` (`kind: "craft"`, default ON when `hasWebSurface` is `true`): Web agent-readability (`llms.txt`, semantic HTML, markdown mirrors).
+  8. `timothyjordan/testbotpro` (`kind: "verification"`, `Apache-2.0` with `NOTICE`, default ON when `languages` includes `"js-ts"`, opt-in for other languages for `e2e-http`, `e2e-browser`, and `e2e-cli`): Keyless spec-only clean-subagent adversarial testing (unit, property, and E2E tests via `npx testbotpro`; requires Node.js 22+).
   9. `currents-dev/playwright-best-practices-skill` (`kind: "verification"`, suggested on web/Playwright repos, default ON when `hasPlaywright` is `true`): Resilient Playwright locators, fixture isolation, and zero-flake E2E patterns.
 - **Bucket C: Tier 2 Open-Technology Stack Skills (deployment/cloud skills stripped; surfaced when matching stack signals exist, plus custom `<owner>/<repo>` write-ins):**
-  1. `vercel-labs/agent-skills#writing-guidelines` (`kind: "craft"`, default ON): Active-voice technical docs, changelogs, and UI microcopy rules.
-  2. `vercel-labs/agent-skills#react-web` (`kind: "craft"`, default ON when `stackSignals.hasReact` is `true`): React 19 component composition, async waterfall elimination, view transitions, and web interface guidelines (excludes `deploy-to-vercel` and Vercel CLI skills).
+  1. `vercel-labs/agent-skills#writing-guidelines` (`kind: "craft"`, default ON; declares `MIT` in `README.md` only without a root `LICENSE` file): Active-voice technical docs, changelogs, and UI microcopy rules.
+  2. `vercel-labs/agent-skills#react-web` (`kind: "craft"`, default ON when `stackSignals.hasReact` is `true`; declares `MIT` in `README.md` only without a root `LICENSE` file): React 19 component composition, async waterfall elimination, view transitions, and web interface guidelines (excludes `deploy-to-vercel` and Vercel CLI skills).
   3. **PostgreSQL choice (when `stackSignals.hasPostgres` is `true`, offer the choice between both packs or `none`):**
      1. `supabase/agent-skills#postgres-best-practices` (`kind: "craft"`, **Recommended default** when `stackSignals.hasPostgres` is `true`): Pure PostgreSQL indexing, query tuning, connection pooling, locking, and schema design (excludes Supabase BaaS SDK skill).
      2. `microsoft/postgres-skills#postgresql-best-practices` (`kind: "craft"`, opt-in alternative when `stackSignals.hasPostgres` is `true`): Deep 33-reference PostgreSQL DDL, partitioning, JSONB, RLS, pgvector, and vacuuming guide.
-  4. `trailofbits/skills#modern-python` (`kind: "craft"`, default ON when `languages` includes `"python"`): `uv`, `ruff`, strict typing, `pytest`, and `pyproject.toml` craft.
-  5. `samber/cc-skills-golang` (`kind: "craft"`, default ON when `languages` includes `"go"`): Idiomatic Go concurrency, context propagation, error handling, benchmarks, and testing.
-  6. `morganlinton/BeautifulRust` (`kind: "craft"`, default ON when `languages` includes `"rust"`): Idiomatic Rust ownership, error modeling, unsafe invariants, and review checklists.
-  7. `callstackincubator/agent-skills` (`kind: "craft"`, default ON when `stackSignals.hasReactNative` is `true`): React Native New Architecture rendering, list performance, and navigation patterns.
-  8. `AvdLee/SwiftUI-Agent-Skill` (`kind: "craft"`, default ON when `stackSignals.hasSwift` is `true`): SwiftUI Observation state flow, view identity, and Swift 6 concurrency safety.
-  9. Custom GitHub `<owner>/<repo>` or git URL write-in (`kind: "verification"`, `"craft"`, or `"custom"`), including any cloud-provider or platform-specific packs wanted by the team.
+  4. `samber/cc-skills-golang` (`kind: "craft"`, default ON when `languages` includes `"go"`): Idiomatic Go concurrency, context propagation, error handling, benchmarks, and testing.
+  5. `morganlinton/BeautifulRust` (`kind: "craft"`, default ON when `languages` includes `"rust"`): Idiomatic Rust ownership, error modeling, unsafe invariants, and review checklists.
+  6. `callstackincubator/agent-skills` (`kind: "craft"`, default ON when `stackSignals.hasReactNative` is `true`): React Native New Architecture rendering, list performance, and navigation patterns.
+  7. `AvdLee/SwiftUI-Agent-Skill` (`kind: "craft"`, default ON when `stackSignals.hasSwift` is `true`): SwiftUI Observation state flow, view identity, and Swift 6 concurrency safety.
+  8. Custom GitHub `<owner>/<repo>` or git URL write-in (`kind: "verification"`, `"craft"`, or `"custom"`), including any cloud-provider or platform-specific packs wanted by the team.
 
 ### Stage 2: SDLC Profile Preset and Mandatory PR Gate
 
@@ -162,10 +162,11 @@ Present the curated spine and craft/verification catalog using smart defaults fr
    ```bash
    node <skill-dir>/scripts/cli.mjs apply --cwd <repo> --config <draft-json> [brownfield-flags] --dry-run
    ```
-   Summarize what will be written (`AGENTS.md`, `CLAUDE.md`, `.agents/references/*`, `.agents/skills/*`, `.claude/skills`, `.gitignore`, `reconciledNonManagedHeader`, `wouldNormalizeCaseFrom`, `wouldAdoptDirs`, `wouldMigrateClaudeDirs`, `wouldPruneDirs`, and `legacyFilesWouldRemove`) and surface any warnings:
+   Summarize what will be written (`AGENTS.md`, `CLAUDE.md`, `.agents/references/*`, `.agents/THIRD_PARTY_NOTICES.md` when `skills.thirdPartyNotices` is `"file"`, `.agents/skills/*`, `.claude/skills`, `.gitignore`, `reconciledNonManagedHeader`, `wouldNormalizeCaseFrom`, `wouldAdoptDirs`, `wouldMigrateClaudeDirs`, `wouldPruneDirs`, and `legacyFilesWouldRemove`) and surface any warnings:
   1. If `agentsMd.appendedToUnfencedFile` is `true`, note that existing `AGENTS.md` content will be preserved verbatim at the top with the managed `<!-- reporig:start -->` ... `<!-- reporig:end -->` block appended below, and prompt the user to review their top section for overlapping rules.
   2. If `eslintWarning` is non-null, ask the user for confirmation to add `.agents/**` to ESLint `ignores` so vendored skill scripts do not trigger project lint rules.
-  3. If `warnings` reports line or byte budget limits, offer to move lengthy maintainer prose into `.agents/references/`.
+  3. If `licenseWarnings` is non-empty, highlight every license compatibility or missing-license warning before applying.
+  4. If `warnings` reports line or byte budget limits, offer to move lengthy maintainer prose into `.agents/references/`.
 6. Run the real apply once confirmed (passing the exact same `[brownfield-flags]`, which writes normalized `<repo>/.agents/reporig.json` after syncing skills), then remove temporary `<draft-json>` and `<header-md>` scratch files:
    ```bash
    node <skill-dir>/scripts/cli.mjs apply --cwd <repo> --config <draft-json> [brownfield-flags]
@@ -198,16 +199,16 @@ Present the curated spine and craft/verification catalog using smart defaults fr
          If the self-update fails because the remote is unreachable, report the error and ask whether to retry or continue with the currently installed version.
       2. Immediately set `<skill-dir>` to `<repo>/.agents/skills/reporig` and re-read `<repo>/.agents/skills/reporig/SKILL.md` so both the Update Mode playbook instructions and `cli.mjs` (`check-upgrades`, `draft-upgrades`, `validate`, `apply`, and remaining pack updates) run at the latest version.
       3. Continue the update flow from **Step 2** using the newly loaded `SKILL.md` and updated `<skill-dir>` (do not re-run the Step 1 self-update).
-2. **Step 2 (Evaluate `reporig` improvements, deprecations, and new options):**
+2. **Step 2 (Evaluate `reporig` improvements, deprecations, license advisories, and new options):**
    1. Run upgrade check:
       ```bash
       node <skill-dir>/scripts/cli.mjs check-upgrades --cwd <repo>
       ```
-   2. Present a concise summary of `currentConfig` (`sdlc.preset`, `sdlc.prGate`, `providers`, installed `skills.packs` with short SHAs, and `previousReporigVersion` -> `currentReporigVersion`).
-   3. If `vetoItems` is non-empty, present them as a numbered `[x]` **line-item veto list** (`title`, `rationale`, `recommendedAction`) so the user can accept all with a single "yes" or turn specific items off by number.
-   4. If `questionnaireItems` is non-empty, ask each item in **questionnaire format** using its structured `options` (recommended option first).
-3. **Step 3 (Additional manual changes, deterministic draft preview, and apply or ack):**
-   1. Ask: *"Do you want to change any other part of your workflow, SDLC gates, providers, or selected skills?"*
+   2. Present a concise summary of `currentConfig` (`sdlc.preset`, `sdlc.prGate`, `providers`, `skills.thirdPartyNotices`, installed `skills.packs` with short SHAs and detected licenses, and `previousReporigVersion` -> `currentReporigVersion`).
+   3. If `vetoItems` is non-empty (including `license:incompatible:*` conflicts or `drift:third-party-notices`), present them as a numbered `[x]` **line-item veto list** (`title`, `rationale`, `recommendedAction`) so the user can accept all with a single "yes" or turn specific items off by number.
+   4. If `questionnaireItems` is non-empty (including `2026-12-11-third-party-notices`, `license:missing:*`, `license:unidentified:*`, or `license:partial:*`), ask each item in **questionnaire format** using its structured `options` (recommended option first).
+3. **Step 3 (Additional manual changes, optional curated packs, deterministic draft preview, and apply or ack):**
+   1. Ask: *"Do you want to change any other part of your workflow, SDLC gates, providers, or selected skills?"* Whenever `availableOptionalPacks` from `check-upgrades` is non-empty, include an explicit selectable option to **browse and add available optional curated packs** (showing the count and naming highlighted uninstalled packs such as `timothyjordan/testbotpro`, even when `hasRecommendations` is `false` or a pack has `previouslyDeclined: true`). When the user chooses to browse optional packs, list `availableOptionalPacks` with their descriptions and any `licenseCompatibility.status !== "compatible"` notice or warning (skipping `incompatible` packs unless the user explicitly overrides), and add any chosen packs to `<draft-json>`.
    2. If any upgrade item (`requiresApply: true`), questionnaire selection, or manual edit is being applied:
       1. Build `<draft-json>` outside `<repo>/.agents/reporig.json` via:
          ```bash
@@ -219,13 +220,13 @@ Present the curated spine and craft/verification catalog using smart defaults fr
          node <skill-dir>/scripts/cli.mjs validate --config <draft-json>
          node <skill-dir>/scripts/cli.mjs apply --cwd <repo> --config <draft-json> --dry-run
          ```
-         Surface any warnings (`appendedToUnfencedFile`, `eslintWarning`, broken pointers, budgets).
+         Surface any warnings (`appendedToUnfencedFile`, `eslintWarning`, `licenseWarnings`, broken pointers, budgets).
       3. Run `apply` (passing the same `[progressive-disclosure-flags]` when accepted):
-         1. Workflow or provider edits only (`skills.packs` and `skills.spinePrecedence` unchanged): pass `--skip-skills` so `AGENTS.md`, `CLAUDE.md`, `.claude/skills`, `.agents/references/*`, and `metadata.internal: true` markers on vendored `.agents/skills/*` files update immediately without re-cloning packs:
+         1. Workflow or provider edits only (`skills.packs`, `skills.spinePrecedence`, and `requiresSkillSync` unchanged): pass `--skip-skills` so `AGENTS.md`, `CLAUDE.md`, `.claude/skills`, `.agents/references/*`, and `metadata.internal: true` markers on vendored `.agents/skills/*` files update immediately without re-cloning packs:
             ```bash
             node <skill-dir>/scripts/cli.mjs apply --cwd <repo> --config <draft-json> --skip-skills
             ```
-         2. Skill pack or spine stage changes (`skills.packs` or `skills.spinePrecedence` added, removed, or re-ordered): omit `--skip-skills` so added packs install and removed packs (`skills.removedDirs`) prune cleanly:
+         2. Skill pack, spine stage, or third-party notice generation changes (`skills.packs` or `skills.spinePrecedence` changed, or `requiresSkillSync: true` for fresh notice/license extraction): omit `--skip-skills` so added packs install, removed packs (`skills.removedDirs`) prune cleanly, and `.agents/THIRD_PARTY_NOTICES.md` or per-skill notices refresh from upstream `LICENSE*`/`NOTICE*` files:
             ```bash
             node <skill-dir>/scripts/cli.mjs apply --cwd <repo> --config <draft-json>
             ```
@@ -242,7 +243,7 @@ Present the curated spine and craft/verification catalog using smart defaults fr
       ```bash
       node <skill-dir>/scripts/cli.mjs update-skills --cwd <repo> --packs <comma-separated-sources>
       ```
-      (Include `timothyjordan/reporig` in selective `--packs` if it was not already updated in Step 1, or omit `--packs` to refresh all configured packs and self-vendored `timothyjordan/reporig`; pass `--self-url <url|none>` when using a custom self-repo URL or skipping remote self-checks.) All `reporig`-managed vendored skills in `.agents/skills/` automatically receive `metadata.internal: true` in their `SKILL.md` frontmatter so `npx skills add` ignores them when the repository also publishes its own skills. Report updated SHAs and refreshed skill directories.
+      (Include `timothyjordan/reporig` in selective `--packs` if it was not already updated in Step 1, or omit `--packs` to refresh all configured packs and self-vendored `timothyjordan/reporig`; pass `--self-url <url|none>` when using a custom self-repo URL or skipping remote self-checks.) All `reporig`-managed vendored skills in `.agents/skills/` automatically receive `metadata.internal: true` in their `SKILL.md` frontmatter so `npx skills add` ignores them when the repository also publishes its own skills, and `.agents/THIRD_PARTY_NOTICES.md` (or per-skill license files) refreshes automatically when enabled. Report updated SHAs and refreshed skill directories.
 
 ## `.agents/reporig.json` Reference Example
 
@@ -252,7 +253,7 @@ Start from `node <skill-dir>/scripts/cli.mjs preset --id <preset-id> --cwd <repo
 ```json
 {
   "schemaVersion": 1,
-  "reporigVersion": "0.1.3",
+  "reporigVersion": "0.1.4",
   "evaluatedUpgrades": [],
   "project": {
     "name": "orbital-api",
@@ -298,7 +299,8 @@ Start from `node <skill-dir>/scripts/cli.mjs preset --id <preset-id> --cwd <repo
     "packs": [
       { "source": "obra/superpowers", "url": "https://github.com/obra/superpowers.git", "kind": "spine", "installedDirs": [], "commitSha": null, "installedAt": null }
     ],
-    "spinePrecedence": null
+    "spinePrecedence": null,
+    "thirdPartyNotices": "none"
   }
 }
 ```

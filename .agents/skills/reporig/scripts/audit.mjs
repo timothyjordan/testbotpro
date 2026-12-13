@@ -2,7 +2,18 @@ import { Buffer } from 'node:buffer';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import {
+  REPORIG_SELF_LICENSE,
+  SELF_SKILL_NAMES,
+  lookupKnownPackLicense,
+} from './catalog.mjs';
 import { findCaseInsensitiveRootFile } from './inspect.mjs';
+import {
+  THIRD_PARTY_NOTICES_REL_PATH,
+  checkThirdPartyNoticesDrift,
+  detectRepoLicense,
+  evaluateLicenseCompatibility,
+} from './licenses.mjs';
 import {
   FENCE_END,
   FENCE_START,
@@ -1232,6 +1243,178 @@ export function auditRepo(cwd) {
     });
   }
 
+  // Licensing and third-party notices evaluation
+  const hostLicense = detectRepoLicense(rootDir);
+  const configuredPacks =
+    parsedConfig.valid && Array.isArray(parsedConfig.config?.skills?.packs)
+      ? parsedConfig.config.skills.packs
+      : [];
+  const thirdPartyNoticesMode = parsedConfig.valid
+    ? (parsedConfig.config?.skills?.thirdPartyNotices ?? 'none')
+    : 'none';
+  const licensingPacks = [];
+
+  for (const pack of configuredPacks) {
+    const effectivePackLicense = pack.license ??
+      lookupKnownPackLicense(pack.source) ?? {
+        spdx: 'unknown',
+        licenseFile: null,
+        noticeFile: null,
+        copyright: null,
+      };
+    const compat = evaluateLicenseCompatibility(
+      hostLicense,
+      effectivePackLicense,
+      pack.source,
+    );
+    licensingPacks.push({
+      source: pack.source,
+      spdx: effectivePackLicense.spdx ?? 'unknown',
+      licenseFile:
+        effectivePackLicense.licenseFile ??
+        (effectivePackLicense.hasLicenseFile ? 'LICENSE' : null),
+      noticeFile:
+        effectivePackLicense.noticeFile ??
+        (effectivePackLicense.hasNoticeFile ? 'NOTICE' : null),
+      compatibility: compat.status,
+      severity: compat.severity,
+      code: compat.code,
+      message: compat.message,
+    });
+  }
+
+  const hasSelfSkills =
+    SELF_SKILL_NAMES.some((name) =>
+      isFile(path.join(rootDir, '.agents', 'skills', name, 'SKILL.md')),
+    ) || Boolean(parsedConfig.valid && parsedConfig.config?.skills?.selfLicense);
+  if (
+    hasSelfSkills &&
+    !licensingPacks.some((entry) => entry.source === 'timothyjordan/reporig')
+  ) {
+    const selfLicense =
+      (parsedConfig.valid ? parsedConfig.config?.skills?.selfLicense : null) ??
+      REPORIG_SELF_LICENSE;
+    const selfCompat = evaluateLicenseCompatibility(
+      hostLicense,
+      selfLicense,
+      'timothyjordan/reporig',
+    );
+    licensingPacks.push({
+      source: 'timothyjordan/reporig',
+      spdx: selfLicense.spdx ?? REPORIG_SELF_LICENSE.spdx,
+      licenseFile:
+        selfLicense.licenseFile ??
+        (selfLicense.hasLicenseFile ? 'LICENSE' : null),
+      noticeFile:
+        selfLicense.noticeFile ??
+        (selfLicense.hasNoticeFile ? 'NOTICE' : null),
+      compatibility: selfCompat.status,
+      severity: selfCompat.severity,
+      code: selfCompat.code,
+      message: selfCompat.message,
+    });
+  }
+
+  const noticesDrift = parsedConfig.valid
+    ? checkThirdPartyNoticesDrift(rootDir, parsedConfig.config)
+    : { drifted: false, missing: false, reasons: [], requiresSkillSync: false };
+  const noticesPresent =
+    thirdPartyNoticesMode === 'file'
+      ? isFile(path.join(rootDir, THIRD_PARTY_NOTICES_REL_PATH))
+      : thirdPartyNoticesMode === 'per-skill'
+        ? !noticesDrift.missing && (configuredPacks.length > 0 || hasSelfSkills)
+        : false;
+
+  const incompatiblePacks = licensingPacks.filter(
+    (p) => p.compatibility === 'incompatible',
+  );
+  if (incompatiblePacks.length > 0) {
+    const hasIncompatibleSelf = incompatiblePacks.some(
+      (p) => p.source === 'timothyjordan/reporig',
+    );
+    const hasIncompatibleConfigured = incompatiblePacks.some(
+      (p) => p.source !== 'timothyjordan/reporig',
+    );
+    const title =
+      hasIncompatibleSelf && !hasIncompatibleConfigured
+        ? 'Self-vendored reporig skills conflict with host repository license'
+        : 'Vendored skill packs conflict with host repository license';
+    const recommendation =
+      hasIncompatibleSelf && !hasIncompatibleConfigured
+        ? 'Self-vendored timothyjordan/reporig skills are licensed under Apache-2.0 and are not managed through skills.packs; confirm whether the host repository allows GPL-2.0-or-later or LGPL-2.1-or-later terms, or add a license exception or NOTICE.'
+        : hasIncompatibleSelf
+          ? 'Remove incompatible configured packs via /reporig. For self-vendored timothyjordan/reporig skills (Apache-2.0, not managed through skills.packs), confirm whether the host repository allows GPL-2.0-or-later or LGPL-2.1-or-later terms or add a license exception.'
+          : 'Remove incompatible copyleft, ShareAlike, or non-commercial packs via /reporig or review redistribution terms before shipping.';
+    findings.push({
+      id: 'incompatible-pack-license',
+      severity: 'high',
+      tier: 2,
+      title,
+      detail: incompatiblePacks.map((p) => p.message).join(' '),
+      recommendation,
+    });
+  }
+
+  const unlicensedPacks = licensingPacks.filter(
+    (p) => p.code === 'missing-license' || p.code === 'partial-license-coverage',
+  );
+  if (unlicensedPacks.length > 0) {
+    findings.push({
+      id: 'missing-pack-license',
+      severity: hostLicense.isOpenSource ? 'medium' : 'low',
+      tier: 2,
+      title: 'Vendored skill packs lack complete upstream license coverage',
+      detail: unlicensedPacks
+        .map((p) =>
+          p.code === 'partial-license-coverage'
+            ? p.message
+            : `${p.source} (${p.spdx})`,
+        )
+        .join(', '),
+      recommendation:
+        'Verify upstream license terms or remove unlicensed packs before redistributing this repository.',
+    });
+  }
+
+  const readmeOnlyPacks = licensingPacks.filter(
+    (p) => p.code === 'readme-only-license',
+  );
+  if (hostLicense.isOpenSource && readmeOnlyPacks.length > 0) {
+    findings.push({
+      id: 'readme-only-pack-license',
+      severity: 'low',
+      tier: 2,
+      title: 'Vendored skill packs declare license in README only without a root LICENSE file',
+      detail: readmeOnlyPacks.map((p) => `${p.source} (${p.spdx} in README only)`).join(', '),
+      recommendation:
+        'Review upstream redistribution terms or note the README-only license declaration in .agents/THIRD_PARTY_NOTICES.md.',
+    });
+  }
+
+  if (hostLicense.isOpenSource && configuredPacks.length > 0) {
+    if (thirdPartyNoticesMode === 'none') {
+      findings.push({
+        id: 'missing-third-party-notices',
+        severity: 'medium',
+        tier: 2,
+        title: 'Third-party license notices are not configured for open-source repository',
+        detail: `Repository is licensed under ${hostLicense.spdx} and vendors ${configuredPacks.length} skill pack(s) with skills.thirdPartyNotices set to "none".`,
+        recommendation:
+          'Run /reporig and set skills.thirdPartyNotices to "file" (.agents/THIRD_PARTY_NOTICES.md) or "per-skill" to preserve upstream copyright, NOTICE, and modification disclosures.',
+      });
+    } else if (noticesDrift.drifted) {
+      findings.push({
+        id: 'missing-third-party-notices',
+        severity: 'medium',
+        tier: 2,
+        title: 'Third-party license notices are missing or out of sync',
+        detail: noticesDrift.reasons.join(' '),
+        recommendation:
+          'Run /reporig apply (or update-skills) to regenerate third-party license notices.',
+      });
+    }
+  }
+
   const migrationTriggerIds = new Set([
     'malformed-reporig-fence',
     'tier1-over-ceiling',
@@ -1306,6 +1489,14 @@ export function auditRepo(cwd) {
       managedReferences,
       customReferences,
       repoDocs,
+    },
+    licensing: {
+      hostLicense,
+      thirdPartyNoticesMode,
+      noticesPresent,
+      noticesDrifted: noticesDrift.drifted,
+      noticesDriftReasons: noticesDrift.reasons,
+      packs: licensingPacks,
     },
     findings,
   };
