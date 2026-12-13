@@ -3,11 +3,29 @@
 (() => {
   "use strict";
 
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const revealables = document.querySelectorAll("[data-reveal], .pipe, .bars");
+  const viewportH = typeof window.innerHeight === "number" ? window.innerHeight : 0;
+
+  // Mark elements already in or above the viewport before adding `html.js` so deferred
+  // script execution never flashes above-the-fold sections invisible and back.
+  try {
+    if (reduceMotion || !("IntersectionObserver" in window)) {
+      revealables.forEach((el) => el.classList.add("in"));
+    } else if (viewportH > 0) {
+      revealables.forEach((el) => {
+        if (typeof el.getBoundingClientRect === "function" && el.getBoundingClientRect().top < viewportH * 0.95) {
+          el.classList.add("in");
+        }
+      });
+    }
+  } catch {
+    /* never block html.js, copy buttons, or tabs initialization */
+  }
+
   // Signal that JS is on, so the reveal styles (which start hidden) can apply. Without
   // this class, [data-reveal] elements render at their final, visible state.
   document.documentElement.classList.add("js");
-
-  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // --- Copy buttons on CLI blocks ---
   // Copy `text`, using the async Clipboard API when available (secure contexts) and a
@@ -112,9 +130,7 @@
   });
 
   // --- Scroll reveals (also drives the pipeline bars and proof bars) ---
-  const revealables = document.querySelectorAll("[data-reveal], .pipe, .bars");
   if (reduceMotion || !("IntersectionObserver" in window)) {
-    revealables.forEach((el) => el.classList.add("in"));
     return;
   }
   const reveal = (el) => el.classList.add("in");
@@ -130,7 +146,9 @@
     },
     { rootMargin: "0px 0px -12% 0px", threshold: 0.15 },
   );
-  revealables.forEach((el) => io.observe(el));
+  revealables.forEach((el) => {
+    if (!el.classList.contains("in")) io.observe(el);
+  });
 
   // Failsafe: never leave content hidden if the observer can't fire (backgrounded tab,
   // headless render, no scroll). Content always ends visible; the reveal only enhances.

@@ -47,9 +47,9 @@
   --glow-cyan:    0 0 0.5rem oklch(0.84 0.14 205 / 0.55), 0 0 1.5rem oklch(0.84 0.14 205 / 0.30);
 
   /* ---------- Typography ---------- */
-  --font-display: "Chakra Petch", "Bahnschrift", "DejaVu Sans Condensed", system-ui, sans-serif;
-  --font-body:    "Hanken Grotesk", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
-  --font-mono:    "JetBrains Mono", ui-monospace, "SFMono-Regular", "Cascadia Code", Menlo, monospace;
+  --font-display: "Chakra Petch", "Chakra Petch Fallback", "Bahnschrift", "DejaVu Sans Condensed", system-ui, sans-serif;
+  --font-body:    "Hanken Grotesk", "Hanken Grotesk Fallback", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-mono:    "JetBrains Mono", "JetBrains Mono Fallback", ui-monospace, "SFMono-Regular", "Cascadia Code", Menlo, monospace;
 
   /* Fluid type scale, ratio ~1.25, hero ceiling <= 6rem */
   --step--1: clamp(0.83rem, 0.79rem + 0.20vw, 0.94rem);
@@ -99,7 +99,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 * { margin: 0; }
 
-html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scrollbar-gutter: stable; }
 
 body {
   min-height: 100dvh;
@@ -194,7 +194,8 @@ code, kbd, samp, pre { font-family: var(--font-mono); font-size: 0.95em; }
 }
 .cli__bar {
   display: flex; align-items: center; gap: 0.4em;
-  padding: 0.6em 0.9em;
+  min-height: 3.1rem;
+  padding: 0.55em 0.9em;
   border-bottom: 1px solid var(--line-soft);
   background: color-mix(in oklch, var(--surface-2), transparent 10%);
 }
