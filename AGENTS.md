@@ -20,6 +20,13 @@
 - `.agents/references/releasing.md`: npm release process, version bump checklist, and `skills/testbotpro/SKILL.md` version sync.
 - `.agents/skills/testbotpro/SKILL.md`: adversarial test-writing flow for unit, property, and E2E tests.
 
+## Testing
+
+- Use the `testbotpro` skill to author and update unit, property, and E2E tests (never hand-write tests against the implementation).
+- Run it after implementing a plan or code change, deriving specs from the plan, task, PR, or docs rather than the code.
+- Treat failing generated tests as candidate bugs to triage; never weaken assertions to make a suite pass.
+- Commit generated tests (and remove obsolete ones) so they run in your normal test command.
+
 <!-- reporig:start -->
 <!-- Managed by /reporig (.agents/reporig.json). Edit outside this fence or run /reporig to reconfigure. -->
 

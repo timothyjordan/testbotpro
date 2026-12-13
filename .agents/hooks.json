@@ -1,0 +1,10 @@
+{
+  "testbotpro": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ../harness/claude/hooks/stop-testbotpro.mjs --format antigravity"
+      }
+    ]
+  }
+}
