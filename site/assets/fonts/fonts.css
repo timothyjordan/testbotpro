@@ -6,27 +6,81 @@
   font-family: "Chakra Petch";
   font-style: normal;
   font-weight: 600;
-  font-display: swap;
+  font-display: fallback;
   src: url("./chakra-petch-600.woff2") format("woff2");
 }
 @font-face {
   font-family: "Chakra Petch";
   font-style: normal;
   font-weight: 700;
-  font-display: swap;
+  font-display: fallback;
   src: url("./chakra-petch-700.woff2") format("woff2");
 }
 @font-face {
   font-family: "Hanken Grotesk";
   font-style: normal;
   font-weight: 400 600;
-  font-display: swap;
+  font-display: fallback;
   src: url("./hanken-grotesk.woff2") format("woff2");
 }
 @font-face {
   font-family: "JetBrains Mono";
   font-style: normal;
   font-weight: 400 500;
-  font-display: swap;
+  font-display: fallback;
   src: url("./jetbrains-mono.woff2") format("woff2");
+}
+
+/* Metric-matched fallbacks (measured against Arial / Liberation Sans and
+   Courier New / Liberation Mono) so a slow cold load does not reflow when
+   the webfonts swap in. */
+@font-face {
+  font-family: "Chakra Petch Fallback";
+  font-style: normal;
+  font-weight: 600;
+  src: local("Arial Bold"), local("Liberation Sans Bold"), local("Arial"), local("Liberation Sans");
+  size-adjust: 98.82%;
+  ascent-override: 100.19%;
+  descent-override: 31.37%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Chakra Petch Fallback";
+  font-style: normal;
+  font-weight: 700;
+  src: local("Arial Bold"), local("Liberation Sans Bold"), local("Arial"), local("Liberation Sans");
+  size-adjust: 100.5%;
+  ascent-override: 98.51%;
+  descent-override: 30.85%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Hanken Grotesk Fallback";
+  font-style: normal;
+  font-weight: 400 500;
+  src: local("Arial"), local("Liberation Sans");
+  size-adjust: 100.83%;
+  ascent-override: 99.18%;
+  descent-override: 29.75%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Hanken Grotesk Fallback";
+  font-style: normal;
+  font-weight: 600;
+  src: local("Arial Bold"), local("Liberation Sans Bold"), local("Arial"), local("Liberation Sans");
+  size-adjust: 95.07%;
+  ascent-override: 105.18%;
+  descent-override: 31.55%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "JetBrains Mono Fallback";
+  font-style: normal;
+  font-weight: 400 500;
+  src: local("Courier New"), local("Liberation Mono");
+  size-adjust: 100%;
+  ascent-override: 102%;
+  descent-override: 30%;
+  line-gap-override: 0%;
 }
