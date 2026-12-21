@@ -94,6 +94,6 @@
     "typescript-eslint": "^8.75.0"
   },
   "optionalDependencies": {
-    "@stryker-mutator/instrumenter": "^9.6.1"
+    "@stryker-mutator/instrumenter": "^10.2.0"
   }
 }
