@@ -76,7 +76,7 @@
   ],
   "packageManager": "pnpm@11.1.2",
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.100.1",
+    "@anthropic-ai/sdk": "^1.23.0",
     "commander": "^15.1.0",
     "fast-check": "^4.11.0",
     "typescript": "^6.0.3",
